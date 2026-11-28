@@ -27,7 +27,8 @@ async function catalogueNames(scope,found,keys){
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(m?.kind==="batch-source-error"&&source(s)){
-    (async()=>{const {batchPlan,jobs=[],device}=await chrome.storage.local.get(["batchPlan","jobs","device"]);
+    (async()=>{const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","jobs","device"]),{device}=snapshot;
+      const batchPlan=ReaderBatch.plans(snapshot).find(p=>p.items.some(i=>i.key===m.attempt));
       if(batchPlan?.device!==device?.id||batchPlan?.source?.kind!=="web")return;
       const c=(await chrome.storage.session.get("catalog:"+batchPlan.source.catalog))["catalog:"+batchPlan.source.catalog];
       if(!c||c.tab!==s.tab.id||c.nonce!==m.nonce)return;
@@ -85,14 +86,15 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
     }
     return navigator.locks.request("reader-start",async()=>{
       if(!await centerPage(s))throw Error("source-changed");
-      const {batchPlan:plan,device,jobs=[]}=await chrome.storage.local.get(["batchPlan","device","jobs"]);
+      const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","device","jobs"]),{device,jobs=[]}=snapshot;
+      const plan=ReaderBatch.plans(snapshot).find(p=>p.id===m.plan);
       if(plan?.id!==m.plan||plan?.device!==device?.id||device?.origin!==READER_ORIGIN||plan.origin!==READER_ORIGIN||plan.user!==device.user||plan.source.kind!=="web")throw Error("owner-changed");
       const item=plan.items.find(i=>i.key===m.key&&!i.cancelled&&!i.skipped);if(!item)throw Error("plan-invalid");
       // A cached import frame can outlive slow API/worker calls. Re-read ownership
       // and the fixed selection, never act on a cancelled or retargeted snapshot.
       const current=async()=>{
         if(!await centerPage(s))throw Error("source-changed");
-        const {device:now,batchPlan:next}=await chrome.storage.local.get(["device","batchPlan"]);
+        const stored=await chrome.storage.local.get(["device","batchPlan","batchBacklog"]),now=stored.device,next=ReaderBatch.plans(stored).find(p=>p.id===m.plan);
         if(now?.id!==device.id||now.user!==device.user||now.origin!==device.origin||
           next?.id!==plan.id||next.device!==device.id||next.user!==device.user||next.origin!==READER_ORIGIN)throw Error("owner-changed");
         const row=next.items.find(i=>i.key===item.key);
@@ -105,7 +107,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       const oldGroup=item.group?.startsWith("project:")&&ReaderRoutes.projectId(item.group.slice(8));
       if(!c||!c.scope||c.scope!==plan.source.scope||!c.rows.some(r=>r.id===item.id&&
         (r.group===item.group||oldGroup&&r.group==="project:"+oldGroup))||!await liveBatch(c))throw Error("source-changed");
-      const key=await sourceKey(item.id),existing=jobs.find(j=>j.device===device.id&&j.sourceKey===key&&j.key!==item.key&&pendingSave(j));
+      const key=await sourceKey(item.id),existing=jobs.find(j=>j.device===device.id&&j.sourceKey===key&&j.key!==item.key&&j.mode!=="append"&&pendingSave(j));
       if(existing)throw Error("source-busy");
       const caps=await (await ReaderClient.request(device.id,"capabilities")).json();
       if(!caps.capture||!caps.resumable_capture||caps.import_profile!=="reader-chat-v1")throw Error("upgrade-required");
@@ -116,7 +118,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       if(!await liveBatch(c))throw Error("source-changed");
       await current();
       const ticket=crypto.randomUUID(),t={tab:c.tab,path:c.path,scope:c.scope,nonce:c.nonce,batch:plan.id,sourceId:item.id,
-        device:device.id,project:item.project,sourceKey:key,mode:"save",attempt:item.key,expires:Date.now()+30000};
+        device:device.id,user:device.user,project:item.project,existing:item.existing,textOnly:!plan.attachments,sourceKey:key,
+        ...(item.replacementOf?{replacementOf:item.replacementOf,expected:jobs.find(j=>j.key===item.replacementOf)?.intent}:{}),
+        mode:"save",attempt:item.key,expires:Date.now()+30000};
+      if(t.replacementOf&&(!t.expected||t.expected.scope!==t.scope||t.expected.user!==t.user))throw Error("source-changed");
       try{
         await chrome.storage.session.set({["ticket:"+ticket]:t});
         await navigator.locks.request("reader-jobs",async()=>{
@@ -129,7 +134,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
         });
         await current();
         const r=await chrome.tabs.sendMessage(c.tab,{kind:"reader-batch-capture",id:item.id,path:c.path,scope:c.scope,nonce:c.nonce,
-          ticket,attempt:item.key,textOnly:!plan.attachments},{frameId:0});
+          ticket,attempt:item.key,textOnly:!plan.attachments,verifyOwner:!!t.replacementOf},{frameId:0});
         if(!r?.started)throw Error(r?.error||"source-changed");
       }catch(e){await chrome.storage.session.remove("ticket:"+ticket);throw e;}
       return {ok:true};

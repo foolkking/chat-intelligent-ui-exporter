@@ -6,8 +6,10 @@ function policyText(p){
     L("可含个人批注和笔记","May include personal notes")].join(" · ");
 }
 function jobLabel(j){
+  if(j.phase==="superseded")return L("未重复提交，已核对原任务","Original task checked; not submitted again");
+  if(j.receiptIssue)return ["auth","permission"].includes(j.receiptIssue.category)?L("连接 Reader 后可继续","Reconnect to Reader to continue"):L("等待 Reader 确认结果","Waiting for Reader to confirm");
   if(ReaderProgress.scheduledCheck(j))return L("等待自动核对收据","Receipt check scheduled");
-  if(j.active&&["reading","uploading"].includes(j.phase)&&j.step)return ReaderProgress.describe(j.step,zh);
+  if(j.active){const measured=ReaderProgress.currentText(j,zh);if(measured)return measured;}
   const r=j.result;
   if(j.mode==="append"&&j.phase==="append-ready")return L("所选消息已接收 · 等待确认追加","Selected messages received · review append");
   if(j.mode==="append"&&j.phase==="append-complete"){
@@ -30,14 +32,14 @@ function jobLabel(j){
     "upload-paused":L("上传暂停，可以继续","Upload paused · resume available"),
     "instance-limit":L("超过此 Reader 的导入配额","Reader import allowance exceeded"),
     "server-storage":L("Reader 空间不足，导入包已保留","Reader storage full · package retained"),
-    "other-transfer":L("请先继续或取消上一项上传","Resume or cancel the previous upload first"),
+    "other-transfer":L("已排队，上一项上传后继续","Queued behind another upload"),
     "upload-rejected":L("上传被拒绝，未导入","Upload rejected · not saved"),reconnect:L("请重新连接 Reader","Reconnect to Reader"),
-    attention:L("需要检查导入任务","Import needs attention"),cancelled:L("任务已取消","Import cancelled"),
+    attention:L("上次未能导入","Last import did not finish"),cancelled:L("上次导入已取消","Last import cancelled"),
     "result-unavailable":L("已处理，原对话不可用","Processed · conversation unavailable"),check:L("状态待核对","Status unconfirmed")}[j.phase]||L("等待处理","Pending");
 }
 function incomplete(j){return j.result?.completeness==="partial"||j.partial||Object.values(j.losses||{}).some(Number);}
-function warn(j){return incomplete(j)||!!j.review||!j.active&&!ReaderProgress.scheduledCheck(j)&&!["done","cancelled","append-ready","append-complete"].includes(j.phase);}
-const mustResolve=j=>j.active||j.packageReady||!!j.review||["check","reconnect","upload-unknown"].includes(j.phase);
+function warn(j){return incomplete(j)||!!j.review||!j.active&&!ReaderProgress.scheduledCheck(j)&&!["superseded","done","cancelled","append-ready","append-complete"].includes(j.phase);}
+const mustResolve=j=>ReaderProgress.holdsSource(j)&&!j.replacedBy;
 function boxFor(copy,iconName,warning,key){
   const box=node("details","job"),sum=node("summary"),body=node("div","job-body");box.dataset.key=key;box.dataset.tone=warning?"warning":"plain";
   sum.append(glyph(iconName),node("span","",copy),glyph("chevron"));box.append(sum,body);return {box,body};
@@ -50,19 +52,14 @@ function lossText(loss){
 function taskBox(j){
   const r=j.result,current=r?.current_project,where=current?projectName(current):"";
   const {box,body}=boxFor(jobLabel(j)+(where?" · "+where:""),warn(j)?"warning":j.phase==="done"?"ok":"clock",warn(j),j.key);
-  if(ReaderProgress.diagnostic(j.diagnostic)||Object.keys(ReaderProgress.accumulate(null,j.stats)).length){
-    const progress=ReaderProgressView({zh});progress.update({...j,taskPhase:j.phase,state:ReaderProgressView.stateForJob(j)});body.append(progress.root);
-    body.append(btn(L("复制诊断信息","Copy diagnostics"),async()=>{
-      const report={version:1,extension:chrome.runtime.getManifest().version,
-        stage:ReaderProgress.snapshot(j.step)?.stage||null,stats:ReaderProgress.accumulate(null,j.stats),
-        diagnostic:ReaderProgress.diagnostic(j.diagnostic),
-        elapsedMs:Number.isSafeInteger(j.startedAt)?Math.max(0,(j.finishedAt||Date.now())-j.startedAt):null};
-      await navigator.clipboard.writeText(JSON.stringify(report,null,2));
-    }));
-  }
-  if(j.packageReady&&!j.active){
-    body.append(node("p","",L("原导入包保留在本机；继续时先核对收据，不重复读取或新建对话。","The package is retained locally. Resume checks its receipt first; it does not recapture or create another conversation.")));
-    if(!ReaderProgress.scheduledCheck(j))body.append(btn(L("继续上传","Resume upload"),()=>cmd({op:"check",key:j.key})));
+  if(j.phase==="superseded")return box;
+  if(j.replacedBy){body.append(node("p","",L("已另行重新读取，原任务保留在历史中。","A new capture was started. This is the original task.")));return box;}
+  if(j.receiptIssue){
+    const auth=["auth","permission"].includes(j.receiptIssue.category);
+    body.append(btn(auth?L("核对 Reader 授权","Check Reader access"):L("重新核对","Check again"),
+      auth?async()=>{await session();await chrome.tabs.create({url:READER_ORIGIN+"/extension/devices"});}:()=>cmd({op:"observe",key:j.key})));
+  }else if(j.packageReady&&!j.active){
+    if(!ReaderProgress.scheduledCheck(j)&&!["other-transfer","source-changed"].includes(j.phase))body.append(btn(L("继续上传","Resume upload"),()=>cmd({op:"check",key:j.key})));
     body.append(btn(L("取消未接收的上传","Cancel unreceived upload"),()=>cmd({op:"discard",key:j.key})));
   }else
   if(j.mode==="append"&&uuid(j.iid)&&["append-ready","append-attention","append-complete"].includes(j.phase)){
@@ -71,7 +68,7 @@ function taskBox(j){
       if(current?.id!==j.device||!jobs.some(x=>x.key===j.key&&x.device===current.id&&x.mode==="append"&&x.iid===j.iid))throw Error(L("设备已切换","Device changed"));
       await chrome.tabs.create({url:READER_ORIGIN+"/append-imports/"+j.iid});
     }));
-    if(j.phase!=="append-complete")body.append(btn(L("核对任务状态","Check task status"),()=>cmd({op:"check",key:j.key})));
+    if(j.phase!=="append-complete")body.append(btn(L("核对任务状态","Check task status"),()=>cmd({op:"observe",key:j.key})));
   }else if(j.phase==="done"&&j.cid){
     if(incomplete(j))body.append(node("p","",L("只存入了可用内容。","Only available content was saved.")+
       (lossText(j.losses)?" "+lossText(j.losses):"")+" "+L("可从原页面重新检查。","You can check again on the source page.")));
@@ -85,22 +82,25 @@ function taskBox(j){
     body.append(link(j.title||L("打开 Reader 对话","Open conversation in Reader"),j.cid));
   }else if(j.review){
     const v=j.review;
+    if(j.recoveryReview)body.append(node("p","",L("请确认是否仍要保存这次重新导入的内容。","Confirm whether to save this replacement import.")));
     if(v.partial)body.append(node("p","",L("部分资源未能保留。可从原页重试，或只保存可用内容。","Some resources are missing. Retry from the source, or save available content.")+" "+lossText(j.losses)));
     if(v.live_share)body.append(node("p","",L("新增消息会对现有整条实时分享的读者可见。","Readers of the existing live share will see the new messages.")));
     if(v.action==="conflict")body.append(node("p","",L("分支或 Reader 原件已改变。另存不会改写原件。","The branch or saved content changed. A separate copy leaves the original intact.")));
     if(v.conversation_id)body.append(link(L("查看原件","View original"),v.conversation_id));
     body.append(btn(v.action==="conflict"?L("另存一份","Save separate copy"):v.partial?L("只保存可用内容","Save available content"):L("确认保存","Confirm save"),
       ()=>cmd({op:"check",key:j.key,decision:{receipt:v.receipt,accept_partial:v.partial,accept_share:v.live_share,separate:v.action==="conflict"}})));
-  }else if(["storage-full","capture-interrupted","upload-rejected","capture-limit"].includes(j.phase)){
-    body.append(node("p","",j.phase==="storage-full"?L("释放浏览器临时空间后，从原对话重试。","Free temporary browser space, then retry from the source."):
-      j.phase==="capture-limit"?L("这是旧版插件留下的失败记录，内容未发送。更新 Reader 和插件后，可回原对话重新保存。","This is a previous extension failure; no content was sent. Update Reader and the extension, then save again from the conversation."):
-      L("没有保存此版本。请核对来源和目标后，从原对话重试。","This version was not saved. Check the source and destination before retrying.")));
+  }else if(["storage-full","capture-interrupted","upload-rejected","capture-limit","attention","cancelled"].includes(j.phase)&&j.recoveryAction!=="retry"){
+    const path=j.sourcePath;
+    if(j.diagnostic?.recovery==="free_storage")body.append(node("p","",L("请先释放 Reader 空间。","Free up space in Reader first.")));
+    else if(j.diagnostic?.code==="READER_PACKAGE_INVALID")body.append(node("p","",L("此包不能导入，请重新选择来源。","This package cannot be imported. Choose the source again.")));
+    if(path&&/^\/(?:g\/[\w-]+\/)?c\/[\w-]{1,128}\/?$/.test(path))body.append(btn(L("返回原对话","Open original conversation"),async()=>{await session();await chrome.tabs.create({url:"https://chatgpt.com"+path});}));
+    else body.append(btn(L("重新选择来源","Choose source again"),()=>chrome.runtime.sendMessage({kind:"open-center"})));
   }else if(j.phase==="reconnect"){body.append(btn(L("打开设置","Open settings"),()=>{if(!$("settings").open)settings($("settings-label"));}));}
   else if(!j.active&&!ReaderProgress.scheduledCheck(j)&&!["cancelled","result-unavailable"].includes(j.phase)){
     const recovery=ReaderProgress.diagnostic(j.diagnostic)?.recovery;
-    if(recovery==="retry_existing"&&caps.import_retry&&j.mode!=="append")
+    if((recovery==="retry_existing"||j.recoveryAction==="retry")&&caps.import_retry&&j.mode!=="append")
       body.append(btn(L("继续原导入","Resume original import"),()=>cmd({op:"retry",key:j.key})));
-    else if(recovery!=="system_support")body.append(btn(L("检查原收据","Check original receipt"),()=>cmd({op:"check",key:j.key})));
+    else body.append(btn(L("重新核对","Check again"),()=>cmd({op:"observe",key:j.key})));
   }
   else if(j.active){body.append(node("p","",j.phase==="reading"?L("请保留来源标签页，正在读取正文和附件。","Keep the source tab open while messages and files are read."):L("可以关闭资料库，任务会继续。","You can close the library; the task continues.")));}
   if(warn(j)&&!mustResolve(j))body.append(btn(L("收起提醒","Dismiss notice"),async()=>{
@@ -135,7 +135,7 @@ let jobsRender=0;
 async function renderJobs(history=false){
   const seq=++jobsRender;const {jobs=[],exportJob,seenWarnings=[]}=await storage.get(["jobs","exportJob","seenWarnings"]);if(!device||seq!==jobsRender)return;
   const list=jobs.filter(j=>j.device===device.id).reverse(),ex=exportJob?.device===device.id?exportJob:null;
-  const pending=list.find(mustResolve),notice=list.find(j=>warn(j)&&!seenWarnings.includes(j.key));
+  const pending=list.find(mustResolve),notice=list.find(j=>!j.replacedBy&&!["attention","capture-interrupted","cancelled","append-attention"].includes(j.phase)&&warn(j)&&!seenWarnings.includes(j.key));
   const flash=["done","append-ready"].includes(list[0]?.phase)&&!seenWarnings.includes(list[0].key)&&Date.now()-(list[0].settledAt||0)<6000?list[0]:null;
   const top=pending||(!ex||ex.aid?flash:null)||notice||ex;
   const current=top?[top]:[];

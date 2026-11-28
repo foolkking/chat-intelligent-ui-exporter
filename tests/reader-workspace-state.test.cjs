@@ -10,7 +10,7 @@ async function fixture({busy=()=>false,read=async()=>({rows:[],complete:true,loa
     sendMessage:async m=>{messages.push(m);if(m.kind==="launcher-position")return {position:await position};
       return m.kind==="frame-ticket"?{ticket:"a".repeat(36)}:m.kind==="source-state"?{state:"save"}:{view:"outline"};},
     onMessage:{addListener:fn=>events.push(fn)}}};
-  for(const name of ["extension/source-dom.js",...["routes","glyphs","progress","progress-view","surface-state","page-index","outline-tree","launcher","overlay","source-control"].map(n=>"reader/"+n+".js")])
+  for(const name of ["extension/source-dom.js",...["routes","glyphs","progress","surface-state","page-index","outline-tree","launcher","overlay","source-control"].map(n=>"reader/"+n+".js")])
     w.eval(fs.readFileSync(path.join(root,name),"utf8"));
   w.ReaderPageIndex.layout=()=>({height:900,edge:820,top:0,compact:false});
   w.ReaderPageIndex.observeLayout=fn=>fn({height:900,edge:820,top:0,bottom:80,compact:false});

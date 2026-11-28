@@ -16,7 +16,7 @@ fs.mkdirSync(outRoot, {recursive: true});
 const out = fs.mkdtempSync(path.join(outRoot, "edge-progress-"));
 process.env.TEMP = process.env.TMP = out;
 const executablePath = process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-const scripts = Object.fromEntries(["source-dom.js", "glyphs.js", "progress.js", "progress-view.js", "page-index.js", "source-control.js"].map(name =>
+const scripts = Object.fromEntries(["source-dom.js", "glyphs.js", "progress.js", "page-index.js", "source-control.js"].map(name =>
   [name, fs.readFileSync(path.join(repo, name==="source-dom.js"?"extension":"reader", name), "utf8")]));
 const results = {at: new Date().toISOString(), kind: "real Edge, synthetic source/runtime only", files: {}, scenarios: [], errors: []};
 for (const [name, content] of Object.entries(scripts))
@@ -58,7 +58,7 @@ async function rootState(page) {
       menu: [...root.querySelectorAll(".menu button")].map(b => b.textContent),
       active: root.activeElement?.textContent || "", note: [...root.querySelectorAll('[role="status"]')].map(n => n.textContent),
       rows: Object.fromEntries([...root.querySelectorAll(".progress-rows>div")].map(n=>[n.dataset.stage,n.querySelector("dd").textContent])),
-      detailsOpen: root.querySelector(".read-progress details").open,
+      detailsPresent: !!root.querySelector(".read-progress details,.diagnostic"), measured: __fixture.measured, resumes: __fixture.resumes||0,
       viewport: {width: innerWidth, height: innerHeight}, bodyWidth: document.body.getBoundingClientRect().width
     };
   });
@@ -101,6 +101,7 @@ async function scenario(browser, origin, spec) {
             __fixture.attempts.push(message.attempt);
             return __fixture.backend?.matchAttempt ? {state: message.attempt === "synthetic-attempt" ? "saved" : "previous"} : __fixture.backend;
           }
+          if(message.kind==="resume-source")__fixture.resumes=(__fixture.resumes||0)+1;
           return {ok: true};
         },
         connect() {return {onMessage: {addListener(fn) {__fixture.watchers.push(fn);}},
@@ -110,6 +111,7 @@ async function scenario(browser, origin, spec) {
     });
     for (const name of Object.keys(scripts)) await page.addScriptTag({url: origin + "/" + name});
     await page.evaluate(() => {
+      const current=ReaderProgress.currentText;ReaderProgress.currentText=(job,zh)=>{__fixture.measured=ReaderProgress.accumulate(job.stats,job.step);return current(job,zh);};
       ReaderSourceControl({
         pathId: () => "synthetic-progress",
         capture(onStart, excerpt, batch, onProgress) {
@@ -150,8 +152,8 @@ async function scenario(browser, origin, spec) {
       assert.equal(state.line.width, before, "progress must not shrink or widen reading text");
       assert.ok(state.host.x >= 0 && state.host.right <= spec.width, "progress stays within viewport");
       assert.ok(state.host.bottom <= state.composer.y, "progress must not cover the input");
-      if(index>=1)assert.match(state.rows.source,/12.0 MiB.*8/,"phase changes preserve previously measured source bytes/pages");
-      if(index>=3)assert.match(state.rows.messages,/5000[01]/,"reading files cannot erase converted message count");
+      assert.equal(state.detailsPresent,false);if(index>=1){assert.equal(state.measured.sourceBytes,12*1024*1024);assert.equal(state.measured.sourcePages,8);assert.match(state.text,index<3?/12.0 MiB/:/29.0 MiB/);}
+      if(index>=3)assert.equal(state.measured.messageCount,index===3?50000:50001);
       await screenshot(`${String(index + 1).padStart(2, "0")}-${step.stage}`);
       if (index === 0) {
         const observation = await page.evaluate(async () => {
@@ -199,13 +201,13 @@ async function scenario(browser, origin, spec) {
     // G2 explicitly retains completed measurements after a pause, unlike the
     // earlier strip-only UI. Preserve all old no-success/focus/width assertions
     // and strengthen this one to check the original totals and stopped activity.
-    assert.equal(state.progressHidden, false); assert.equal(state.disabled, false);
-    assert.match(state.rows.source,/12.0 MiB.*8/);assert.match(state.rows.upload,/4.0 MiB.*125.0 MiB/);
-    assert.equal(state.meterHidden,true);assert.match(state.rows.server,/暂停|Paused/);
+    assert.equal(state.progressHidden, true); assert.equal(state.disabled, false);
+    assert.equal(state.measured.sourceBytes,12*1024*1024);assert.equal(state.measured.uploadBytes,4*1024*1024);assert.equal(state.measured.packageBytes,125*1024*1024);
+    assert.equal(state.meterHidden,true);assert.match(state.main,/继续上传|Resume upload/);
     assert.doesNotMatch(state.main, /已存入|Saved to/);
     await screenshot("08-paused");
     await click(page, ".main");
-    assert.equal(await page.evaluate(() => __fixture.opened), 1, "paused task opens existing library recovery, not a second capture");
+    assert.equal(await page.evaluate(() => __fixture.resumes), 1, "resume addresses the existing transfer, not a new capture");
 
     await page.evaluate(() => {
       __fixture.backend = {state: "saving", step: {stage: "upload", done: 9 * 1024 * 1024, total: 125 * 1024 * 1024},
@@ -217,17 +219,15 @@ async function scenario(browser, origin, spec) {
     assert.equal(state.meterValue, 9 * 1024 * 1024); assert.equal(state.line.width, before);
     await screenshot("09-resumed-from-background");
     await page.evaluate(() => {__fixture.backend = {matchAttempt: true}; __fixture.watchers.forEach(fn => fn({}));});
-    await page.waitForFunction(() => /已存入|Saved to/.test(__control.querySelector(".main").textContent));
+    await page.waitForFunction(() => /增量更新|Update conversation/.test(__control.querySelector(".main").textContent));
     const completed=await rootState(page);
-    assert.equal(completed.progressHidden, false);
-    assert.match(completed.rows.source,/12.0 MiB.*8/);
-    assert.match(completed.rows.server,/已确认保存|Save confirmed/);
+    assert.equal(completed.progressHidden,true);assert.equal(completed.measured.sourceBytes,12*1024*1024);assert.equal(completed.detailsPresent,false);
     assert.equal(completed.meterHidden,true);
     record.receiptAttemptAfterVirtualization = await page.evaluate(() => __fixture.attempts.at(-1));
     assert.equal(record.receiptAttemptAfterVirtualization, "synthetic-attempt", "virtualization preserves this capture's receipt identity");
     await screenshot("10-saved");
     await page.evaluate(() => document.querySelector("[data-current-node-id]").setAttribute("data-current-node-id", "synthetic-other-branch"));
-    await page.waitForFunction(() => /打开已存版本|Open saved version/.test(__control.querySelector(".main").textContent));
+    await page.waitForFunction(() => __fixture.attempts.at(-1)===""||ReaderPageIndex.sample()!==__fixture.sourceVersion);
     record.afterRealBranchChange = await rootState(page);
     await screenshot("10b-branch-changed");
 

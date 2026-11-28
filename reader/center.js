@@ -8,7 +8,9 @@
   const stepNames=[L("选择来源","Choose source"),L("选择对话","Choose conversations"),L("确认 Reader 目标","Reader destination"),L("查看任务","Import tasks")];
   let step=0,source=null,chosen=new Set(),page=0,selectionModel,device=null,projects=[],plan=null,running=false,stop=false,reading=false,readVersion=0,ownerChanged=false;
   let pairTimer,taskTimer,sourceDirName,mappings={},mappingScope="",bindingRun=0,targetRun=0,taskPage=0;
-  let targetsReady=false,webProject=false,mappingRevision=0,submitting=false;
+  let targetsReady=false,webProject=false,mappingRevision=0,submitting=false,offlineTargets=false;
+  const temporary=e=>["TypeError","TimeoutError"].includes(e?.name)||[401,403,408,429,500,502,503,504].includes(e?.status);
+  let authorizedQueue=null,recoveryTimer;const attemptedHere=new Set();
   const projectDrafts=new Map();
   const sourceBindings=new Map(); // live lookup evidence, never an append authorization
   const unnamedGroups=new Map();
@@ -62,6 +64,7 @@
   }):chrome.tabs.create({url:chrome.runtime.getURL("panel.html")});
   $("target-mode").replaceChildren(new Option(L("全部保存到一个项目","One destination for all"),"one"),new Option(L("按来源项目分别选择","Map source projects separately"),"groups"));
   const errors={
+    "reader-offline":L("选择已保留，连接 Reader 后可继续。","Your selection is queued. Resume when Reader is available."),
     "archive-format":L("导出包损坏或含不安全的归档条目，未发送。","The archive is damaged or contains unsafe members. Nothing was sent."),
     "source-format":L("不能确认导出包的对话身份或分支。未发送不确定的内容。","Conversation identities or branches could not be verified. Uncertain content was not sent."),
     "conversation-file":L("包中需要有唯一的 conversations.json。","The export must contain exactly one conversations.json."),
@@ -71,7 +74,8 @@
     "source-needed":L("重新选择同一来源后才能读取下一条。已被 Reader 接收的任务仍会继续。","Reattach the same source to read the next conversation. Reader continues accepted tasks."),
     "upgrade-required":L("此 Reader 尚不支持分段导入，请先更新 Reader。不会改用旧的不可靠上传方式。","Update Reader to use resumable imports. This client will not fall back to an unreliable upload path."),
     "queue-open":L("另一个导入中心正在处理此队列。","Another import center is processing this queue."),
-    "plan-retained":L("请先查看并处理保留的导入计划；不会用新选择覆盖未完成项。","Review the retained import plan first. New selections cannot replace unfinished items."),
+    "plan-retained":L("所选对话已在原任务中。可在「查看任务」继续。","These conversations are already in the original task. Open Tasks to continue."),
+    "original-settled":L("原计划已结束，可在资料库的「最近任务」查看结果。","The original plan has ended. See Recent tasks in the library."),
     "scope-unverified":L("无法核实网页的账号与工作区。可查看已发现的目录，但不能开始批量读取；请使用官方导出包。","The webpage account and workspace could not be verified. Discovered entries can be viewed but not batch-read. Use an official export.")
     ,"source-busy":L("此来源已有保存任务。请先处理原任务。","This source has an existing save task. Resolve it first.")
     ,"source-unavailable":L("无法读取所选 ChatGPT 页面。请保留已登录的原标签页并重试。","The selected ChatGPT page could not be read. Keep its signed-in tab open and retry.")
@@ -119,7 +123,7 @@
     if(n===0)await resumeBox();
     else if(n===1)selection();
     else if(n===2)await targets(true);
-    else if(n===3)await renderTasks();
+    else if(n===3){await renderTasks();void observeTasks();}
   }
   function groupName(g){
     // Presentation only: unknown provenance remains a separate internal group.
@@ -443,9 +447,17 @@
     if(!device||!snapshot)return;
     const sourceScope=snapshot.scope,ownerScope=JSON.stringify([READER_ORIGIN,owner.id,owner.user,sourceScope]);
     if(mappingScope!==ownerScope){$("target-mappings").replaceChildren();projectDrafts.clear();sourceBindings.clear();}
-    const caps=await (await ReaderClient.request(owner.id,"capabilities")).json();
-    if(caps.protocol!==1||caps.import_profile!=="reader-chat-v1"||!caps.capture||!caps.resumable_capture)throw Error("upgrade-required");
-    const loaded=await (await ReaderClient.request(owner.id,"projects")).json();
+    let caps,loaded,cached=false;
+    try{
+      caps=await (await ReaderClient.request(owner.id,"capabilities")).json();
+      if(caps.protocol!==1||caps.import_profile!=="reader-chat-v1"||!caps.capture||!caps.resumable_capture)throw Error("upgrade-required");
+      loaded=await (await ReaderClient.request(owner.id,"projects")).json();
+    }catch(error){
+      if(!temporary(error))throw error;
+      const cache=(await storage.get("importTargets")).importTargets;
+      if(cache?.device!==owner.id||cache.user!==owner.user||cache.origin!==owner.origin)throw error;
+      caps={};loaded=cache.projects;cached=true;
+    }
     const {destination,batchMappings=[]}=await storage.get(["destination","batchMappings"]);
     const d=await current();if(n!==targetRun||step!==2||source!==snapshot)return;
     if(d?.id!==owner.id||d.user!==owner.user)throw Error("owner-changed");
@@ -453,6 +465,12 @@
       const name=ReaderRoutes.projectName(p.name,p.id);
       return {id:p.id,name,label:name||L(`名称未知的项目 ${i+1}`,`Unnamed project ${i+1}`)};
     });
+    offlineTargets=cached;
+    if(!cached)await navigator.locks.request("reader-device",async()=>{
+      const live=await current();if(live?.id!==owner.id||live.user!==owner.user||live.origin!==owner.origin)throw Error("owner-changed");
+      await storage.set({importTargets:{device:owner.id,user:owner.user,origin:owner.origin,projects:projects.map(({id,name})=>({id,name}))}});
+    });
+    if(n!==targetRun||step!==2||source!==snapshot)return;
     webProject=caps.web_import_project===true;
     const saved=batchMappings.find(m=>m.origin===READER_ORIGIN&&m.user===device.user&&m.source===source.scope);
     if(mappingScope!==ownerScope){
@@ -539,7 +557,7 @@
     const n=chosen.size,updates=[...chosen].filter(id=>sourceBindings.get(id)).length,checked=[...chosen].filter(id=>sourceBindings.has(id)).length;
     $("confirm-summary").textContent=(checked?L(`${updates} 条已有对应对话，按增量更新检查；${checked-updates} 条未发现已存版本。`,`${updates} existing conversations to check for updates; ${checked-updates} without a saved reference.`):"")+
       L("已保存的对话保留在原项目。","Previously saved conversations keep their project.");
-    $("confirm-import").textContent=updates===n&&n?L(`确认更新 ${n} 条对话`,`Update ${n} conversations`):
+    $("confirm-import").textContent=offlineTargets?L(`加入队列（${n} 条）`,`Queue ${n} conversations`):updates===n&&n?L(`确认更新 ${n} 条对话`,`Update ${n} conversations`):
       updates?L(`确认保存 / 更新 ${n} 条对话`,`Save / update ${n} conversations`):L(`确认导入 ${n} 条对话`,`Import ${n} conversations`);
   }
   $("to-target").onclick=()=>work(()=>goStep(2));
@@ -583,36 +601,45 @@
   $("pair-start").onclick=()=>work(()=>pairing("start"));$("pair-cancel").onclick=()=>work(()=>pairing("cancel"));
   async function savePlan(patch){
     await navigator.locks.request("reader-batch-plan",async()=>{
-      const snapshot=await storage.get(["device","batchPlan"]);
-      if(!ReaderBatch.owned(plan,snapshot.device,READER_ORIGIN)||snapshot.batchPlan?.id!==plan.id)throw Error("owner-changed");
-      plan={...snapshot.batchPlan,...patch};await storage.set({batchPlan:plan});
+      const {snapshot,current}=await storedPlan();
+      plan={...current,...patch};await storage.set(ReaderBatch.patchPlan(snapshot,plan));
     });
   }
   async function changeItems(change){
     await navigator.locks.request("reader-batch-plan",async()=>{
-      const snapshot=await storage.get(["device","batchPlan","jobs"]);
-      if(!ReaderBatch.owned(plan,snapshot.device,READER_ORIGIN)||snapshot.batchPlan?.id!==plan.id)throw Error("owner-changed");
-      plan={...snapshot.batchPlan,items:change(snapshot.batchPlan.items,snapshot.jobs||[])};
-      await storage.set({batchPlan:plan});
+      const {snapshot,current}=await storedPlan();
+      plan={...current,items:change(current.items,snapshot.jobs||[])};
+      await storage.set(ReaderBatch.patchPlan(snapshot,plan));
     });
   }
   async function claimItem(key){
     return navigator.locks.request("reader-batch-plan",async()=>{
-      const snapshot=await storage.get(["device","batchPlan","jobs"]);
-      if(!ReaderBatch.owned(plan,snapshot.device,READER_ORIGIN)||snapshot.batchPlan?.id!==plan.id)throw Error("owner-changed");
-      plan=snapshot.batchPlan;const item=plan.items.find(i=>i.key===key);
+      const {snapshot,current}=await storedPlan();
+      plan=current;const item=plan.items.find(i=>i.key===key);
       if(!item||item.cancelled||item.skipped)return null;
       const j=(snapshot.jobs||[]).find(j=>j.key===key);
       if(!j||!j.iid&&!j.packageReady&&!j.active&&!ReaderProgress.scheduledCheck(j)&&!["cancelled","review","result-unavailable"].includes(j.phase))
-        await journal(item,{phase:"source-starting",active:false});
+        return navigator.locks.request("reader-start",async()=>{
+          const sourceKey=await ReaderProgress.sourceKey(item.id),list=(await storage.get("jobs")).jobs||[];
+          if(list.some(other=>other.key!==item.key&&other.device===plan.device&&other.sourceKey===sourceKey&&other.mode!=="append"&&ReaderProgress.holdsSource(other))){
+            await journal(item,{phase:"source-busy",active:false});return null;
+          }
+          await journal(item,{phase:"source-starting",active:false,sourceKey});return item;
+        });
       return item;
     });
   }
+  async function storedPlan(){
+    const snapshot=await storage.get(["device","batchPlan","batchBacklog","jobs"]),current=ReaderBatch.plans(snapshot).find(p=>p.id===plan?.id);
+    if(!ReaderBatch.owned(current,snapshot.device,READER_ORIGIN))throw Error("owner-changed");
+    return {snapshot,current};
+  }
+  function observeTasks(keys){return chrome.runtime.sendMessage({kind:"observe-tasks",...(keys?{keys}:{})}).catch(()=>{});}
   async function journal(item,patch){
     await navigator.locks.request("reader-jobs",async()=>{
       const {device:d,jobs=[]}=await storage.get(["device","jobs"]);if(!ReaderBatch.owned(plan,d,READER_ORIGIN))throw Error("owner-changed");
       const j=jobs.find(j=>j.key===item.key);if(j)Object.assign(j,patch);
-      else jobs.push({key:item.key,device:plan.device,local:true,batch:plan.id,title:item.title,...patch});
+      else jobs.push({key:item.key,device:plan.device,local:true,batch:plan.id,title:item.title,mode:"save",...patch});
       await storage.set({jobs});
     });
   }
@@ -620,6 +647,29 @@
     const wake=await chrome.runtime.sendMessage({kind:"wake"});if(!wake?.ok)throw Error("background-unavailable");
     const r=await chrome.runtime.sendMessage({kind:"panel-host",device:plan.device,op,key,...extra});
     if(!r?.ok)throw Error(Object.hasOwn(errors,r?.error)?r.error:"operation-unconfirmed");
+  }
+  async function replaceFailed(item){
+    if(!source||source.scope!==plan.source.scope||source.kind!==plan.source.kind)return null;
+    await command(item.key,"observe");
+    const caps=await (await ReaderClient.request(plan.device,"capabilities")).json();
+    if(caps.source_lookup!==true)return null;
+    const binding=await (await ReaderClient.request(plan.device,"sources/status",ReaderClient.json("POST",{source_id:item.id}))).json();
+    if(!binding||!Object.hasOwn(binding,"conversation_id")||binding.conversation_id!==item.existing)return null;
+    if(item.project&&!(await (await ReaderClient.request(plan.device,"projects")).json()).some(p=>p.id===item.project&&!p.default))return null;
+    return navigator.locks.request("reader-batch-plan",()=>navigator.locks.request("reader-jobs",async()=>{
+      const {snapshot,current}=await storedPlan(),old=current.items.find(i=>i.key===item.key);
+      const parent=snapshot.jobs.find(j=>j.key===item.key&&j.device===current.device);
+      if(!old||old.cancelled||old.skipped||!ReaderProgress.canRecapture(parent)||parent.intent.scope!==current.source.scope||
+        parent.intent.user!==current.user||parent.intent.project!==old.project||parent.intent.existing!==old.existing||parent.intent.textOnly===current.attachments)return null;
+      const fresh={...old,key:crypto.randomUUID(),replacementOf:old.key};
+      const sourceKey=await ReaderProgress.sourceKey(old.id);
+      if(snapshot.jobs.some(j=>j.key!==old.key&&j.sourceKey===sourceKey&&j.device===current.device&&j.mode!=="append"&&ReaderProgress.holdsSource(j)))return null;
+      parent.replacedBy=fresh.key;parent.recaptureUsed=true;
+      snapshot.jobs.push({key:fresh.key,mode:"save",device:current.device,batch:current.id,sourceKey,title:old.title,local:true,
+        phase:"source-starting",active:false,startedAt:Date.now(),replacementOf:old.key,sourceRef:old.id,intent:parent.intent});
+      plan={...current,items:current.items.map(i=>i.key===old.key?fresh:i)};
+      await storage.set({...ReaderBatch.patchPlan(snapshot,plan),jobs:snapshot.jobs});return fresh;
+    }));
   }
   $("confirm-import").onclick=()=>work(async()=>{
     if(running||submitting||step!==2||$("confirm-import").disabled)return;
@@ -634,13 +684,28 @@
     for(const row of rows)fixed[row.group]=needsDestination.has(row.group)?mappings[$("target-mode").value==="one"?"*":row.group]||null:null;
     const next=ReaderBatch.create({device:d,origin:READER_ORIGIN,source:{kind:source.kind,scope:source.scope,...(source.kind==="web"?{catalog:source.catalog,tab:source.tab}: {})},rows,targets:fixed,attachments:$("include-files").checked});
     next.projectLabels=Object.fromEntries([...new Set(rows.map(r=>r.group))].filter(ReaderRoutes.groupKey).map(g=>[g,groupName(g)]));
+    for(const item of next.items)if(sourceBindings.has(item.id)){
+      item.existing=sourceBindings.get(item.id);if(uuid(item.existing))item.project=null;
+    }
+    const previousPlans=ReaderBatch.plans(await storage.get(["batchPlan","batchBacklog"]));
+    const overlap=previousPlans.filter(p=>ReaderBatch.owned(p,d,READER_ORIGIN)&&p.source.scope===next.source.scope)
+      .flatMap(p=>p.items.filter(i=>chosen.has(i.id)).map(i=>i.key));
+    if(overlap.length)await observeTasks(overlap);
     await navigator.locks.request("reader-batch-plan",async()=>{
-      const {device:now,batchPlan:previous,jobs=[]}=await storage.get(["device","batchPlan","jobs"]);
+      const snapshot=await storage.get(["device","batchPlan","batchBacklog","jobs"]),{device:now,jobs=[]}=snapshot;
       if(now?.id!==d.id||now.user!==d.user||now.origin!==READER_ORIGIN)throw Error("owner-changed");
       if(!stillConfirmed())throw Error("source-changed");
-      if(previous&&previous.id!==plan?.id)throw Error("queue-open");
-      if(previous?.items.some(i=>!i.cancelled&&!i.skipped&&(!ReaderBatch.success(jobs.find(j=>j.key===i.key&&j.device===previous.device)))))throw Error("plan-retained");
-      await storage.set({batchPlan:next});
+      const retained=ReaderBatch.plans(snapshot).filter(p=>ReaderBatch.owned(p,now,READER_ORIGIN)&&p.items.some(i=>ReaderBatch.needsPlan(i,jobs)));
+      // Only a collision with an unfinished choice blocks that source. Other
+      // plans keep their original keys, source, targets and attachment policy.
+      const held=new Map();
+      for(const p of retained)if(p.source.scope===next.source.scope&&p.source.kind===next.source.kind)for(const i of p.items){
+        const job=jobs.find(j=>j.key===i.key);
+        if(!i.cancelled&&!i.skipped&&chosen.has(i.id)&&(!job||ReaderBatch.pending(job)))held.set(i.id,{keptInPlan:p.id,keptKey:i.key});
+      }
+      if(next.items.every(i=>held.has(i.id)))throw Error("plan-retained");
+      for(const i of next.items)if(held.has(i.id))Object.assign(i,held.get(i.id),{skipped:true});
+      await storage.set({batchPlan:next,batchBacklog:retained});
     });plan=next;show(3);await renderTasks();
     // Remember only at the explicit commit boundary, never while viewing or
     // changing a mapping. A queued import retains its fixed destination.
@@ -651,12 +716,12 @@
       const remembered={...old?.targets};
       // An update did not choose a new project: do not overwrite a remembered
       // new-import destination with null just because all selected rows exist.
-      for(const group of needsDestination)remembered[group]=fixed[group];
+      for(const group of needsDestination)if(next.items.some(i=>!i.skipped&&i.group===group&&!uuid(i.existing)))remembered[group]=fixed[group];
       await storage.set({batchMappings:[...batchMappings.filter(m=>m!==old),
         {origin:READER_ORIGIN,user:d.user,source:snapshot.scope,targets:remembered}]});
     });
-    await ReaderClient.rememberSources(d,rows.map(r=>r.id));
-    await runQueue();
+    await ReaderClient.rememberSources(d,next.items.filter(i=>!i.skipped).map(i=>i.id));
+    await runQueue(false,true);
     }finally{submitting=false;$("confirm-import").removeAttribute("aria-busy");updateSteps();}
   });
   const isolatedSourceFailure=d=>d?.category==="source"&&["SOURCE_FORMAT_INVALID","SOURCE_PAGE_INVALID","SOURCE_PAGE_CHANGED","SOURCE_BRANCH_UNVERIFIED","SOURCE_ATTACHMENT_FAILED"].includes(d.code);
@@ -694,6 +759,8 @@
         for await(const [name] of dir)if(name!=="import.zip")await dir.removeEntry(name);
         report.flush();
         await journal(item,{phase:"upload-paused",active:false,packageReady:true,partial:built.partial,losses:built.losses,
+          ...(Object.hasOwn(item,"existing")?{intent:{version:1,user:plan.user,scope:plan.source.scope,branch:plan.source.scope,textOnly:!plan.attachments,
+            project:item.project,existing:item.existing}}:{}),
           binding:{size:built.file.size,sha256:built.sha256,project:item.project,excerpt:false},step:null});sealed=true;
       }catch(e){
         report.flush();
@@ -708,61 +775,87 @@
       finally{report.close();if(!sealed)await (await root).removeEntry(item.key,{recursive:true}).catch(()=>{});}
     });
   }
-  async function runQueue(retry=false){
+  function scheduleRecovery(jobs){
+    if(running||!plan||authorizedQueue!==plan.id||!source||source.scope!==plan.source.scope||stop)return;
+    if(!plan.items.some(i=>!attemptedHere.has(i.key)&&ReaderProgress.canRecapture(jobs.find(j=>j.key===i.key))))return;
+    clearTimeout(recoveryTimer);recoveryTimer=setTimeout(()=>{if(!running&&plan?.id===authorizedQueue&&!stop)void work(()=>runQueue(false,false,true));},300);
+  }
+  async function runQueue(retry=false,enqueue=false,recoverOnly=false){
     if(running||!plan)return;
-    await navigator.locks.request("reader-batch-run",{ifAvailable:true},async lock=>{
-      if(!lock)throw Error("queue-open");running=true;stop=false;ownerChanged=false;await savePlan({paused:false});
+    const requested=plan.id;
+    await navigator.locks.request("reader-batch-run",{ifAvailable:!enqueue},async lock=>{
+      if(!lock)throw Error("queue-open");if(plan?.id!==requested||recoverOnly&&authorizedQueue!==requested)return;
+      running=true;stop=false;ownerChanged=false;
       let claimed;
       try{
+        await savePlan({paused:false});authorizedQueue=plan.id;
         const wake=await chrome.runtime.sendMessage({kind:"wake"});
         if(!wake?.ok)throw Error("background-unavailable");
-        const jobs=(await storage.get("jobs")).jobs||[],items=ReaderBatch.candidates(plan,jobs,retry);
-        for(const candidate of items){
+        if(offlineTargets){
+          const cap=await (await ReaderClient.request(plan.device,"capabilities")).json();
+          if(cap.protocol!==1||cap.import_profile!=="reader-chat-v1"||!cap.capture||!cap.resumable_capture)throw Error("upgrade-required");
+          offlineTargets=false;
+        }
+        const jobs=(await storage.get("jobs")).jobs||[],items=ReaderBatch.candidates(plan,jobs,retry)
+          .filter(i=>!recoverOnly||!attemptedHere.has(i.key)&&ReaderProgress.canRecapture(jobs.find(j=>j.key===i.key)));
+        for(let pos=0;pos<items.length;pos++){
+          const candidate=items[pos];
           if(stop)break;if(!ReaderBatch.owned(plan,await current(),READER_ORIGIN))throw Error("owner-changed");
-          const item=await claimItem(candidate.key);if(!item)continue;claimed=item;
+          let item=await claimItem(candidate.key);if(!item)continue;claimed=item;
           let j=((await storage.get("jobs")).jobs||[]).find(j=>j.key===item.key);
           // A source capture or accepted server job can outlive this view.
           // Let its host reconcile the existing operation, never start a second one.
-          while((j?.active||ReaderProgress.scheduledCheck(j))&&!stop){
+          while(j?.active&&!j.iid&&!stop){
             await renderTasks();await new Promise(r=>setTimeout(r,700));
             if(!ReaderBatch.owned(plan,await current(),READER_ORIGIN))throw Error("owner-changed");
             j=((await storage.get("jobs")).jobs||[]).find(j=>j.key===item.key);
           }
           if(stop)break;
-          if(ReaderBatch.success(j)||["review","cancelled","result-unavailable"].includes(j?.phase))continue;
+          if(ReaderBatch.success(j)||j?.active||["review","cancelled","result-unavailable","other-transfer"].includes(j?.phase))continue;
+          if(j?.phase==="attention"){
+            if(ReaderProgress.canRecapture(j)){
+              attemptedHere.add(item.key);
+              item=await replaceFailed(item);if(!item)continue;claimed=item;j=null;
+            }else if(!retry||j.recoveryAction!=="retry")continue;
+          }
           if(!j?.iid&&!j?.packageReady){
             // Even an interrupted or unknown result must query its original receipt first.
             const receipt=await requestReceipt(item);
             if(uuid(receipt.id)){await journal(item,{iid:receipt.id,phase:"received",active:true});}
-            else if(await stage(item)===false)continue;
+            else try{if(await stage(item)===false)continue;}catch(e){
+              if(e.message!=="source-busy")throw e;
+              await journal(item,{phase:"source-busy",active:false});continue;
+            }
           }
           if(stop)break;
           j=((await storage.get("jobs")).jobs||[]).find(j=>j.key===item.key);
-          if(!j?.active&&!ReaderProgress.scheduledCheck(j))await command(item.key,retry?"retry":"check");
+          if(!j?.active&&!ReaderProgress.scheduledCheck(j))await command(item.key,j?.iid?(retry&&j.recoveryAction==="retry"?"retry":"observe"):"check");
           for(;;){
             await renderTasks();j=((await storage.get("jobs")).jobs||[]).find(j=>j.key===item.key);
-            if(!j?.active&&!ReaderProgress.scheduledCheck(j))break;
+            if(!j?.active||j.iid)break;
             if(stop)break;await new Promise(r=>setTimeout(r,700));
             if(!ReaderBatch.owned(plan,await current(),READER_ORIGIN))throw Error("owner-changed");
           }
-          // Do not pile up more packages behind an unacknowledged transfer.
-          if(j?.packageReady||["upload-unknown","check","reconnect"].includes(j?.phase)){stop=true;break;}
+          if(ReaderProgress.canRecapture(j)&&!items.slice(pos+1).some(i=>i.key===item.key))items.push(item);
         }
       }catch(e){
         const j=((await storage.get("jobs")).jobs||[]).find(j=>j.key===claimed?.key);
         if(j?.phase==="source-starting"&&!j.active&&!j.iid&&!j.packageReady)
-          await journal(claimed,{phase:"capture-interrupted",active:false,
+          await journal(claimed,{phase:temporary(e)?"waiting-reader":e.code==="UPLOAD_RECEIPT_INVALID"?"upload-unknown":"capture-interrupted",active:false,
             diagnostic:e.code==="UPLOAD_RECEIPT_INVALID"?{category:"protocol",stage:"upload",code:e.code}:ReaderProgress.sourceDiagnostic(e)}).catch(()=>{});
+        if(temporary(e)){offlineTargets=true;throw Error("reader-offline");}
         throw e;
-      }finally{running=false;await savePlan({paused:true}).catch(()=>{});await renderTasks();}
+      }finally{running=false;await savePlan({paused:true}).catch(()=>{});await renderTasks();scheduleRecovery((await storage.get("jobs")).jobs||[]);}
     });
   }
   function stateCopy(j,item){
+    if(item.keptInPlan)return L("保留在原任务，本次不重复发送","Kept in the original task; not submitted again");
     if(item.skipped)return L("本次已跳过，原件未改；待核对资料保留在 Reader","Skipped in this plan; original unchanged. Review remains available in Reader.");
     if(item.cancelled&&!j?.iid)return L("未发送，已取消","Cancelled before submission");
     if(!j)return L("等待读取","Waiting to read");
     if(ReaderProgress.scheduledCheck(j))return L("等待自动核对收据","Receipt check scheduled");
-    if(j.active&&j.step)return ReaderProgress.describe(j.step,zh);
+    if(j.receiptIssue)return ["auth","permission"].includes(j.receiptIssue.category)?L("连接 Reader 后可继续","Reconnect to Reader to continue"):L("等待 Reader 确认结果","Waiting for Reader to confirm");
+    if(j.active){const measured=ReaderProgress.currentText(j,zh);if(measured)return measured;}
     if(j.phase==="done"){
       if(j.partial||j.result?.completeness!=="complete")return L("部分保存或完整性待核对","Partially saved or completeness unverified");
       return {created:L("已新建","Saved"),unchanged:L("已存在，未更改","Already saved; unchanged"),
@@ -772,7 +865,9 @@
     return {reading:L("正在读取","Reading"),"capture-interrupted":ReaderProgress.sourceReason(j.diagnostic?.code,zh)||L("读取已暂停，未发送","Reading paused; not sent"),
       "storage-full":errors["storage-full"],review:L("需要核对，尚未保存","Needs review; not saved"),
       "upload-paused":L("上传暂停，原包保留","Upload paused; original package retained"),reconnect:L("需重新授权","Reconnect required"),
-      "upload-unknown":L("回执待核对","Receipt unconfirmed"),check:L("状态待核对","Status unconfirmed"),attention:L("Reader 处理失败或需要检查","Reader processing failed or needs attention"),
+      "upload-unknown":L("等待 Reader 确认","Waiting for Reader to confirm"),check:L("状态待核对","Status unconfirmed"),attention:L("上次未能导入","Last import did not finish"),
+      "waiting-reader":L("已排队，连接 Reader 后继续","Queued until Reader is available"),
+      "source-busy":L("此对话已有任务","This conversation has an existing task"),"other-transfer":L("已排队，等待上传","Queued for upload"),
       "instance-limit":L("Reader 导入配额不足","Reader import allowance exceeded"),"server-storage":L("Reader 空间不足","Reader storage is full"),
       "upload-rejected":L("上传被拒绝，未保存","Upload rejected; not saved"),"resource-wait":L("等待 Reader 可用内存","Waiting for Reader memory"),
       cancelled:L("已取消","Cancelled"),"result-unavailable":L("原记录不可用","Saved record unavailable")}[j.phase]||(j.active?L("Reader 正在处理","Reader is processing"):L("需检查收据","Check receipt"));
@@ -781,7 +876,7 @@
     updateSteps();
     if(!plan)return;const {device:d,jobs=[]}=await storage.get(["device","jobs"]);
     if(!ReaderBatch.owned(plan,d,READER_ORIGIN)){stop=true;ownerChanged=true;$("task-rows").replaceChildren();throw Error("owner-changed");}
-    const byKey=new Map(jobs.filter(j=>j.device===plan.device).map(j=>[j.key,j]));
+    const byKey=new Map(jobs.filter(j=>j.device===plan.device).map(j=>[j.key,ReaderProgress.effectiveJob(j,jobs)]));
     const category=i=>{
       const j=byKey.get(i.key);if(i.skipped||i.cancelled||["cancelled","result-unavailable"].includes(j?.phase))return "done";
       if(j?.review)return "review";
@@ -804,7 +899,7 @@
     $("task-page-status").textContent=L(`${filtered.length?taskPage*50+1:0}–${taskPage*50+visible.length} / ${filtered.length} 条`,
       `${filtered.length?taskPage*50+1:0}–${taskPage*50+visible.length} of ${filtered.length}`);
     // Preserve focus while polling; rebuild only when the visible state actually changes.
-    const signature=JSON.stringify(visible.map(i=>[i,byKey.get(i.key)]));
+    const signature=JSON.stringify([visible.some(i=>i.keptInPlan)&&running,visible.map(i=>[i,byKey.get(i.key)])]);
     if($("task-rows").dataset.signature!==signature){
       const old=document.activeElement,key=old?.closest("li")?.dataset.key,action=old?.dataset.action;
       $("task-rows").replaceChildren(...visible.map(item=>{
@@ -816,11 +911,21 @@
           ReaderRoutes.projectName(actual.name,actual.id)||L("项目名称未知","Project name unavailable"):
           actual.state==="unclassified"?L("未分类","Unclassified"):L("项目不可用","Project unavailable")),"meta"));
         if(j?.phase==="done"&&uuid(j.cid)){const a=el("a",L("打开 Reader","Open Reader"));a.href=READER_ORIGIN+"/conversations/"+j.cid;a.target="_blank";a.rel="noopener noreferrer";a.dataset.action="open";actions.append(a);}
-        if(j?.review&&!item.skipped){
-          const r=j.review;copy.append(el("p",[r.partial?L("部分附件或交互内容缺失","Some files or interactive content are missing"):"",
+        if(item.keptInPlan){
+          const original=btn(L("查看原任务","View original task"),async()=>{
+            const d=await current(),plans=ReaderBatch.plans(await storage.get(["batchPlan","batchBacklog"]));
+            const p=plans.find(p=>p.id===item.keptInPlan&&ReaderBatch.owned(p,d,READER_ORIGIN)&&p.items.some(i=>i.key===item.keptKey));
+            if(!p)throw Error("original-settled");
+            authorizedQueue=null;clearTimeout(recoveryTimer);plan=p;taskPage=0;$("task-filter").value="all";await renderTasks();await observeTasks([item.keptKey]);
+          });
+          original.disabled=running;original.dataset.action="original";actions.append(original);
+        }else if(j?.review&&!item.skipped){
+          const r=j.review;const reasons=[j.recoveryReview?L("请确认是否仍要保存这次重新导入的内容。","Confirm whether to save this replacement import."):"",
+            r.partial?L("部分附件或交互内容缺失","Some files or interactive content are missing"):"",
             r.live_share?L("新增消息会进入现有实时分享","New messages will be visible in an existing live share"):"",
-            r.action==="conflict"?L("分支或原文改变；只能另存，不覆盖","Branch or original changed; save a copy, not overwrite"):""].filter(Boolean).join(" · ")));
-          const b=btn(r.action==="conflict"?L("确认另存","Confirm separate copy"):L("核对后保存可用内容","Save reviewed available content"),async()=>{
+            r.action==="conflict"?L("分支或原文改变；只能另存，不覆盖","Branch or original changed; save a copy, not overwrite"):""].filter(Boolean);
+          if(reasons.length)copy.append(el("p",reasons.join(" · ")));
+          const b=btn(r.action==="conflict"?L("确认另存","Confirm separate copy"):r.partial?L("核对后保存可用内容","Save reviewed available content"):L("确认导入","Confirm import"),async()=>{
             await command(item.key,"check",{decision:{receipt:r.receipt,accept_partial:r.partial,accept_share:r.live_share,separate:r.action==="conflict"}});await renderTasks();
           });b.dataset.action="review";actions.append(b);
           if(uuid(r.conversation_id)){const a=el("a",L("查看原件","View original"));a.href=READER_ORIGIN+"/conversations/"+r.conversation_id;a.target="_blank";a.rel="noopener noreferrer";actions.append(a);}
@@ -830,37 +935,58 @@
             // This dismisses only this plan item. It cannot cancel a server job or delete its source.
             await changeItems(items=>items.map(i=>i.key===item.key?{...i,skipped:true}:i));await renderTasks();
           }));
-        }else if(j&&!j.active&&!ReaderBatch.success(j)&&!item.cancelled&&!item.skipped){if(!ReaderProgress.scheduledCheck(j)&&!isolatedSourceFailure(j.diagnostic)){
-          const b=btn(L("检查原收据","Check original receipt"),async()=>{await command(item.key);await renderTasks();});b.dataset.action="check";actions.append(b);}
+        }else if(j&&!j.active&&!ReaderBatch.success(j)&&!item.cancelled&&!item.skipped){
+          if(["cancelled","attention","capture-interrupted","source-changed"].includes(j.phase)&&!j.receiptIssue&&j.recoveryAction!=="retry"){
+            actions.append(btn(L("重新选择来源","Choose source again"),()=>newImport()));
+          }else if(j.packageReady&&!ReaderProgress.scheduledCheck(j)&&j.phase!=="other-transfer"){
+            actions.append(btn(L("继续上传","Resume upload"),async()=>{await command(item.key,"check");await renderTasks();}));
+          }else if(!ReaderProgress.scheduledCheck(j)&&!isolatedSourceFailure(j.diagnostic)&&!j.packageReady){
+          const b=btn(L("重新核对","Check again"),async()=>{await command(item.key,"observe");await renderTasks();});b.dataset.action="check";actions.append(b);}
           if(j.packageReady)actions.append(btn(L("取消未接收的上传","Cancel unreceived upload"),async()=>{await command(item.key,"discard");await renderTasks();}));}
         li.append(copy,actions);return li;
       }));$("task-rows").dataset.signature=signature;
       if(key&&document.activeElement===document.body){
-        const row=[...$("task-rows").children].find(x=>x.dataset.key===key);row?.querySelector(`[data-action="${action==="review"?"review":action==="open"?"open":"check"}"]`)?.focus({preventScroll:true});
+        const row=[...$("task-rows").children].find(x=>x.dataset.key===key);row?.querySelector(`[data-action="${["review","open","original"].includes(action)?action:"check"}"]`)?.focus({preventScroll:true});
       }
     }
     const unsettled=ReaderBatch.candidates(plan,jobs),unsubmitted=unsettled.some(i=>!byKey.get(i.key)?.iid&&!byKey.get(i.key)?.packageReady);
-    const failed=unsettled.some(i=>{const j=byKey.get(i.key);return j&&!j.active&&!["source-starting","received"].includes(j.phase);});
+    const failed=ReaderBatch.candidates(plan,jobs,true).length>0;
     $("pause-queue").hidden=!running;$("pause-queue").disabled=!running;
     $("continue-queue").hidden=running||!unsettled.length;$("continue-queue").disabled=running||reading;
     $("retry-failed").hidden=running||!failed;$("retry-failed").disabled=running||reading;
     $("cancel-pending").hidden=!unsubmitted;$("cancel-pending").disabled=running;$("new-import").disabled=running;
-    const need=unsubmitted&&(!source||source.scope!==plan.source.scope);
+    const need=(unsubmitted||failed||plan.items.some(i=>ReaderProgress.canRecapture(byKey.get(i.key))))&&(!source||source.scope!==plan.source.scope);
     $("source-needed").hidden=!need;$("source-needed").textContent=errors["source-needed"];$("resume-file-label").hidden=!need||plan.source.kind!=="archive";
     $("restore-web").hidden=!need||plan.source.kind!=="web";
   }
   async function resumeBox(){
-    const d=await current(),p=(await storage.get("batchPlan")).batchPlan;plan=ReaderBatch.owned(p,d,READER_ORIGIN)?p:null;
+    const d=await current(),snapshot=await storage.get(["batchPlan","batchBacklog"]),plans=ReaderBatch.plans(snapshot).filter(p=>ReaderBatch.owned(p,d,READER_ORIGIN));
+    plan=plans.find(p=>p.id===plan?.id)||plans[0]||null;
+    const picker=$("retained-plans");picker.hidden=plans.length<2;
+    picker.setAttribute("aria-label",L("选择保留的导入计划","Choose retained import plan"));
+    picker.replaceChildren(...plans.map((p,i)=>new Option(`${i+1}. ${p.items[0]?.title||"ChatGPT"} (${p.items.length})`,p.id)));if(plan)picker.value=plan.id;
+    picker.onchange=()=>{plan=plans.find(p=>p.id===picker.value);updateSteps();};
     $("resume-box").hidden=!plan;updateSteps();
   }
-  $("resume-plan").onclick=()=>work(async()=>{show(3);await renderTasks();await chrome.runtime.sendMessage({kind:"wake"});});
+  $("resume-plan").onclick=()=>work(async()=>{show(3);await renderTasks();await observeTasks();});
+  async function releasePlan(requireSettled){
+    await navigator.locks.request("reader-batch-plan",async()=>{
+      const {snapshot,current}=await storedPlan(),jobs=snapshot.jobs||[];
+      if(current.items.some(i=>!i.cancelled&&!i.skipped&&ReaderBatch.pending(jobs.find(j=>j.key===i.key)))){
+        if(requireSettled)throw Error("unfinished-imports");return;
+      }
+      if(!requireSettled&&current.items.some(i=>ReaderBatch.needsPlan(i,jobs)))return;
+      const others=ReaderBatch.plans(snapshot).filter(p=>p.id!==current.id);
+      if(others.length)await storage.set({batchPlan:others[0],batchBacklog:others.slice(1)});
+      else await storage.remove(["batchPlan","batchBacklog"]);
+    });
+  }
   $("forget-plan").onclick=()=>work(async()=>{
     if(running||!plan)return;
-    const jobs=(await storage.get("jobs")).jobs||[];
-    if(plan.items.some(i=>!i.skipped&&ReaderBatch.pending(jobs.find(j=>j.key===i.key))))throw Error("unfinished-imports");
-    await storage.remove("batchPlan");plan=null;await resumeBox();
+    await releasePlan(true);plan=null;await resumeBox();
   });
-  $("pause-queue").onclick=()=>{stop=true;$("pause-queue").disabled=true;};
+  $("pause-queue").onclick=()=>{stop=true;authorizedQueue=null;clearTimeout(recoveryTimer);$("pause-queue").disabled=true;};
+  addEventListener("online",()=>{if(offlineTargets&&!running&&!stop&&plan&&authorizedQueue===plan.id&&source?.scope===plan.source.scope)void work(()=>runQueue());});
   $("task-filter").replaceChildren(...["all","waiting","review","attention","done"].map(v=>new Option(v,v)));
   $("task-filter").onchange=()=>{taskPage=0;work(renderTasks);};
   $("task-prev").textContent=L("上一页","Previous page");$("task-next").textContent=L("下一页","Next page");
@@ -871,12 +997,8 @@
       const j=jobs.find(j=>j.key===i.key);return j?.iid||ReaderBatch.pending(j)?i:{...i,cancelled:true};
     }));await renderTasks();
   });
-  $("new-import").onclick=()=>work(async()=>{
-    const jobs=(await storage.get("jobs")).jobs||[];
-    if(plan.items.some(i=>{const j=jobs.find(j=>j.key===i.key);return !i.cancelled&&!i.skipped&&(!j||ReaderBatch.pending(j));}))
-      throw Error("pending-items");
-    await storage.remove("batchPlan");plan=null;await clearSource();show(0);await resumeBox();
-  });
+  async function newImport(){await releasePlan(false);plan=null;await clearSource();show(0);await resumeBox();}
+  $("new-import").onclick=()=>work(newImport);
   async function chooseWeb(container,accept){
     const n=++sourceRun,atStep=step;let discovery=0;
     const check=()=>{if(n!==sourceRun||step!==atStep)throw new DOMException("Cancelled","AbortError");};
@@ -935,9 +1057,9 @@
       sourceRun++;cancelRefresh();projectDrafts.clear();sourceBindings.clear();mappingScope="";targetsReady=false;
       $("target-mappings").replaceChildren();
       stop=true;ownerChanged=true;if(step===3)work(renderTasks);else if(step===2)work(targets);else if(step===1)counts();}
-    if(changes.jobs&&step===3)work(renderTasks);
+    if(changes.jobs&&step===3){work(renderTasks);scheduleRecovery(changes.jobs.newValue||[]);}
   });
-  addEventListener("pagehide",()=>{stop=true;sourceRun++;readVersion++;nameRequest++;clearTimeout(nameTimer);clearInterval(pairTimer);clearInterval(taskTimer);
+  addEventListener("pagehide",()=>{stop=true;authorizedQueue=null;clearTimeout(recoveryTimer);sourceRun++;readVersion++;nameRequest++;clearTimeout(nameTimer);clearInterval(pairTimer);clearInterval(taskTimer);
     if(sourceDirName)void root.then(r=>r.removeEntry(sourceDirName,{recursive:true})).catch(()=>{});
   });
   show(0);work(resumeBox);

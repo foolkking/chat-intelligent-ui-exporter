@@ -34,7 +34,7 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
   }};
   const root={async getDirectoryHandle(){return {async removeEntry(name){removed.push(name);},async *[Symbol.asyncIterator](){}};},
     async removeEntry(name){removed.push(name);}};
-  w.navigator.storage={getDirectory:async()=>root};w.READER_ORIGIN=device.origin;w.crypto.randomUUID=()=>crypto.randomUUID();
+  w.navigator.storage={getDirectory:async()=>root};w.READER_ORIGIN=device.origin;w.crypto.randomUUID=()=>crypto.randomUUID();w.TextEncoder=TextEncoder;Object.defineProperty(w.crypto,"subtle",{value:crypto.webcrypto.subtle});
   w.ChatExportI18n={setLocale(){}};
   w.eval(fs.readFileSync(path.join(dir,"progress.js"),"utf8"));
   w.ReaderLocalArchive={open:async()=>({digest:"same-source",rows:clone(rows),...archive,
@@ -77,6 +77,93 @@ test("another selection cannot silently replace an unfinished durable plan",asyn
     assert.equal(f.state.batchPlan.id,old.id,"the old fixed selection must survive");
     assert.ok(f.w.document.querySelector("#error").textContent);
     assert.equal(f.calls.includes("build"),false);
+  }finally{f.close();}
+});
+
+test("a prior failed or remotely cancelled item allows a new unrelated batch without discarding its receipt",async()=>{
+  for(const phase of ["attention","cancelled"]){
+    const job={key,device:device.id,iid,active:false,phase,batch:old.id,mode:"save",
+      diagnostic:phase==="attention"?{category:"server",stage:"commit",code:"TASK_FAILED",recovery:"system_support"}:null};
+    const f=await fixture({jobs:[job],rows:[{id:"other",title:"Another chat",group:"unknown"}]});
+    try{
+      await f.choose();await f.w.document.querySelector("#confirm-import").onclick();
+      assert.equal(f.state.batchPlan.items[0].id,"other");
+      assert.deepEqual(f.state.jobs.find(j=>j.key===key),job);
+      assert.ok(f.calls.includes("build"));
+    }finally{f.close();}
+  }
+});
+
+test("a mixed selection keeps A's outstanding original and still stages B; viewing A from the result does not send it",async()=>{
+  const f=await fixture({rows:[{id:"one",title:"One",group:"unknown"},{id:"two",title:"Two",group:"unknown"}]});
+  try{
+    await f.choose([0,1]);const d=f.w.document;await d.querySelector("#confirm-import").onclick();
+    const items=f.state.batchPlan.items,a=items.find(i=>i.id==="one"),b=items.find(i=>i.id==="two");
+    assert.equal(a.keptInPlan,old.id);assert.equal(a.keptKey,key);assert.equal(a.skipped,true);
+    assert.equal(b.skipped,undefined);assert.deepEqual(f.state.batchBacklog,[old]);assert.deepEqual(f.state.rememberedSources,["two"]);
+    assert.equal(f.calls.filter(c=>c==="build").length,1);assert.ok(f.state.jobs.every(j=>j.key===b.key));
+    const original=d.querySelector('[data-action="original"]');assert.equal(original.disabled,false);
+    const writes=f.messages.filter(m=>m.kind==="panel-host").length;
+    await original.onclick();assert.match(d.querySelector("#task-rows").textContent,/One/);assert.doesNotMatch(d.querySelector("#task-rows").textContent,/Two/);
+    assert.equal(f.messages.filter(m=>m.kind==="panel-host").length,writes);assert.deepEqual(f.state.batchBacklog,[old]);
+  }finally{f.close();}
+});
+test("a new disjoint batch preserves an unsent plan's item key, target and file choice and it remains selectable after reopening",async()=>{
+  const p={...structuredClone(old),attachments:false};
+  p.items[0].project="00000000-0000-4000-8000-000000000051";
+  const f=await fixture({plan:p,rows:[{id:"B",title:"B",group:"unknown"}]});let reopened;
+  try{
+    await f.choose();await f.w.document.querySelector("#confirm-import").onclick();
+    assert.equal(f.state.batchPlan.items[0].id,"B");assert.deepEqual(f.state.batchBacklog,[p]);
+    assert.equal(f.calls.filter(v=>v==="build").length,1);
+    reopened=await fixture({shared:f.shared});const d=reopened.w.document;
+    assert.equal(d.querySelector("#retained-plans").hidden,false);
+    d.querySelector("#retained-plans").value=p.id;d.querySelector("#retained-plans").onchange();
+    await d.querySelector("#resume-plan").onclick();assert.match(d.querySelector("#task-rows").textContent,/One/);
+    assert.deepEqual(f.state.batchBacklog[0],p);assert.equal(reopened.messages.filter(m=>m.kind==="panel-host").length,0);
+  }finally{reopened?.close();f.close();}
+});
+test("an unavailable Reader allows a local queue using only the same device's cached targets, with no upload",async()=>{
+  const f=await fixture({plan:null});try{
+    f.state.importTargets={device:device.id,user:device.user,origin:device.origin,projects:[]};
+    const online=f.w.ReaderClient.request;
+    f.w.ReaderClient.request=async()=>{throw new f.w.TypeError("private network details");};
+    await f.choose();const d=f.w.document;assert.match(d.querySelector("#confirm-import").textContent,/Queue 1/);
+    await d.querySelector("#confirm-import").onclick();
+    assert.equal(f.state.batchPlan.items[0].id,"one");assert.equal(f.calls.includes("build"),false);
+    assert.equal(f.messages.filter(m=>m.kind==="panel-host").length,0);assert.doesNotMatch(d.body.textContent,/private network details/);
+    f.w.ReaderClient.request=online;
+    f.w.dispatchEvent(new f.w.Event("online"));await until(()=>f.messages.some(m=>m.kind==="panel-host"));
+    assert.equal(f.calls.filter(v=>v==="build").length,1);
+  }finally{await sleep(10);f.close();}
+});
+test("a verified archive can be rebuilt once after a confirmed full-import failure; its sibling is not replayed",async()=>{
+  const digest="8".repeat(64),reached=[],commits=[],f=await fixture({plan:null,sourceLookup:true,
+    rows:["A","B"].map(id=>({id,title:id,group:"unknown"})),archive:{digest,build:async id=>{
+      reached.push(id);return {file:{size:3},sha256:"a".repeat(64),partial:false,losses:{}};
+    }}});
+  try{
+    f.w.ReaderClient.json=(method,p)=>({method,body:JSON.stringify(p)});
+    const send=f.w.chrome.runtime.sendMessage;
+    f.w.chrome.runtime.sendMessage=async m=>{
+      const reply=await send(m);
+      if(m.kind==="panel-host"&&m.op==="check"){
+        const list=structuredClone(f.state.jobs),j=list.find(j=>j.key===m.key),first=j.title==="A"&&!j.replacementOf;
+        assert.deepEqual(j.intent,{version:1,user:device.user,scope:digest,branch:digest,project:null,textOnly:false,existing:null});
+        Object.assign(j,{active:false,packageReady:false,binding:null,iid:crypto.randomUUID(),
+          ...(first?{phase:"attention",recoveryAction:"recapture",diagnostic:{category:"server",stage:"commit",code:"TASK_FAILED",recovery:"system_support"}}:
+            {phase:"done",cid:crypto.randomUUID(),result:{completeness:"complete",action:"created"}})});
+        if(!first)commits.push(j.title);
+        await f.storage.set({jobs:list});
+      }
+      return reply;
+    };
+    await f.choose([0,1]);await until(()=>f.w.document.querySelector("#bindings-status").textContent.includes("2/2"));
+    await f.w.document.querySelector("#confirm-import").onclick();
+    assert.deepEqual(reached,["A","B","A"],JSON.stringify({error:f.w.document.querySelector("#error").textContent,phases:f.state.jobs.map(j=>[j.title,j.phase,!!j.intent,j.recoveryAction,f.w.ReaderProgress.canRecapture(j)]),calls:f.calls}));assert.deepEqual(commits,["B","A"]);
+    const [a,b,newA]=f.state.jobs;assert.equal(a.replacedBy,newA.key);assert.equal(a.recaptureUsed,true);
+    assert.equal(newA.replacementOf,a.key);assert.equal(f.state.batchPlan.items[0].key,newA.key);assert.equal(f.state.batchPlan.items[1].key,b.key);
+    assert.equal(f.w.document.querySelector("#error").textContent,"");
   }finally{f.close();}
 });
 test("resume wakes the host even when every item already has an active server receipt",async()=>{

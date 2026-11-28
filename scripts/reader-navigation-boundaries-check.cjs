@@ -2,7 +2,7 @@ const fs=require("node:fs"),path=require("node:path"),http=require("node:http"),
 const repo=path.resolve(__dirname,".."),base=process.env.TEMP;
 if(!base||!/^E:\\chat-reader-temp\\|^C:\\Users\\86182\\Desktop\\wkkk\\/i.test(base))throw Error("Use an approved per-task TEMP.");
 const out=fs.mkdtempSync(path.join(base,"nav-bound-entry-"));
-const names=["source-dom.js","glyphs.js","progress.js","progress-view.js","routes.js","surface-state.js","page-index.js","outline-tree.js","overlay.js","source-control.js"],scripts=Object.fromEntries(names.map(n=>[n,fs.readFileSync(path.join(repo,n==="source-dom.js"?"extension":"reader",n),"utf8")]));
+const names=["source-dom.js","glyphs.js","progress.js","routes.js","surface-state.js","page-index.js","outline-tree.js","overlay.js","source-control.js"],scripts=Object.fromEntries(names.map(n=>[n,fs.readFileSync(path.join(repo,n==="source-dom.js"?"extension":"reader",n),"utf8")]));
 const hashes=()=>Object.fromEntries(names.map(n=>[n,crypto.createHash("sha256").update(scripts[n]).digest("hex")]));
 const report={at:new Date().toISOString(),kind:"Actual isolated Edge, real navigation/control scripts with synthetic page and chrome.runtime stub. Not live ChatGPT or Reader E2E.",before:hashes(),scenarios:[]};
 let browser,server;

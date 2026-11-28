@@ -22,7 +22,7 @@ async function fixture(){
   }};
   w.chrome={runtime:{getURL:f=>"chrome-extension://test/"+f,sendMessage:async()=>({ok:true})},
     storage:{local:storage,onChanged:{addListener(){}}}};
-  w.eval(["routes.js","glyphs.js","progress.js","progress-view.js","panel-export.js","panel-jobs.js","panel.js"]
+  w.eval(["routes.js","glyphs.js","progress.js","panel-export.js","panel-jobs.js","panel.js"]
     .map(n=>fs.readFileSync(path.join(dir,n),"utf8")).join("\n"));
   try{await settle(()=>w.document.querySelector("#rows").children.length===1);}
   catch(e){const message=w.document.querySelector("#boot-status").textContent+" "+w.document.querySelector("#status").textContent;w.close();throw Error(message,{cause:e});}
@@ -51,5 +51,21 @@ test("the explicit project filter removes repeated row metadata but retains unav
     await settle(()=>d.querySelector("#rows .project")?.textContent==="Project unavailable");
     filter.value="";filter.onchange();
     await settle(()=>d.querySelector("#rows .project")?.textContent==="Project unavailable");
+  }finally{f.close();}
+});
+test("failed and cancelled imports go to history without a permanent diagnostic card, and history is observation-only",async()=>{
+  const f=await fixture();try{
+    const {w,saved}=f,d=w.document,calls=[];
+    saved.jobs=[{key:"synthetic",device:"device",phase:"attention",active:false,
+      diagnostic:{category:"server",stage:"commit",code:"TASK_FAILED",recovery:"system_support",message:"PRIVATE_ERROR"}}];
+    w.chrome.runtime.sendMessage=async m=>{calls.push(m);return {ok:true};};
+    await d.querySelector("#history-link").onclick();
+    assert.equal(d.querySelector("#jobs").children.length,0);
+    assert.match(d.querySelector("#past").textContent,/Last import did not finish.*Choose source again/);
+    assert.doesNotMatch(d.body.textContent,/Copy diagnostics|processing diagnostics|TASK_FAILED|PRIVATE_ERROR|system_support/);
+    assert.deepEqual(calls.map(m=>m.kind),["observe-tasks"]);
+    saved.jobs[0].phase="cancelled";await w.eval("renderJobs(true)");
+    assert.match(d.querySelector("#past").textContent,/Last import cancelled/);assert.equal(d.querySelector("#jobs").children.length,0);
+    assert.doesNotMatch(w.eval('problem(Error("PRIVATE_CONNECTION_STRING"))'),/PRIVATE/);
   }finally{f.close();}
 });

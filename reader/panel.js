@@ -34,13 +34,13 @@ $("view").setAttribute("aria-label",L("对话视图","Conversation view"));$("fi
 $("jobs").setAttribute("aria-label",L("任务状态","Task status"));$("row-menu").setAttribute("aria-label",L("对话操作","Conversation actions"));
 const announce=message=>{$("announcer").textContent=message;};
 function problem(e){
-  if(e.status===401)return L("Reader 授权已失效。请在设置中断开并重新连接。","Reader authorization expired. Disconnect in Settings and reconnect.");
+  if(e.status===401)return L("连接 Reader 后可继续。原任务已保留。","Reconnect to Reader to continue. Your tasks are retained.");
   if(e.status===403)return L("Reader 未允许此操作。请核对账号和实例策略。","Reader did not allow this action. Check the account and instance policy.");
   if(e.status===404)return L("Reader 未提供此功能，或资料已不可用。请在 Reader 中核对。","This feature or item is unavailable. Check it in Reader.");
   if(e.status===409)return L("状态或预设已改变。请在 Reader 中核对后重试。","The state or preset changed. Review it in Reader before retrying.");
   if(e.status>=500)return L("Reader 暂时不可用，请稍后重试。","Reader is temporarily unavailable. Try again in a moment.");
   if(e instanceof TypeError)return L("连接不到 Reader。请核对网络和实例地址后重试。","Cannot reach Reader. Check your network and instance address.");
-  return e.message||L("操作未完成，请重试。","Action not completed. Try again.");
+  return L("操作未完成，请重试。","Action not completed. Try again.");
 }
 function showError(e){
   const d=document.querySelector("dialog[open]");let out=$("error");
@@ -200,7 +200,8 @@ function restoreDialogOwner(dialog,opener){
   if(!dialog.open&&(document.activeElement===document.body||dialog.contains(document.activeElement)))focus(opener);
 }
 $("settings").onclose=()=>restoreDialogOwner($("settings"),settingsOwner?.hidden?$("settings-label"):settingsOwner);
-$("history-link").onclick=async()=>{historyOwner=$("history-link");await renderJobs(true);$("history").showModal();};
+const observeTasks=()=>chrome.runtime.sendMessage({kind:"observe-tasks"}).catch(()=>{});
+$("history-link").onclick=async()=>{historyOwner=$("history-link");await renderJobs(true);$("history").showModal();void observeTasks();};
 $("history").onclose=()=>restoreDialogOwner($("history"),historyOwner?.isConnected?historyOwner:$("settings-label"));
 async function init(retry=false){
   // A registered device can still be disconnected while its catalog is
@@ -224,7 +225,7 @@ async function init(retry=false){
   const returnToSearch=retry&&(document.activeElement===retryButton||document.activeElement===document.body);
   $("dest").hidden=$("library").hidden=false;$("boot").hidden=retryButton.hidden=true;
   if(!valid&&caps.capture)settings($("settings-label"));else if(returnToSearch)focus($("q"));
-  await renderJobs();await load(true);
+  await renderJobs();void observeTasks();await load(true);
   }catch(e){
     $("library").hidden=$("dest").hidden=$("choose").disabled=true;
     $("boot").hidden=retryButton.hidden=false;$("boot-status").textContent=e.status===404?

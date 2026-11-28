@@ -11,7 +11,7 @@ function page(url="https://chatgpt.com/c/synthetic",html=""){
     onMessage:{addListener:f=>listeners.push(f)},connect(){connections++;return {onMessage:{addListener(){}},onDisconnect:{addListener(){}},disconnect(){}};}}};
   w.ReaderVisible=m=>({body:m.body});w.FastTextExporter={};
   w.eval(fs.readFileSync(path.join(__dirname,"../extension/source-dom.js"),"utf8"));
-  for(const n of ["routes.js","glyphs.js","progress.js","progress-view.js","page-index.js","outline-tree.js"])w.eval(script(n));
+  for(const n of ["routes.js","glyphs.js","progress.js","page-index.js","outline-tree.js"])w.eval(script(n));
   w.ReaderPageIndex.observeLayout=()=>{};w.ReaderPageIndex.layout=()=>({height:900,edge:800,top:0,compact:false});
   return {w,roots,messages,listeners,connections:()=>connections,close:()=>{
     for(const observer of observers)observer.disconnect();w.close();assert.deepEqual(errors,[],"No runtime exceptions may be hidden by a passing assertion.");

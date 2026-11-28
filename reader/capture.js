@@ -26,12 +26,12 @@
       }return stopping;},
       close:()=>{if(dead)return;dead=true;ack?.();pending?.reject(interrupted());pending=null;port.disconnect();}};
   }
-  async function capture(onStart,excerpt=false,batch=null,onProgress=()=>{}){
+  async function capture(onStart,excerpt=false,batch=null,onProgress=()=>{},automatic=false){
     const id=batch?.id||pathId(),route=location.pathname,controller=new AbortController(),version=ReaderPageIndex.sample();
     const check=()=>{controller.signal.throwIfAborted();batch?.check();if(location.pathname!==route||!batch&&(generating()||version!==ReaderPageIndex.sample()))throw problem("SOURCE_BRANCH_UNVERIFIED",text("对话或分支发生变化，请重新保存。","Conversation or branch changed. Save again."));};
     cancelCapture=()=>controller.abort();
     check();if(batch)await batch.assert();
-    const start=batch||await chrome.runtime.sendMessage({kind:excerpt?"start-append":"start",path:route});check();
+    const start=batch||await chrome.runtime.sendMessage({kind:excerpt?"start-append":automatic?"start-recovery":"start",path:route});check();
     if(!start?.ticket){const e=Error(text("未开始保存。请在侧栏核对目标、连接和实例是否支持网页保存。","Save did not start. Check destination, connection and capture support in the panel."));
       e.displayState=start?.state||(["reconnect","unavailable"].includes(start?.error)?start.error:null);throw e;}
     onStart(start.attempt);
@@ -43,7 +43,14 @@
     const guard=()=>{try{check();}catch(e){cancelCapture?.(e);}};
     const watch=new MutationObserver(()=>{if(generating()||location.pathname!==route)guard();});watch.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["data-current-node-id","data-testid"]});
     addEventListener("popstate",guard);const clock=setInterval(guard,500);
-    const request=sourceRequest(controller,check,step=>reporter.update(step),batch?.validate);
+    let owner;
+    const request=sourceRequest(controller,check,step=>reporter.update(step),async session=>{
+      await batch?.validate(session);
+      const verified=await workspace?.scope(session).catch(()=>null);
+      if(owner&&verified!==owner)throw problem("SOURCE_BRANCH_UNVERIFIED","Source changed");
+      owner=verified;
+      if(automatic||start.verifyOwner)await port.send({op:"verify-source",scope:owner});
+    });
     try{
       await port.send({op:"hello"});
       reporter.update({stage:"source",pages:1});
@@ -66,8 +73,14 @@
         check();const row=await data.row(entry.row.id);if(!row)throw Error("Source message unavailable");
         yield {row,question:entry.question};
       }})():null;
-      await port.send({op:"header",id,title:data.title,lineage:excerpt?"list":lineage});
-      await sendMessages({api,data,id,excerpt,items,selectedCount:selection?.length,request,controller,check,port,textOnly:!!start.textOnly,reporter,batch});
+      let branch;
+      if(!excerpt&&owner&&lineage==="tree"&&data.branch&&data.ids?.size){
+        const bytes=new TextEncoder().encode(JSON.stringify([id,data.branch,[...(data.identities||data.ids)]]));
+        branch=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+      }
+      await port.send({op:"header",id,title:data.title,lineage:excerpt?"list":lineage,scope:owner,branch});
+      const verifyOwner=async()=>{if((start.verifyOwner||automatic)&&(!owner||await workspace.current()!==owner))throw problem("SOURCE_BRANCH_UNVERIFIED","Source changed");};
+      await sendMessages({api,data,id,excerpt,items,selectedCount:selection?.length,request,controller,check,port,textOnly:!!start.textOnly,reporter,batch,verifyOwner});
       transferred=true;
       if(excerpt){check();const r=await chrome.runtime.sendMessage({kind:"open-append",path:route,attempt:start.attempt});
         if(!r?.ok)throw Error(text("已交给 Reader，可在资料库任务中继续。","Received by Reader. Continue from library tasks."));}
@@ -106,7 +119,7 @@
   function verifyVisible(data){
     if(!source.verify(data))throw problem("SOURCE_BRANCH_UNVERIFIED",text("无法确认当前分支。","Current branch could not be verified."));
   }
-  async function sendMessages({api,data,id,excerpt,items,selectedCount,request,controller,check,port,textOnly,reporter,batch}){
+  async function sendMessages({api,data,id,excerpt,items,selectedCount,request,controller,check,port,textOnly,reporter,batch,verifyOwner}){
       const sourceWarnings=data.warnings?.length||0;
       const paths=new Map(),images=new Set(),losses={files:0,interactions:sourceWarnings,links:0};let partial=losses.interactions>0;
       const slots=Number(navigator.deviceMemory)>=4?2:1;
@@ -208,11 +221,11 @@
       losses.interactions+=Math.max(0,(data.warnings?.length||0)-sourceWarnings);
       partial||=losses.interactions>0;
       observe({stage:"messages",done:messageCount,total:messageCount,filesTotal:discovered.size,unresolvedResources:losses.files});
-      reporter.flush();check();if(batch)await batch.assert();else verifyVisible(data);await port.send({op:"finish",partial,losses,images:[...images]});
+      reporter.flush();check();if(batch)await batch.assert();else verifyVisible(data);await verifyOwner();check();await port.send({op:"finish",partial,losses,images:[...images]});
   }
-  const save=async(onStart,excerpt,batch,onProgress)=>{if(cancelCapture)throw Error("Capture in progress.");
-    try{await capture(onStart,excerpt,batch,onProgress);}finally{cancelCapture=null;}};
-  globalThis.ReaderWorkspace?.({capture:save,busy:()=>!!cancelCapture});
+  const save=async(onStart,excerpt,batch,onProgress,automatic)=>{if(cancelCapture)throw Error("Capture in progress.");
+    try{await capture(onStart,excerpt,batch,onProgress,automatic);}finally{cancelCapture=null;}};
+  const workspace=globalThis.ReaderWorkspace?.({capture:save,busy:()=>!!cancelCapture});
   ReaderOverlay({busy:()=>!!cancelCapture,read:async(controller,onProgress=()=>{})=>{
     const route=location.pathname,id=pathId();if(!id)throw Error("No conversation");
     const version=ReaderPageIndex.sample(true);

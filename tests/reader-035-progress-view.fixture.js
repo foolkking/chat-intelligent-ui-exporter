@@ -1,4 +1,4 @@
-// Read-only presentation of an already sanitized task. No fetch, account IDs,
+// Historical 0.3.5 fixture: read-only presentation. No fetch, account IDs,
 // filenames, source text or private task identifiers belong in this component.
 globalThis.ReaderProgressView = ({zh=false}={}) => {
   const L=(a,b)=>zh?a:b,el=(tag,cls="",copy="")=>{const n=document.createElement(tag);n.className=cls;n.textContent=copy;return n;};

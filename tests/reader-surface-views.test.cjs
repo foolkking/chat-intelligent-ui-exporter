@@ -31,7 +31,7 @@ function fixture({batch=false,sidePanel=true}={}){
           return {ok:true,started:true};
         },
         create:async args=>{created.push(args);return args;},onRemoved:{addListener:fn=>{removed=fn;}}}}});
-  for(const file of ["routes.js","surfaces.js",...(batch?["batch-worker.js"]:[])])
+  for(const file of ["routes.js","surfaces.js",...(batch?["batch-model.js","batch-worker.js"]:[])])
     vm.runInContext(fs.readFileSync(path.join(__dirname,"../reader",file),"utf8"),c);
   const top={id,tab:pages.get(1),frameId:0,documentId:"source-doc",url:pages.get(1).url};
   const child=(doc="import-doc")=>({id,tab:pages.get(1),frameId:3,documentId:doc,url:base+"frame.html#unused"});

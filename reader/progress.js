@@ -41,7 +41,7 @@ globalThis.ReaderProgress = (() => {
   const codes = new Set([...failureCodes,...sourceCodes, "READER_TRANSFER_PENDING", "READER_TRANSFER_OFFSET",
     "IMPORT_UPLOAD_REQUEST_PENDING", "FILE_TOO_LARGE", "UPLOAD_RECEIPT_INVALID", "UPLOAD_OFFSET_INVALID",
     "UPLOAD_RECEIPT_UNCONFIRMED", "PACKAGE_MISSING", "CAPTURE_INTERRUPTED", "CAPTURE_CANCELLED",
-    "LOCAL_STORAGE_FULL", "SOURCE_UNAVAILABLE", "NETWORK_UNAVAILABLE"]);
+    "LOCAL_STORAGE_FULL", "SOURCE_UNAVAILABLE", "NETWORK_UNAVAILABLE","EXTENSION_IMPORT_RETRY_REVIEW","TASK_EXECUTION_STOPPING"]);
   const statuses = new Set([400, 401, 403, 404, 408, 409, 410, 413, 415, 422, 429, 500, 502, 503, 504, 507]);
   const recoveries = new Set(["retry_existing", "free_storage", "reconnect", "review_in_reader", "system_support","check_source"]);
   function diagnostic(value) {
@@ -71,6 +71,33 @@ globalThis.ReaderProgress = (() => {
   function scheduledCheck(job){
     if(job?.active||!["check","upload-paused","upload-unknown"].includes(job?.phase))return false;
     return Number.isSafeInteger(job.nextCheckAt)&&job.nextCheckAt>0;
+  }
+  function holdsSource(job){
+    return !!job&&!["cancelled","done","append-complete","result-unavailable"].includes(job.phase)&&(job.active||job.packageReady||!!job.review||job.phase==="attention"&&job.recoveryAction==="retry"||
+      ["source-starting","review","check","upload-unknown","reconnect"].includes(job.phase)||!!job.receiptIssue);
+  }
+  function effectiveJob(job,jobs){
+    if(job?.phase!=="superseded"||!job.useOriginal)return job;
+    return jobs.find(p=>p.key===job.useOriginal&&p.device===job.device&&p.sourceKey===job.sourceKey&&
+      ["done","cancelled","result-unavailable"].includes(p.phase))||job;
+  }
+  function watchReceipt(job){
+    return !!job&&!job.active&&!job.replacedBy&&!["cancelled","done","append-complete","result-unavailable"].includes(job.phase)&&
+      (["attention","append-attention","append-ready","review","check","upload-unknown","reconnect"].includes(job.phase)||!!job.receiptIssue);
+  }
+  function recoveryAction(receipt){
+    if(!receipt||receipt.mode==="selective_append"||receipt.review)return null;
+    if(receipt.status==="paused"||receipt.status==="failed"&&failure(receipt.failure)?.recovery==="retry_existing")return "retry";
+    const f=receipt.failure;
+    return receipt.status==="failed"&&f?.code==="TASK_FAILED"&&["analysis","commit"].includes(f.stage)&&f.recovery==="system_support"?"recapture":null;
+  }
+  function canRecapture(job){
+    const intent=job?.intent;
+    return job?.recoveryAction==="recapture"&&job.phase==="attention"&&!job.active&&!job.packageReady&&!job.review&&
+      !job.receiptIssue&&!job.contentDecision&&!job.recaptureUsed&&!job.replacementOf&&!job.replacedBy&&job.mode!=="append"&&!job.partial&&!Object.values(job.losses||{}).some(Number)&&
+      !!intent&&intent.version===1&&/^[a-f0-9]{64}$/.test(intent.scope)&&/^[a-f0-9]{64}$/.test(intent.branch)&&
+      typeof intent.user==="string"&&!!intent.user&&typeof intent.textOnly==="boolean"&&
+      [intent.project,intent.existing].every(id=>id===null||typeof id==="string"&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id));
   }
   function sourceDiagnostic(error,stage="source"){
     const code=error?.name==="AbortError"?"CAPTURE_CANCELLED":sourceCodes.has(error?.code)?error.code:"SOURCE_READ_FAILED";
@@ -139,6 +166,20 @@ globalThis.ReaderProgress = (() => {
     }
     return parts.join(" · ");
   }
+  function currentText(job,zh){
+    const {phase,step}=job,stats=accumulate(job.stats,step);
+    if(["received","processing","queued","resource-wait"].includes(phase)){
+      const label=phase==="resource-wait"?(zh?"等待 Reader 可用资源":"Waiting for Reader resources"):
+        phase==="received"?(zh?"Reader 已接收":"Received by Reader"):(zh?"Reader 正在处理":"Reader is processing");
+      return label+(count(stats.serverProgress)?` · ${stats.serverProgress}%`:"");
+    }
+    const label=describe(step,zh);
+    return [label,(count(stats.sourceBytes)||count(stats.assetBytes))&&(zh?"累计读取 ":"Total read ")+size((stats.sourceBytes||0)+(stats.assetBytes||0))].filter(Boolean).join(" · ");
+  }
+  async function sourceKey(id){
+    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("Reader source v1\0"+id));
+    return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  }
   // One trailing update, even if the transfer stalls just after a burst. A phase change is immediate.
   function throttle(publish, delay = 300) {
     let pending, timer, last = -Infinity, stage, totals = {};
@@ -168,5 +209,6 @@ globalThis.ReaderProgress = (() => {
       flush, close() { clearTimeout(timer); pending = timer = null; }
     };
   }
-  return {snapshot, describe, throttle, accumulate, diagnostic, sourceDiagnostic, sourceReason, scheduledCheck, failure, appendReceipt};
+  return {snapshot, describe, throttle, accumulate, diagnostic, sourceDiagnostic, sourceReason, scheduledCheck, failure, appendReceipt,
+    holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob};
 })();

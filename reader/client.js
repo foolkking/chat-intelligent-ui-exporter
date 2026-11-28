@@ -1,7 +1,7 @@
 /* global READER_ORIGIN */
 globalThis.ReaderClient=(()=>{
   const base=READER_ORIGIN+"/api/extension/v1/", storage=chrome.storage.local;
-  const scopedKeys=["device","destination","jobs","exportJob","seenWarnings","sourceLookupDevice","sourceChecks","batchPlan","batchMappings"];
+  const scopedKeys=["device","destination","jobs","exportJob","seenWarnings","sourceLookupDevice","sourceChecks","batchPlan","batchBacklog","batchMappings","importTargets"];
   const trust=Promise.all([storage,chrome.storage.session].map(s=>s.setAccessLevel({accessLevel:"TRUSTED_CONTEXTS"})))
     .then(()=>navigator.locks.request("reader-device",async()=>{
       const {device}=await storage.get("device");
@@ -18,7 +18,7 @@ globalThis.ReaderClient=(()=>{
   const enc=new TextEncoder(), b64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   const random=()=>b64(crypto.getRandomValues(new Uint8Array(32)));
   async function call(url, opts={}){
-    const r=await fetch(base+url,{...opts,credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer"});
+    const r=await fetch(base+url,{...opts,signal:opts.signal||globalThis.AbortSignal?.timeout(15000),credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer"});
     if(!r.ok){const e=Error(`Reader: HTTP ${r.status}`);e.status=r.status;throw e;} return r;
   }
   const json=(method,data)=>({method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});

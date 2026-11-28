@@ -6,7 +6,7 @@ if(!process.argv[2]||!["E:\\chat-reader-temp","C:\\Users\\86182\\Desktop\\wkkk"]
   throw Error("Supply an authorized task evidence directory.");
 fs.mkdirSync(root,{recursive:true});const out=fs.mkdtempSync(path.join(root,"edge-navigation-"));process.env.TEMP=process.env.TMP=out;
 const results={at:new Date().toISOString(),kind:"real browser, synthetic source and runtime; not private ChatGPT E2E",files:{},scenarios:[],failures:[]};
-const names=["source-dom.js","glyphs.js","progress.js","progress-view.js","routes.js","surface-state.js","page-index.js","outline-tree.js","overlay.js","source-control.js"];
+const names=["source-dom.js","glyphs.js","progress.js","routes.js","surface-state.js","page-index.js","outline-tree.js","overlay.js","source-control.js"];
 const scripts=Object.fromEntries(names.map(n=>[n,fs.readFileSync(path.join(repo,n==="source-dom.js"?"extension":"reader",n),"utf8")]));
 for(const [n,s] of Object.entries(scripts))results.files[n]=crypto.createHash("sha256").update(s).digest("hex");
 const html=`<!doctype html><html><head><meta charset=utf-8><style>

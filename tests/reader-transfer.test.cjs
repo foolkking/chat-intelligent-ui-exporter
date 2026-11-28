@@ -328,7 +328,7 @@ test("source control shares real PageIndex semantics: virtual history keeps prog
     }}};
   try {
     w.eval(fs.readFileSync(path.join(__dirname, "../extension/source-dom.js"),"utf8"));
-    for (const file of ["glyphs.js", "progress.js", "progress-view.js", "page-index.js", "source-control.js"])
+    for (const file of ["glyphs.js", "progress.js", "page-index.js", "source-control.js"])
       w.eval(fs.readFileSync(path.join(__dirname, "../reader", file), "utf8"));
     w.ReaderSourceControl({pathId: () => "synthetic", cancel() {},
       capture(start, excerpt, batch, progress) {
@@ -352,7 +352,8 @@ test("source control shares real PageIndex semantics: virtual history keeps prog
     backend = {matchAttempt: true}; resolveCapture(); await tick();
     assert.equal(lastAttempt, "attempt-1");
     assert.match(root.querySelector(".main").textContent, /Update conversation/);
-    assert.match(root.querySelector(".read-progress p").textContent, /Saved to Reader/);
+    assert.match(root.querySelector("[role=status]").textContent, /Saved to Reader/);
+    assert.equal(root.querySelector(".read-progress").hidden,true);
     w.document.querySelector("main").setAttribute("data-current-node-id", "leaf-2"); await tick();
     assert.match(root.querySelector(".main").textContent, /Update conversation/);
     assert.equal(root.querySelector(".read-progress").hidden,true,"branch change must invalidate the previous attempt, not claim a fresh save");

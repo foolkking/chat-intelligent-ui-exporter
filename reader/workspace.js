@@ -126,7 +126,7 @@ globalThis.ReaderWorkspace = ({capture,busy}) => {
     assert().then(()=>{
       if(!valid(m.id)||busy())throw Error("source-busy");
       // Reader target, device tokens and receipt contents are never exposed here.
-      const batch={id:m.id,ticket:m.ticket,attempt:m.attempt,textOnly:m.textOnly,check,assert,
+      const batch={id:m.id,ticket:m.ticket,attempt:m.attempt,textOnly:m.textOnly,verifyOwner:m.verifyOwner===true,check,assert,
         validate:async session=>{if(await scope(session)!==m.scope)throw changed();}};
       const work=capture(()=>{},false,batch);
       reply({started:true});
@@ -134,4 +134,5 @@ globalThis.ReaderWorkspace = ({capture,busy}) => {
         diagnostic:ReaderProgress.sourceDiagnostic(e)}).catch(()=>{}));
     }).catch(e=>reply({error:e.message}));return true;
   });
+  return {scope,current};
 };

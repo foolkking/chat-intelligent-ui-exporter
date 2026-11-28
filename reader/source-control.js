@@ -11,12 +11,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     .read-progress{padding:8px 12px 6px;background:var(--paper);border:1px solid var(--rule);border-bottom:0;border-radius:10px 10px 0 0;color:var(--soft);max-width:calc(100vw - 26px)}
     .read-progress p{margin:0;max-width:32ch;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
     .read-progress progress{display:block;width:100%;height:3px;margin:6px 0 2px;accent-color:var(--accent)}
-    .read-progress{width:min(352px,calc(100vw - 26px));max-height:min(55dvh,480px);overflow:auto;overscroll-behavior:contain}
-    .read-progress details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:12px}
-    .reader-progress-view .progress-headline{color:var(--accent);font-weight:600;margin:4px 0 8px}
-    .progress-rows{margin:0;font-size:12px;font-variant-numeric:tabular-nums}.progress-rows>div{display:flex;gap:10px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--rule)}
-    .progress-rows dt{flex-shrink:0}.progress-rows dd{margin:0;text-align:end;overflow-wrap:anywhere}.progress-rows [data-active=true]{color:var(--accent)}
-    .read-progress .progress-elapsed{margin-top:8px}.read-progress .diagnostic{min-height:44px;padding:4px 0;color:var(--accent);font-size:12px}
+    .read-progress{width:min(352px,calc(100vw - 26px))}
     :host:has(.read-progress:not([hidden])) .bar{border-radius:0 0 10px 10px}
     :host([data-workspace]:not([data-docked])) .read-progress{display:none}:host([data-workspace]:not([data-docked])) .bar{border-radius:10px}
     :host([data-launcher-position]:not([data-docked])){inset:var(--launcher-y) auto auto var(--launcher-x)}
@@ -40,41 +35,24 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   const progressBox=make("div","read-progress"),progressText=make("p",""),meter=make("progress",""),phaseLive=make("span","");
   progressBox.hidden=true;meter.hidden=true;progressText.id="reader-transfer-description";meter.setAttribute("aria-hidden","true");
   phaseLive.setAttribute("role","status");phaseLive.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)";
-  const details=make("details",""),summary=make("summary",""),history=ReaderProgressView({zh:navigator.language.startsWith("zh")});
-  summary.textContent=L("读取与处理详情","Reading and processing details");details.append(summary,history.root);
-  details.ontoggle=()=>{summary.textContent=details.open?L("收起进度详情","Collapse progress details"):L("读取与处理详情","Reading and processing details");};
-  const diagnosticCopy=make("button","diagnostic");diagnosticCopy.type="button";diagnosticCopy.textContent=L("复制诊断信息","Copy diagnostics");
-  progressBox.append(progressText,meter,details,diagnosticCopy,phaseLive);bar.append(openWorkspace,main,toggle);shadow.append(style,progressBox,bar,menu);
-  let step=null,announced="",stats={},startedAt=null,finishedAt=null,diagnostic=null,taskPhase=null,progressKey=null;
-  function resetProgress(){stats={};startedAt=finishedAt=diagnostic=taskPhase=null;step=null;announced="";details.open=false;showProgress(null);}
-  const updateHistory=()=>history.update({step,stats,startedAt,finishedAt,state,diagnostic,taskPhase});
+  progressBox.append(progressText,meter);bar.append(openWorkspace,main,toggle);shadow.append(style,progressBox,bar,menu,phaseLive);
+  let step=null,announced="",stats={},taskPhase=null,progressKey=null,chooseTarget=false,automaticPending=false,appendCancelled=false;
+  function resetProgress(){stats={};taskPhase=null;step=null;announced="";showProgress(null);}
   function showProgress(value){
     const previous=step?.stage;step=ReaderProgress.snapshot(value);stats=ReaderProgress.accumulate(stats,step);
-    progressBox.hidden=!step&&!diagnostic&&!Object.keys(stats).length;
-    progressText.textContent=["saved","copy","partial","append-ready","append-complete","append-partial","append-review","append-processed","system-hold","cancelled"].includes(state)?names[state][0]:
-      state==="failed"?L("保存尚未完成 · 记录已保留","Save incomplete · measurements retained"):
-      state==="review"?L("可用内容已接收 · 等待核对","Available content received · review needed"):
-      state==="recovering"?L("等待自动核对收据","Receipt check scheduled"):
-      state==="paused"?L("上传已暂停 · 可继续原任务","Upload paused · original task can resume"):
-      state==="uncertain"?L("保存结果待核对","Save result unconfirmed"):
-      state==="saving"&&["received","processing","queued","resource-wait"].includes(taskPhase)?
-        taskPhase==="resource-wait"?L("已接收 · 等待可用资源","Received · waiting for available resources"):L("Reader 正在处理","Reader is processing"):
-      ReaderProgress.describe(step,navigator.language.startsWith("zh"));
-    meter.hidden=!step?.total||!["saving","checking"].includes(state)||["received","processing","queued","resource-wait"].includes(taskPhase);
+    const zh=navigator.language.startsWith("zh"),server=["received","processing","queued","resource-wait"].includes(taskPhase);
+    progressText.textContent=state==="saving"?ReaderProgress.currentText({step,stats,phase:taskPhase},zh):
+      state==="cancelled"?L("上次导入已取消","Last import cancelled"):state==="restart"?L("上次未能导入","Last import did not finish"):
+      state==="uncertain"?L("Reader 尚未确认结果，可先导入其他对话。","Reader has not confirmed yet. You can import other conversations."):"";
+    progressBox.hidden=!progressText.textContent;
+    meter.hidden=!step?.total||state!=="saving"||server;
     if(step?.total){meter.max=step.total;meter.value=step.done||0;}
-    if(step?.stage!==announced){announced=step?.stage||"";phaseLive.textContent=progressText.textContent;}
+    const announcement=state+":"+(step?.stage||"")+":"+(taskPhase||"");
+    if(announcement!==announced){announced=announcement;phaseLive.textContent=progressText.textContent||
+      (["saved","copy","partial","append-complete","append-partial"].includes(state)?names[state][0]:"");}
     if(!progressBox.hidden)main.setAttribute("aria-describedby",progressText.id);else main.removeAttribute("aria-describedby");
-    updateHistory();
     if(previous!==step?.stage&&!menu.hidden)fillMenu();
   }
-  diagnosticCopy.onclick=async e=>{
-    if(!e.isTrusted)return;
-    const report={version:1,extension:chrome.runtime.getManifest?.().version||"unknown",
-      stage:step?.stage||null,stats:ReaderProgress.accumulate(null,stats),diagnostic:ReaderProgress.diagnostic(diagnostic),
-      elapsedMs:startedAt?Math.max(0,(finishedAt||Date.now())-startedAt):null};
-    try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));diagnosticCopy.textContent=L("已复制脱敏诊断","Sanitized diagnostics copied");}
-    catch{diagnosticCopy.textContent=L("复制未完成，请重试","Copy unavailable · retry");}
-  };
   const names={project:[L("导入到 Reader","Import to Reader"),"upload"],checking:[L("正在核对…","Checking…"),"spin"],save:[L("保存到 Reader","Save to Reader"),"upload"],saving:[L("正在保存…","Saving…"),"spin"],
     saved:[L("已存入 Reader","Saved to Reader"),"ok"],copy:[L("已另存副本","Copy saved"),"ok"],
     "append-ready":[L("在 Reader 继续追加","Continue append in Reader"),"external"],
@@ -82,13 +60,15 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     "append-partial":[L("可用内容已追加","Available content appended"),"warning"],
     "append-review":[L("重新核对追加","Review append again"),"warning"],
     "append-processed":[L("查看追加结果","View append result"),"book"],
-    "system-hold":[L("查看处理诊断","View processing diagnostics"),"book"],recovering:[L("等待自动核对","Receipt check scheduled"),"clock"],
-    cancelled:[L("读取已取消","Capture cancelled"),"upload"],
+    restart:[L("重新导入","Import again"),"upload"],recovering:[L("正在恢复…","Recovering…"),"clock"],
+    resume:[L("继续原导入","Resume import"),"upload"],"review-source":[L("核对导入内容","Review import"),"book"],
+    "replace-source":[L("重新选择来源","Choose source again"),"folder"],"queued-upload":[L("等待上传","Waiting to upload"),"clock"],
+    cancelled:[L("重新导入","Import again"),"upload"],
     previous:[L("打开已存版本","Open saved version"),"book"],partial:[L("部分已保存","Partially saved"),"warning"],
     review:[L("需要确认","Review save"),"warning"],uncertain:[L("核对保存结果","Check save result"),"warning"],
     unavailable:[L("此实例未启用保存","Capture unavailable"),"warning"],paused:[L("继续上传","Resume upload"),"upload"],
     "upgrade-required":[L("请先更新 Reader","Update Reader first"),"warning"],
-    failed:[L("查看保存问题","Review save issue"),"warning"],connect:[L("连接 Reader","Connect Reader"),"book"],
+    failed:[L("重试","Try again"),"upload"],connect:[L("连接 Reader","Connect Reader"),"book"],
     destination:[L("选择保存位置","Choose destination"),"folder"],reconnect:[L("重新连接 Reader","Reconnect Reader"),"warning"]};
   const messages={offline:L("连接不到 Reader，可重试。","Cannot reach Reader. Try again."),changed:L("来源或账号已切换。","Source or account changed."),
     unavailable:L("此 Reader 未提供该功能。","This Reader does not offer this feature."),denied:L("Reader 未允许此操作。","Reader did not allow this action."),
@@ -116,7 +96,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     if(state==="save"&&name){const sm=make("small","");sm.textContent="· "+name;main.append(sm);}
     if(["copy","partial"].includes(state)){const ext=g("external");ext.style.width="12px";main.append(ext);}
     const aria=[word,state==="save"&&name,hint].filter(Boolean).join(" · ");main.title=aria;main.setAttribute("aria-label",aria);
-    main.disabled=busy||state==="saving"||state==="checking"||state==="recovering";bar.dataset.tone=["partial","append-partial","review","uncertain","failed","reconnect"].includes(state)?"warning":"normal";
+    main.disabled=busy||state==="saving"||state==="checking"||state==="recovering"||state==="queued-upload";bar.dataset.tone=["partial","append-partial","review","uncertain","failed","reconnect"].includes(state)?"warning":"normal";
     toggle.hidden=state==="project";bar.dataset.project=String(state==="project");
     if(!menu.hidden)fillMenu();
   }
@@ -125,46 +105,42 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   function menuAction(cn,en,action){const b=make("button","");b.textContent=L(cn,en);b.onclick=e=>{if(!e.isTrusted)return;closeMenu(true);action();};menu.append(b);}
   async function panel(){if(globalThis.ReaderOpenLibrary){globalThis.ReaderOpenLibrary();return;}
     const r=await send("open-panel").catch(()=>null);if(!r?.ok){hint=messages.panel;paint();}}
-  async function refresh(){
+  async function refresh(revisit=false){
     if(!route||!host.isConnected)return;const path=route,n=++readSequence;
     if(projectHome()){state="project";hint=name="";resetProgress();paint();return;}
-    const r=await send("source-state",{attempt}).catch(()=>null);if(path!==route||n!==readSequence||busy)return;
-    if(!r){state="uncertain";hint=messages.offline;paint();return;}
+    const r=await send("source-state",{attempt,revisit}).catch(()=>null);if(path!==route||n!==readSequence||busy)return;
+    if(!r){state="uncertain";hint=messages.offline;showProgress(null);paint();return;}
     if(r.error==="changed")return;
-    name=r.name||"";state=r.state||(r.error==="reconnect"?"reconnect":r.error==="unavailable"?"unavailable":"failed");
+    name=r.name||"";state=r.state||(["denied","reconnect"].includes(r.error)?"reconnect":r.error==="unavailable"?"unavailable":r.error==="offline"?"uncertain":"failed");
+    chooseTarget=!!r.chooseTarget;automaticPending=!!r.autoAvailable;appendCancelled=!!r.appendCancelled;
     if(Object.hasOwn(r,"progressKey")){
       if(r.progressKey!==progressKey)resetProgress();
       progressKey=r.progressKey;
     }
     if((["connect","reconnect","unavailable"].includes(state)||r.error==="denied")&&!r.stats){resetProgress();progressKey=null;attempt="";attemptSample=null;}
     if(r.stats)stats=ReaderProgress.accumulate(stats,r.stats);
-    if(Number.isSafeInteger(r.startedAt)&&r.startedAt>0)startedAt=r.startedAt;
-    if(Object.hasOwn(r,"finishedAt")){
-      if(r.finishedAt===null)finishedAt=null;
-      else if(Number.isSafeInteger(r.finishedAt)&&r.finishedAt>=startedAt)finishedAt=r.finishedAt;
-    }
-    if(Object.hasOwn(r,"diagnostic"))diagnostic=ReaderProgress.diagnostic(r.diagnostic);
     if(Object.hasOwn(r,"taskPhase"))taskPhase=r.taskPhase;
     showProgress(r.step||step);paint();
   }
   function connectWatch(){
     if(watch||!route||projectHome())return;
-    try{const p=chrome.runtime.connect({name:"reader-display"});watch=p;p.onMessage.addListener(()=>refresh());
+    try{const p=chrome.runtime.connect({name:"reader-display"});watch=p;p.onMessage.addListener(async message=>{
+      await refresh();if(message?.recover&&automaticPending&&!busy&&document.visibilityState==="visible")void doSave(true);
+    });
       p.onDisconnect.addListener(()=>{void chrome.runtime.lastError;if(watch===p)watch=null;});}catch{/* extension reloaded */}
   }
-  async function doSave(){
+  async function doSave(automatic=false){
     if(busy||!route)return;const rev=revision,path=route;busy=true;state="saving";hint="";
     globalThis.ReaderPauseNavigationForCapture?.();
-    resetProgress();progressKey=null;attempt="";attemptSample=null;details.open=true;startedAt=Date.now();showProgress({stage:"source",done:0,sourceBytes:0,sourcePages:0});paint();
+    resetProgress();progressKey=null;attempt="";attemptSample=null;showProgress({stage:"source"});paint();
     try{
-      await capture(id=>{if(path===route&&rev===revision){attempt=id;attemptSample=ReaderPageIndex.sample();}},false,null,p=>{if(path===route&&rev===revision)showProgress(p);});
+      await capture(id=>{if(path===route&&rev===revision){attempt=id;attemptSample=ReaderPageIndex.sample();}},false,null,p=>{if(path===route&&rev===revision)showProgress(p);},automatic);
       if(path===route&&rev===revision){busy=false;await refresh();}
     }catch(e){
       if(path!==route)return;busy=false;
-      if(e.displayState){state=e.displayState;resetProgress();paint();if(["destination","connect"].includes(state))await panel();}
-      else{await refresh();if(!["review","uncertain","saving","recovering","saved","copy","partial","reconnect","paused","cancelled","system-hold"].includes(state)){
-        finishedAt=Date.now();hint=L("保存尚未完成，读取记录已保留。请在资料库查看处理状态。","Save is not complete. Reading measurements are retained. Check the library for recovery.");
-        state="failed";paint();updateHistory();note.textContent=hint;note.hidden=false;}}
+      if(e.displayState){state=e.displayState;resetProgress();paint();if(!automatic&&["destination","connect"].includes(state))await panel();}
+      else{await refresh();if(["save","failed","destination"].includes(state)){
+        hint=L("未能导入，可重试。","Could not import. Try again.");state="failed";paint();note.textContent=hint;note.hidden=false;}}
     }finally{if(path===route){busy=false;paint();}}
   }
   async function saved(kind){
@@ -179,10 +155,10 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   async function append(){
     if(busy||!route)return;const current=route,rev=revision;busy=true;state="saving";hint="";note.hidden=true;paint();
     globalThis.ReaderPauseNavigationForCapture?.();
-    resetProgress();progressKey=null;attempt="";attemptSample=null;details.open=true;startedAt=Date.now();showProgress({stage:"source",done:0,sourceBytes:0,sourcePages:0});
+    resetProgress();progressKey=null;attempt="";attemptSample=null;showProgress({stage:"source"});
     try{await capture(id=>{if(current===route&&rev===revision){attempt=id;attemptSample=ReaderPageIndex.sample();}},
       true,null,p=>{if(current===route&&rev===revision)showProgress(p);});}
-    catch(e){if(current===route&&e.name!=="AbortError"){note.textContent=e.displayState==="connect"?messages.reconnect:e.message;note.hidden=false;}}
+    catch(e){if(current===route&&e.name!=="AbortError"){note.textContent=e.displayState==="connect"?messages.reconnect:L("追加未完成，请重新核对所选消息。","Append did not finish. Review your selection.");note.hidden=false;}}
     finally{if(current===route){busy=false;await refresh();paint();}}
   }
   async function openAppend(){
@@ -191,11 +167,20 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   }
   const note=make("div","menu");note.setAttribute("role","status");note.style.padding="10px";note.hidden=true;shadow.append(note);
   main.onclick=e=>{if(!e.isTrusted||busy)return;note.hidden=true;
-    if(state==="project")void send("open-center").then(r=>{if(!r?.ok)throw Error();}).catch(()=>{note.textContent=messages.panel;note.hidden=false;});
+    if(["project","replace-source"].includes(state))void send("open-center").then(r=>{if(!r?.ok)throw Error();}).catch(()=>{note.textContent=messages.panel;note.hidden=false;});
     else if(["append-ready","append-complete","append-partial","append-review","append-processed"].includes(state))void openAppend();
     else if(["previous","saved"].includes(state))void doSave();
     else if(["copy","partial"].includes(state))void saved("open-saved");
-    else if(["save","cancelled"].includes(state))void doSave();else void panel();};
+    else if(state==="cancelled"&&appendCancelled)void append();
+    else if(["resume","paused"].includes(state))void send("resume-source").then(r=>r?.ok?refresh():panel()).catch(()=>refresh());
+    else if(["cancelled","restart"].includes(state)&&chooseTarget){
+      closeMenu();menu.replaceChildren();
+      menuAction("按当前保存设置重新导入","Import again with current settings",doSave);
+      menuAction("查看或更改保存位置","Review or change destination",panel);
+      menu.hidden=false;toggle.setAttribute("aria-expanded","true");menu.firstElementChild.focus();
+    }else if(["save","cancelled","restart","failed"].includes(state))void doSave();
+    else if(state==="uncertain")void refresh(true);
+    else void panel();};
   function fillMenu(){
     const focused=menu.contains(shadow.activeElement)?shadow.activeElement.textContent:null;menu.replaceChildren();
     if(!busy&&!["connect","reconnect","checking","unavailable"].includes(state))menuAction("选择内容并追加到…","Select content and append to…",append);
@@ -221,7 +206,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     if(changed){cancel();revision++;route=path;attempt="";attemptSample=null;busy=false;hint=name="";state="checking";hidden="";closeMenu();note.hidden=true;
       if(watch){watch.disconnect();watch=null;}resetProgress();progressKey=null;redraw="";}
     if(!route||hidden===route){if(host.isConnected)host.remove();surface?.update({hasControl:false});return;}
-    if(changed||!host.isConnected){place();paint();connectWatch();void refresh();}
+    if(changed||!host.isConnected){place();paint();connectWatch();void refresh(true);}
     surface?.update({hasControl:true});
   }
   function stale(){
@@ -229,8 +214,8 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     // evidence as capture; otherwise ordinary virtual scrolling discards both
     // the receipt identity and every subsequent progress callback.
     if(!attempt||ReaderPageIndex.sample()===attemptSample)return;
-    attempt="";attemptSample=null;revision++;readSequence++;resetProgress();
-    if(["saved","copy"].includes(state))state="previous";paint();
+    attempt="";attemptSample=null;revision++;readSequence++;
+    if(["saved","copy"].includes(state))state="previous";resetProgress();paint();
   }
   const messageArea="[data-message-id],[data-chatgpt-search-message-ids],[data-message-author-role],[data-talvt-turn-state],[data-current-node-id],[data-testid='stop-button']";
   new MutationObserver(changes=>{mount();if(!attempt)return;
@@ -239,17 +224,24 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
       [...m.addedNodes,...m.removedNodes].some(n=>n.matches?.(messageArea)||n.querySelector?.(messageArea))))stale();
   }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,
     attributeFilter:["data-message-id","data-chatgpt-search-message-ids","data-message-author-role","data-talvt-turn-state","data-current-node-id","data-testid"]});
-  addEventListener("popstate",mount);addEventListener("pageshow",()=>{mount();connectWatch();void refresh();});
-  const revisit=()=>{if(document.visibilityState==="visible"){mount();connectWatch();void refresh();}};
+  addEventListener("popstate",mount);addEventListener("pageshow",()=>{mount();connectWatch();void refresh(true);});
+  const revisit=()=>{if(document.visibilityState==="visible"){mount();connectWatch();void refresh(true);}};
   addEventListener("focus",revisit);
   document.addEventListener("visibilitychange",revisit);
+  // A suspended MV3 worker may have lost its display port. Only this visible
+  // source's previously authorized operation is eligible; never enumerate tabs.
+  const recoveryClock=setInterval(async()=>{
+    if(!route||busy||projectHome()||!progressKey||document.visibilityState!=="visible"||
+      !["saving","recovering","uncertain","restart","resume","queued-upload"].includes(state))return;
+    const path=route;connectWatch();await refresh();
+    if(path===route&&automaticPending&&!busy&&document.visibilityState==="visible")void doSave(true);
+  },60000);
+  addEventListener("pagehide",()=>clearInterval(recoveryClock),{once:true});
   chrome.runtime.onMessage.addListener((m,s,reply)=>{if(s.id===chrome.runtime.id&&!s.tab&&m?.kind==="reader-confirm-path"){
     reply({current:!!pathId()&&location.pathname===m.path&&document.visibilityState==="visible"});}});
   ReaderPageIndex.observeLayout(({bottom,edge,top})=>{
     host.style.setProperty("--reader-bottom",bottom+"px");
     host.style.setProperty("--reader-menu-room",Math.max(44,edge-top-host.getBoundingClientRect().height-12)+"px");
   });
-  const elapsedClock=setInterval(()=>{if(host.isConnected&&!progressBox.hidden&&(busy||state==="saving"))updateHistory();},1000);
-  addEventListener("pagehide",()=>clearInterval(elapsedClock),{once:true});
   mount();
 };

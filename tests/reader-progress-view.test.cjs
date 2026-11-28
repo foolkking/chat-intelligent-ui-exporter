@@ -1,8 +1,9 @@
+// Preserve the old measurement/receipt gates as a backwards-compatibility fixture. The 0.3.5 diagnostics view is not shipped.
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {JSDOM}=require("jsdom");
 function fixture(){
   const dom=new JSDOM("<body></body>",{runScripts:"outside-only"}),w=dom.window;
-  for(const f of ["progress.js","progress-view.js"])w.eval(fs.readFileSync(path.join(__dirname,"../reader",f),"utf8"));
+  for(const f of ["../reader/progress.js","reader-035-progress-view.fixture.js"])w.eval(fs.readFileSync(path.join(__dirname,f),"utf8"));
   const view=w.ReaderProgressView({zh:true});w.document.body.append(view.root);return {w,view,close:()=>w.close()};
 }
 test("unmeasured stages are hidden; explicit zeroes, failures and recovery stay visible without claiming saved",()=>{

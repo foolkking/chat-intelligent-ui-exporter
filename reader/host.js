@@ -1,13 +1,13 @@
 /* global ReaderArchive, READER_ORIGIN */
-const rpc=async(op,fields={})=>{const r=await chrome.runtime.sendMessage({kind:"host-rpc",op,...fields});if(r?.error)throw Error(r.error);return r?.value};
+const rpc=async(op,fields={})=>{const r=await chrome.runtime.sendMessage({kind:"host-rpc",op,...fields});if(r?.error)throw Object.assign(Error(r.error),{status:r.status,code:r.code});return r?.value};
 const typed=(method,payload)=>({method,headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
 const uuid=s=>typeof s==="string"&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s);
 async function api(device,path,opts={}){
   const token=await rpc("access",{device});
   let r;
-  try{r=await fetch(READER_ORIGIN+"/api/extension/v1/"+path,{...opts,credentials:"omit",redirect:"error",cache:"no-store",
+  try{r=await fetch(READER_ORIGIN+"/api/extension/v1/"+path,{...opts,...(!opts.method?{signal:globalThis.AbortSignal?.timeout(10000)}:{}),credentials:"omit",redirect:"error",cache:"no-store",
     headers:{...opts.headers,Authorization:"Bearer "+token}});}
-  catch(e){if(e.name==="TypeError")e.code="NETWORK_UNAVAILABLE";throw e;}
+  catch(e){if(e.name==="TypeError"||e.name==="TimeoutError")throw Object.assign(Error("Reader unavailable"),{code:"NETWORK_UNAVAILABLE"});throw e;}
   if(await rpc("device")!==device)throw Error("Reader account changed.");
   if(!r.ok){const e=Error("Reader HTTP "+r.status);e.status=r.status;
     const after=r.headers.get("Retry-After");
@@ -30,6 +30,7 @@ async function ledger(key,patch,owner){
     const jobs=await rpc("jobs"),job=jobs.find(j=>j.key===key);
     // A delayed progress flush cannot recreate a discarded job or cross accounts.
     if(owner&&(!job||job.device!==owner||await rpc("device")!==owner))return;
+    const before=job&&JSON.stringify(job);
     patch={...patch};
     if(patch.phase&&job?.nextCheckAt&&!Object.hasOwn(patch,"nextCheckAt"))patch.nextCheckAt=null;
     if(patch.step)patch.step=ReaderProgress.snapshot(patch.step);
@@ -42,11 +43,13 @@ async function ledger(key,patch,owner){
     // first start. A received package is still active, not a saved conversation.
     if(patch.active===true)patch.finishedAt=null;
     else if(patch.active===false)patch.finishedAt=Number.isSafeInteger(job?.finishedAt)?job.finishedAt:Date.now();
-    if(job)Object.assign(job,patch);else jobs.push({key,...patch});
+    if(job){Object.assign(job,patch);if(before===JSON.stringify(job))return;}else jobs.push({key,...patch});
     const batch=await rpc("batch");
-    const keep=j=>j.active||j.packageReady||ReaderProgress.scheduledCheck(j)||j.phase==="review"||j.phase==="upload-unknown"||!!batch?.id&&j.batch===batch.id;
-    const done=jobs.filter(j=>!keep(j)).slice(-12);
-    await rpc("saveJobs",{jobs:jobs.filter(j=>keep(j)||done.includes(j))});
+    const keep=j=>ReaderProgress.holdsSource(j)||ReaderProgress.canRecapture(j)||uuid(j.iid)&&ReaderProgress.watchReceipt(j)||
+      !!j.batch&&(j.batch===batch?.id||batch?.retained?.includes(j.batch));
+    const kept=new Set(jobs.filter(keep));for(const j of jobs.filter(j=>!kept.has(j)).slice(-12))kept.add(j);
+    const parents=new Set([...kept].map(j=>j.replacementOf).filter(Boolean)),keptKeys=new Set([...kept].map(j=>j.key));
+    await rpc("saveJobs",{device:owner||patch.device||job?.device,jobs:jobs.filter(j=>kept.has(j)||parents.has(j.key)||keptKeys.has(j.replacedBy))});
   });
 }
 const root=navigator.storage.getDirectory(),live=new Set(),downloads=new Map(),captures=new Map();
@@ -92,6 +95,16 @@ function displayProgress(key,device,port,initial){
   close(){if(!closed){ui.flush();store.flush();ui.close();store.close();closed=true;}return drain();}};
 }
 async function deliver(job,file,report){
+  return navigator.locks.request("reader-upload-"+job.device,()=>upload(job,file,report));
+}
+async function upload(job,file,report){
+  if(job.replacementOf){
+    const own=await (await api(job.device,"requests/"+job.key)).json();
+    if(!own.id){
+      await validateReplacement(job);
+      await ledger(job.key,{transferStarted:true},job.device);
+    }
+  }
   report.update({stage:"upload",packageBytes:file.size});
   await report.flush();
   await ledger(job.key,{phase:"uploading",active:true,diagnostic:null},job.device);
@@ -106,7 +119,36 @@ async function deliver(job,file,report){
   if(await rpc("device")!==job.device)return;
   await erase(job.key);
 }
+async function validateReplacement(job){
+  const parent=(await rpc("jobs")).find(j=>j.key===job.replacementOf&&j.device===job.device);
+  const changed=()=>Object.assign(Error("Recovery changed"),{code:"SOURCE_CHANGED"});
+  const target=job.binding||job.intent;
+  if(!parent||parent.replacedBy!==job.key||!uuid(parent.iid)||!parent.intent||!job.sourceRef||!target||
+    parent.sourceKey!==await ReaderProgress.sourceKey(job.sourceRef)||parent.intent.project!==target.project||target.excerpt||job.mode==="append")throw changed();
+  const receipt=await (await api(job.device,"imports/"+parent.iid)).json();
+  if(receipt.id!==parent.iid||ReaderProgress.recoveryAction(receipt)!=="recapture"){
+    const error=changed(),state=receipt.id===parent.iid&&ReaderTransferState(receipt);
+    if(["done","cancelled","result-unavailable"].includes(state?.phase))error.original=state;
+    throw error;
+  }
+  const binding=await (await api(job.device,"sources/status",typed("POST",{source_id:job.sourceRef}))).json();
+  if(binding?.conversation_id!==parent.intent.existing)throw changed();
+  if(parent.intent.project&&!(await (await api(job.device,"projects")).json()).some(p=>p.id===parent.intent.project&&!p.default))throw changed();
+}
+async function stopDelivery(job,e){
+  if(e.code==="SOURCE_CHANGED"&&job.replacementOf&&!job.transferStarted){
+    // Our own null receipt was checked before validation; begin was never sent.
+    if(e.original)await ledger(job.replacementOf,{...e.original,replacedBy:null,recaptureUsed:true,receiptIssue:null,recoveryAction:null},job.device);
+    await ledger(job.key,{phase:e.original?"superseded":"capture-interrupted",packageReady:false,binding:null,active:false,
+      ...(e.original?{useOriginal:job.replacementOf,diagnostic:null}:{diagnostic:{category:"source",stage:"source",code:"SOURCE_BRANCH_UNVERIFIED"}})},job.device);
+    if(await rpc("device")===job.device)await erase(job.key);
+    return;
+  }
+  await ledger(job.key,{phase:e.name==="NotFoundError"?"capture-interrupted":uploadFailure(e),active:false,diagnostic:failureDiagnostic(e,"upload"),
+    ...nextCheck(job,e),...(e.name==="NotFoundError"?{packageReady:false,binding:null}:{})},job.device);
+}
 function uploadFailure(e){
+  if(e.code==="SOURCE_CHANGED")return "source-changed";
   if(e.status===413)return "instance-limit";
   if(e.status===507)return "server-storage";
   if(e.status===401||e.status===403)return "reconnect";
@@ -115,6 +157,7 @@ function uploadFailure(e){
   return "upload-paused";
 }
 function failureDiagnostic(e,stage){
+  if(e.code==="SOURCE_BRANCH_UNVERIFIED")return ReaderProgress.sourceDiagnostic(e,stage);
   const category=e.name==="QuotaExceededError"?"local-storage":e.name==="AbortError"?"cancelled":
     e.code==="NETWORK_UNAVAILABLE"?"network":e.status===401?"auth":e.status===403?"permission":
     e.status===413?"limit":e.status===507?"server-storage":e.status===409?"conflict":
@@ -135,8 +178,8 @@ function nextCheck(job,error){
   return {nextCheckAt:Math.max(Date.now()+checkDelays[used],error?.retryAt||0)};
 }
 // Called only while the per-item OPFS/operation lock is held.
-async function advance(job,decision,resume=false,retry=false){
-  const record=patch=>ledger(job.key,patch,job.device);
+async function advance(job,decision,resume=false,retry=false,observe=false){
+  const record=patch=>ledger(job.key,{...patch,receiptIssue:null},job.device);
   try{
     if(await rpc("device")!==job.device)return;
     if(job.packageReady){
@@ -145,37 +188,55 @@ async function advance(job,decision,resume=false,retry=false){
       if(await rpc("device")!==job.device)return;
       if(uuid(previous.id)){await record({iid:previous.id,packageReady:false,binding:null,
         stats:{uploadBytes:job.binding?.size},diagnostic:null,active:job.mode!=="append",
-        phase:job.mode==="append"?"append-ready":"received"});if(await rpc("device")===job.device)await erase(job.key);return;}
-      if(!resume){await record({phase:"upload-paused",active:false,...(job.active&&job.phase==="uploading"?nextCheck(job):{})});return;}
-      const report=displayProgress(job.key,job.device,null,job.stats);
-      try{await initialized;const dir=await (await root).getDirectoryHandle(job.key);
-        const file=await (await dir.getFileHandle("import.zip")).getFile();
-        await deliver(job,file,report);}
-      catch(e){try{await report.close();}catch(problem){e=problem;}await record({phase:e.name==="NotFoundError"?"capture-interrupted":uploadFailure(e),active:false,
-        diagnostic:failureDiagnostic(e,"upload"),...nextCheck(job,e),
-        ...(e.name==="NotFoundError"?{packageReady:false,binding:null}:{})});}
-      finally{await report.close().catch(()=>{});}return;
+        phase:job.mode==="append"?"append-ready":"received",...(observe?{reviewOnly:true}:{})});if(await rpc("device")===job.device)await erase(job.key);
+        if(!observe)return;
+        job={...job,iid:previous.id,packageReady:false};
+      }else{
+        if(observe){
+          if(["reconnect","check","upload-unknown"].includes(job.phase))await record({phase:"upload-paused",active:false});
+          else if(job.receiptIssue)await record({});
+          return;
+        }
+        if(!resume){await record({phase:"upload-paused",active:false,...(job.active&&job.phase==="uploading"?nextCheck(job):{})});return;}
+        const report=displayProgress(job.key,job.device,null,job.stats);
+        try{await initialized;const dir=await (await root).getDirectoryHandle(job.key);
+          const file=await (await dir.getFileHandle("import.zip")).getFile();
+          await deliver(job,file,report);}
+        catch(e){try{await report.close();}catch(problem){e=problem;}await stopDelivery(job,e);}
+        finally{await report.close().catch(()=>{});}
+        return;
+      }
     }
     if(job.phase==="reading"&&!live.has(job.key)){
       await record({phase:"capture-interrupted",active:false,
         diagnostic:job.diagnostic||{category:"source",stage:ReaderProgress.snapshot(job.step)?.stage||"source",code:"CAPTURE_INTERRUPTED"}});return;
+    }
+    if(job.phase==="source-starting"&&!job.packageReady&&!job.iid){
+      if((job.replacementOf||job.ticketIssuedAt)&&Date.now()-(job.ticketIssuedAt||job.startedAt)>35000)await record({phase:"capture-interrupted",active:false});
+      return;
     }
     let iid=job.iid;
     if(!iid){
       const result=await (await api(job.device,"requests/"+job.key)).json();
       if(!result||!Object.hasOwn(result,"id")||result.id!==null&&!uuid(result.id))throw Object.assign(Error("Invalid receipt"),{code:"UPLOAD_RECEIPT_INVALID"});
       iid=result.id;
-      if(iid==null){await record({phase:"upload-unknown",active:false,...nextCheck(job)});return;}
+      if(iid==null){if(!observe)await record({phase:"upload-unknown",active:false,...nextCheck(job)});
+        else if(job.receiptIssue||job.phase==="reconnect")await record({phase:"upload-unknown",active:false});return;}
       if(!uuid(iid))throw Object.assign(Error("Invalid receipt"),{code:"UPLOAD_RECEIPT_INVALID"});
       await record({iid});
     }
     let s=await (await api(job.device,"imports/"+iid)).json();
     if(await rpc("device")!==job.device)return;
-    if(retry&&job.mode!=="append"&&s.mode!=="selective_append"&&["failed","paused"].includes(s.status)){
+    if(!s||typeof s.status!=="string"||s.id!==undefined&&s.id!==iid)throw Object.assign(Error("Invalid receipt"),{code:"UPLOAD_RECEIPT_INVALID"});
+    let refused=false;
+    if(retry&&!observe&&job.mode!=="append"&&ReaderProgress.recoveryAction(s)==="retry"){
       const caps=await (await api(job.device,"capabilities")).json();
-      if(!caps.import_retry)throw Error("Reader does not support retrying this import.");
-      await api(job.device,"imports/"+iid+"/retry",typed("POST",{}));
-      s=await (await api(job.device,"imports/"+iid)).json();
+      if(caps.import_retry){
+        try{await api(job.device,"imports/"+iid+"/retry",typed("POST",{}));}
+        catch(e){if(e.status!==409)throw e;refused=e.code!=="TASK_EXECUTION_STOPPING";}
+        s=await (await api(job.device,"imports/"+iid)).json();
+        if(!s||typeof s.status!=="string"||s.id!==undefined&&s.id!==iid)throw Error("Invalid receipt");
+      }else refused=true;
     }
     if(job.mode==="append"||s.mode==="selective_append"){
       // A device only delivers an excerpt. It can never confirm the destination,
@@ -184,24 +245,43 @@ async function advance(job,decision,resume=false,retry=false){
       await record({iid,...ReaderProgress.appendReceipt(s),review:null});return;
     }
     if(s.review){
-      if(!decision&&(s.review.partial||s.review.live_share||s.review.action==="conflict")){
-        await record({phase:"review",active:false,review:s.review,diagnostic:null});return;
+      if(typeof s.review.receipt!=="string"||!s.review.receipt||!["new","append","unchanged","conflict"].includes(s.review.action))
+        throw Object.assign(Error("Invalid preview"),{code:"UPLOAD_RECEIPT_INVALID"});
+      if(observe||retry||!decision&&(job.reviewOnly||["review","attention","reconnect","check"].includes(job.phase)||s.review.partial||s.review.live_share||s.review.action==="conflict")){
+        await record({phase:"review",active:false,review:s.review,diagnostic:null,
+          ...(s.review.partial||s.review.live_share||s.review.action==="conflict"?{contentDecision:true}:{})});return;
       }
       if(decision&&decision.receipt!==s.review.receipt){await record({phase:"review",active:false,review:s.review,diagnostic:null});return;}
+      if(job.replacementOf&&!decision){
+        // The parent can be cancelled or commit while the replacement is uploading/analysing.
+        // An accepted replacement is retained for an explicit decision, never silently committed or deleted.
+        try{await validateReplacement(job);}catch{
+          await record({phase:"review",active:false,reviewOnly:true,recoveryReview:true,review:s.review,diagnostic:null});return;
+        }
+      }
       await api(job.device,`imports/${iid}/commit`,typed("POST",decision||{receipt:s.review.receipt}));
-      await record({phase:"queued",active:true,review:null,diagnostic:null});return;
+      await record({phase:"queued",active:true,review:null,reviewOnly:false,recoveryReview:false,diagnostic:null});return;
     }
-    await record(ReaderTransferState(s));
-  }catch(e){await record({phase:e.status===401||e.status===403?"reconnect":"check",active:false,
+    const state=ReaderTransferState(s);
+    if(state.phase==="done"&&job.phase==="done")state.settledAt=job.settledAt;
+    const action=s.id===iid?ReaderProgress.recoveryAction(s):null;
+    await record({...state,recoveryAction:action==="retry"&&(refused||job.retryRefused)?null:action,retryRefused:refused||!!job.retryRefused,
+      ...(observe&&state.active&&!job.active?{reviewOnly:true}:{})});
+  }catch(e){if(observe){await ledger(job.key,{receiptIssue:failureDiagnostic(e,"server")},job.device);return;}
+    await record({phase:e.status===401||e.status===403?"reconnect":"check",active:false,
     diagnostic:failureDiagnostic(e,job.packageReady?"upload":"server"),...nextCheck(job,e)});}
 }
-async function progress(snapshot,decision,resume=false,retry=false,background=false){
+async function progress(snapshot,decision,resume=false,retry=false,background=false,observe=false){
   await initialized;
-  return navigator.locks.request("reader-local-"+snapshot.key,{ifAvailable:!resume},async lock=>{
+  return navigator.locks.request("reader-local-"+snapshot.key,{ifAvailable:background},async lock=>{
     if(!lock||await rpc("device")!==snapshot.device)return;
     const job=(await rpc("jobs")).find(j=>j.key===snapshot.key&&j.device===snapshot.device);
-    if(!job||job.phase==="cancelled"||live.has(job.key))return;
-    if(background&&!job.active){
+    if(!job||job.phase==="cancelled"||live.has(job.key)||observe&&job.phase==="reading")return;
+    if(background&&!observe&&!job.active&&job.phase==="attention"&&retry){
+      if(job.recoveryAction!=="retry"||job.retryAttempted||job.replacedBy||job.receiptIssue)return;
+      // Reserve before the POST, including when the host dies after the server accepted it.
+      await ledger(job.key,{retryAttempted:true,reviewOnly:true},job.device);job.reviewOnly=true;
+    }else if(background&&!observe&&!job.active&&job.phase!=="other-transfer"){
       if(!ReaderProgress.scheduledCheck(job)||job.nextCheckAt>Date.now())return;
       const used=job.autoChecks??0;
       if(!Number.isInteger(used)||used<0||used>=checkDelays.length){await ledger(job.key,{nextCheckAt:null},job.device);return;}
@@ -211,12 +291,40 @@ async function progress(snapshot,decision,resume=false,retry=false,background=fa
       await ledger(job.key,{autoChecks:job.autoChecks,...nextCheck(job)},job.device);
       resume=!!job.packageReady;
     }
-    return advance(job,decision,resume,retry);
+    return advance(job,decision,resume,retry,observe);
   });
 }
+const observedAt=new Map(),observations=new Map();
+async function observeJob(job,force=false){
+  if(observations.has(job.key))return observations.get(job.key);
+  if(!force&&Date.now()-(observedAt.get(job.key)||0)<30000)return;
+  observedAt.set(job.key,Date.now());
+  const task=progress(job,undefined,false,false,false,true);
+  observations.set(job.key,task);
+  try{await task;}finally{observations.delete(job.key);}
+}
+let nextTransferCheck=0;
 async function tick(){
-  for(const j of await rpc("jobs"))if(!live.has(j.key)&&(j.active||ReaderProgress.scheduledCheck(j)&&j.nextCheckAt<=Date.now()))
-    await progress(j,undefined,false,false,true);
+  const jobs=await rpc("jobs");
+  for(const key of observedAt.keys())if(!jobs.some(j=>j.key===key))observedAt.delete(key);
+  for(const j of jobs)if(!live.has(j.key)){
+    if(j.active||ReaderProgress.scheduledCheck(j)&&j.nextCheckAt<=Date.now()){
+      observedAt.set(j.key,Date.now());await progress(j,undefined,false,false,true);
+    }
+    else if(j.phase==="attention"&&j.recoveryAction==="retry"&&!j.retryAttempted&&!j.receiptIssue){
+      observedAt.set(j.key,Date.now());await progress(j,undefined,false,true,true);
+    }
+    else if(j.phase==="source-starting"&&(j.replacementOf||j.ticketIssuedAt)&&Date.now()-(j.ticketIssuedAt||j.startedAt)>35000)await progress(j,undefined,false,false,false,true);
+  }
+  const queued=jobs.find(j=>j.phase==="other-transfer"&&j.packageReady);
+  if(queued&&Date.now()>=nextTransferCheck){nextTransferCheck=Date.now()+30000;await progress(queued,undefined,true,false,true);}
+  // Cold history must not put a slow, stopped receipt ahead of a new active import.
+  // Only a few background reads at once; explicit source/task reads can go straight to their key.
+  const now=Date.now(),slots=Math.max(0,3-observations.size);
+  const cold=jobs.filter(j=>!live.has(j.key)&&ReaderProgress.watchReceipt(j)&&!ReaderProgress.scheduledCheck(j)&&
+    !observations.has(j.key)&&now-(observedAt.get(j.key)||0)>=30000)
+    .sort((a,b)=>(observedAt.get(a.key)||0)-(observedAt.get(b.key)||0));
+  await Promise.all(cold.slice(0,slots).map(j=>observeJob(j)));
 }
 setInterval(()=>tick().catch(()=>{}),2500);
 chrome.runtime.onConnect.addListener(port=>{
@@ -256,12 +364,22 @@ chrome.runtime.onConnect.addListener(port=>{
         if(m.op!=="hello")throw Error("Capture not authorized.");
         t=await rpc("ticket",{ticket:port.name.slice(7),tab:sender.tab.id,doc:sender.documentId});
         if(!uuid(t.attempt)||!t.sourceKey)throw Error("Capture expired.");
-        key=t.attempt;live.add(key);await ledger(key,{device:t.device,sourceKey:t.sourceKey,mode:t.mode==="append"?"append":"save",phase:"reading",active:true,diagnostic:null,...(t.batch?{batch:t.batch}:{})});
+        key=t.attempt;live.add(key);await ledger(key,{device:t.device,sourceKey:t.sourceKey,mode:t.mode==="append"?"append":"save",phase:"reading",active:true,diagnostic:null,...(t.batch?{batch:t.batch}:{}),
+          ...(!t.batch&&/^\/(?:g\/[\w-]+\/)?c\/[\w-]{1,128}\/?$/.test(t.path)?{sourcePath:t.path}:{}),
+          ...(t.replacementOf?{replacementOf:t.replacementOf}:{})});
         await initialized;dir=await (await root).getDirectoryHandle(key,{create:true});
         report=displayProgress(key,t.device,port);report.update({stage:"source",pages:1});
+      }else if(m.op==="verify-source"&&t.expected&&!delivered){
+        if(t.expected.scope!==m.scope)throw Object.assign(Error("Source changed"),{code:"SOURCE_BRANCH_UNVERIFIED"});
       }else if(m.op==="cancel-selection"&&t.mode==="append"&&!meta&&!count&&!delivered){finished=true;await clean("cancel");
       }else if(m.op==="header"&&!meta&&(t.sourceId||t.path.replace(/\/$/,"").split("/").at(-1))===m.id&&["tree","list"].includes(m.lineage)){
         if(t.mode==="append"&&m.lineage!=="list")throw Error("Sparse content is not a complete branch");
+        if(t.expected&&(t.expected.scope!==m.scope||t.expected.branch!==m.branch||m.lineage!=="tree"))
+          throw Object.assign(Error("Source changed"),{code:"SOURCE_BRANCH_UNVERIFIED"});
+        if(t.mode!=="append"&&m.lineage==="tree"&&/^[a-f0-9]{64}$/.test(m.scope)&&/^[a-f0-9]{64}$/.test(m.branch)&&
+          !!t.user&&typeof t.textOnly==="boolean"&&(t.existing===null||uuid(t.existing))&&(t.project===null||uuid(t.project))){
+          await ledger(key,{intent:{version:1,scope:m.scope,branch:m.branch,user:t.user,textOnly:t.textOnly,project:t.project,existing:t.existing}},t.device);
+        }
         meta={id:m.id,title:String(m.title).slice(0,512),lineage:m.lineage,excerpt:t.mode==="append"};
         archive=await ReaderArchive.writer(dir,meta);
       }else if(m.op==="asset"&&meta&&!current&&!writing&&typeof m.path==="string"&&/^assets\/[\p{L}\p{N}_.-]{1,200}$/u.test(m.path)&&!assets.has(m.path)){
@@ -294,12 +412,13 @@ chrome.runtime.onConnect.addListener(port=>{
         if(closed||await rpc("device")!==t.device||t.mode==="append"&&!await rpc("source-current",{tab:t.tab,doc:t.doc,path:t.path}))throw Error("Source tab or account changed.");
         for await(const [name] of dir)if(name!=="import.zip")await dir.removeEntry(name);
         if(closed)throw Error("Source closed before package handoff.");
-        const job={key,mode:t.mode,device:t.device,binding:{size:zip.size,sha256:meta.zipDigest,project:t.project||null,excerpt:t.mode==="append"}};
+        const job={key,mode:t.mode,device:t.device,...(t.replacementOf?{replacementOf:t.replacementOf,sourceRef:meta.id}:{}),
+          binding:{size:zip.size,sha256:meta.zipDigest,project:t.project||null,excerpt:t.mode==="append"}};
         await ledger(key,{...job,phase:"uploading",active:true,partial:meta.partial,losses:m.losses,packageReady:true});delivered=true;
         try{
           await deliver(job,zip,report);
         }catch(e){try{await report.close();}catch(problem){e=problem;}
-          await ledger(key,{phase:uploadFailure(e),active:false,diagnostic:failureDiagnostic(e,"upload"),...nextCheck(job,e)},t.device);throw e;}
+          await stopDelivery(job,e);throw e;}
         finally{live.delete(key);}
         finished=true;await report.close();
       }else throw Error("Invalid transfer sequence");
@@ -313,6 +432,19 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
     forgetDetachedDevice().catch(()=>{});return;
   }
   if(m.kind==="tick"&&s.id===chrome.runtime.id&&!s.tab){tick().catch(()=>{});return;}
+  if(m.kind==="reader-observe"&&s.id===chrome.runtime.id&&!s.tab&&(!s.url||s.url===chrome.runtime.getURL("background.js"))){
+    (async()=>{const jobs=await rpc("jobs");for(const j of jobs)
+      if(j.device===m.device&&(m.key?j.key===m.key:ReaderProgress.watchReceipt(j)||j.packageReady&&!j.active))await observeJob(j,m.force===true);
+    })().then(()=>reply({ok:true}),()=>reply({ok:false}));return true;
+  }
+  if(m.kind==="reader-resume"&&s.id===chrome.runtime.id&&!s.tab&&(!s.url||s.url===chrome.runtime.getURL("background.js"))){
+    (async()=>{const job=(await rpc("jobs")).find(j=>j.key===m.key&&j.device===m.device);
+      if(!job||job.mode==="append"||job.replacedBy||job.receiptIssue)throw Error();
+      if(job.packageReady&&job.phase==="upload-paused")await progress(job,undefined,true);
+      else if(job.phase==="attention"&&job.recoveryAction==="retry")await progress(job,undefined,false,true);
+      else throw Error();
+    })().then(()=>reply({ok:true}),()=>reply({ok:false}));return true;
+  }
   if(m.kind!=="panel-host"||s.id!==chrome.runtime.id)return;
   (async()=>{
     const standalone=s.url===chrome.runtime.getURL("panel.html")&&(!s.tab||s.frameId===0);
@@ -324,9 +456,9 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
     if(!standalone&&!center&&!(s.url?.split("#")[0]==="chrome-extension://"+chrome.runtime.id+"/frame.html"&&s.frameId>0&&
        await chrome.runtime.sendMessage({kind:"panel-allowed",tab:s.tab.id,doc:s.documentId})))throw Error("Open Reader again.");
     const device=await rpc("device");if(!device||device!==m.device)throw Error("Reader account changed.");
-    if(m.op==="check"||m.op==="retry"){
+    if(m.op==="check"||m.op==="retry"||m.op==="observe"){
       const job=(await rpc("jobs")).find(j=>j.key===m.key&&j.device===device);if(!job)throw Error("Task not found.");
-      await progress(job,m.decision,true,m.op==="retry");
+      if(m.op==="observe")await observeJob(job,true);else await progress(job,m.decision,true,m.op==="retry");
     }else if(m.op==="discard"){
       await initialized;
       await navigator.locks.request("reader-local-"+m.key,async()=>{
@@ -334,9 +466,13 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
         const j=(await rpc("jobs")).find(x=>x.key===m.key&&x.device===device);
         if(!j?.packageReady||j.active||live.has(j.key))throw Error("Transfer is active.");
         const receipt=await (await api(device,"requests/"+j.key)).json();
-        if(receipt.id){await advance(j);return;}
+        if(receipt.id){
+          await ledger(j.key,{iid:receipt.id,packageReady:false,binding:null,reviewOnly:true,receiptIssue:null,diagnostic:null,
+            stats:{uploadBytes:j.binding?.size},phase:j.mode==="append"?"append-ready":"received",active:j.mode!=="append"},device);
+          if(await rpc("device")===device)await erase(j.key);return;
+        }
         try{await api(device,"transfers/"+j.key,{method:"DELETE"});}catch(e){if(e.status!==404)throw e;}
-        await ledger(j.key,{phase:"cancelled",active:false,packageReady:false,binding:null,diagnostic:null});await erase(j.key);
+        await ledger(j.key,{phase:"cancelled",active:false,packageReady:false,binding:null,diagnostic:null,receiptIssue:null,review:null,recoveryAction:null},device);await erase(j.key);
       });
     }else if((m.op==="download"||m.op==="skill")&&uuid(m.aid)){
       let resp,filename;

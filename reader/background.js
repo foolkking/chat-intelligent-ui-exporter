@@ -1,10 +1,15 @@
-importScripts("config.js","client.js","progress.js","routes.js","surfaces.js","source-actions.js","batch-worker.js");
+importScripts("config.js","client.js","progress.js","batch-model.js","routes.js","surfaces.js","source-actions.js","batch-worker.js");
 const HOST="host.html";
 async function host(){
   return navigator.locks.request("reader-host",async()=>{
     if(!(await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[chrome.runtime.getURL(HOST)]})).length)
       await chrome.offscreen.createDocument({url:HOST,reasons:["BLOBS"],justification:"Bounded temporary ZIP transfer for an explicitly selected conversation and private Context downloads."});
   });
+}
+async function observeReceipts(device,key,force=false){
+  await host();
+  const result=await chrome.runtime.sendMessage({kind:"reader-observe",device,key,force});
+  if(!result?.ok)throw Error("Receipt unavailable");
 }
 function source(sender){
   if(sender.id!==chrome.runtime.id||!sender.tab||!sender.documentId||sender.frameId!==0||sender.documentLifecycle!=="active"&&sender.documentLifecycle!==undefined)return false;
@@ -23,12 +28,13 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(s.url===chrome.runtime.getURL(HOST)&&m?.kind==="host-rpc"){
     (async()=>{
       await ReaderClient.trust;
-      if(m.op==="ticket"){
+      if(m.op==="ticket")return navigator.locks.request("reader-start",async()=>{
         const k="ticket:"+m.ticket;
         const t=(await chrome.storage.session.get(k))[k];await chrome.storage.session.remove(k);
-        const {device,batchPlan:plan}=await chrome.storage.local.get(["device","batchPlan"]);
+        const snapshot=await chrome.storage.local.get(["device","batchPlan","batchBacklog"]),{device}=snapshot;
         if(!t||t.expires<Date.now()||t.tab!==m.tab||!m.doc||t.device!==device?.id)throw Error("Capture expired.");
         if(t.batch){
+          const plan=ReaderBatch.plans(snapshot).find(p=>p.id===t.batch);
           const item=plan?.items.find(i=>i.key===t.attempt);
           if(plan?.id!==t.batch||plan.device!==device.id||plan.user!==device.user||plan.origin!==READER_ORIGIN||
             !item||item.cancelled||item.skipped||item.id!==t.sourceId||item.project!==t.project||plan.source.scope!==t.scope||
@@ -36,14 +42,32 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
           t.doc=m.doc;
         }
         else if(t.doc!==m.doc||!await currentSource(t.tab,t.doc,t.path))throw Error("Capture expired.");
+        if(!t.batch)await navigator.locks.request("reader-jobs",async()=>{
+          const {device:owner,jobs=[]}=await chrome.storage.local.get(["device","jobs"]);
+          if(owner?.id!==t.device||owner.user!==t.user||owner.origin!==READER_ORIGIN)throw Error("Capture expired.");
+          const same=jobs.filter(j=>j.device===owner.id&&j.sourceKey===t.sourceKey&&j.mode===t.mode);
+          if(same.some(j=>j.key!==t.attempt&&!j.replacedBy&&ReaderProgress.holdsSource(j)))throw Error("Capture already started.");
+          const reserved=same.find(j=>j.key===t.attempt);
+          if(t.replacementOf&&(!reserved||reserved.phase!=="source-starting"||reserved.replacementOf!==t.replacementOf))throw Error("Capture expired.");
+          if(!reserved)jobs.push({key:t.attempt,mode:t.mode,sourceKey:t.sourceKey,device:t.device,phase:"source-starting",active:false,startedAt:Date.now()});
+          (reserved||jobs.at(-1)).ticketIssuedAt=Date.now();
+          const prior=same.filter(j=>j.key!==t.attempt).at(-1);
+          if(prior&&["attention","capture-interrupted","cancelled"].includes(prior.phase)&&!prior.replacedBy)prior.replacedBy=t.attempt;
+          await chrome.storage.local.set({jobs});
+        });
         return t;
-      }
+      });
       if(m.op==="access")return ReaderClient.access(m.device);
       if(m.op==="device")return (await chrome.storage.local.get("device")).device?.id||null;
-      if(m.op==="batch")return (await chrome.storage.local.get("batchPlan")).batchPlan||null;
+      if(m.op==="batch"){const {batchPlan,batchBacklog=[]}=await chrome.storage.local.get(["batchPlan","batchBacklog"]);
+        return {id:batchPlan?.id,retained:batchBacklog.map(p=>p.id)};}
       if(m.op==="source-current")return currentSource(m.tab,m.doc,m.path);
       if(m.op==="jobs")return (await chrome.storage.local.get("jobs")).jobs||[];
-      if(m.op==="saveJobs"){const id=(await chrome.storage.local.get("device")).device?.id;await chrome.storage.local.set({jobs:m.jobs.filter(j=>j.device===id)});return true;}
+      if(m.op==="saveJobs")return navigator.locks.request("reader-device",async()=>{
+        const id=(await chrome.storage.local.get("device")).device?.id;
+        if(!id||m.device!==id)return false;
+        await chrome.storage.local.set({jobs:m.jobs.filter(j=>j.device===id)});return true;
+      });
       if(m.op==="download"){
         if(typeof m.url!=="string"||!m.url.startsWith("blob:"+chrome.runtime.getURL("")))throw Error("Invalid artifact");
         let name=String(m.filename||"conversation.context.zip").normalize("NFC")
@@ -54,9 +78,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
         return chrome.downloads.download({url:m.url,filename:name+suffix,conflictAction:"uniquify",saveAs:true});
       }
       throw Error("Unknown operation");
-    })().then(value=>reply({value}),e=>reply({error:e.message}));return true;
+    })().then(value=>reply({value}),e=>reply({error:e.message,...([401,403,408,429,500,502,503,504].includes(e.status)?{status:e.status}:{}),
+      ...(["TypeError","TimeoutError"].includes(e.name)?{code:"NETWORK_UNAVAILABLE"}:{})}));return true;
   }
-  if(["start","start-append","open-append","source-state","open-saved","find-saved"].includes(m?.kind)&&source(s)&&
+  if(["start","start-recovery","resume-source","start-append","open-append","source-state","open-saved","find-saved"].includes(m?.kind)&&source(s)&&
     typeof m.path==="string"&&/^\/(?:g\/[\w-]+\/)?c\/[\w-]{1,128}\/?$/.test(m.path)){
     // sender.url can remain the original document URL after history.pushState().
     // The live browser tab AND this exact, visible top-level document must agree.
@@ -64,19 +89,32 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       .then(reply,e=>reply({error:e.status===401?"reconnect":e.status===403?"denied":
       e.status===404?"unavailable":e.readerReason||"offline"}));return true;
   }
-  if(m?.kind==="wake"){
+  if(m?.kind==="wake"||m?.kind==="observe-tasks"){
     (async()=>{if(!privatePage(s,"panel.html")&&!await authorizedFrame(s)&&!await centerPage(s))return {};
-      await host();return {ok:true};})().then(reply,()=>reply({error:"Background unavailable"}));return true;
+      if(m.kind==="observe-tasks"){
+        const {jobs=[],device}=await chrome.storage.local.get(["jobs","device"]);
+        if(device){
+          const stopped=jobs.filter(j=>j.device===device.id&&(ReaderProgress.watchReceipt(j)||j.packageReady&&!j.active));
+          if(Array.isArray(m.keys)){const keys=new Set(m.keys);for(const j of stopped)if(keys.has(j.key))await observeReceipts(device.id,j.key,true);}
+          else if(stopped.length)await observeReceipts(device.id,undefined,true);
+        }
+      }else await host();
+      return {ok:true};})().then(reply,()=>reply({error:"Background unavailable"}));return true;
   }
 });
-async function wakePending(){
-  if((await chrome.storage.local.get("jobs")).jobs?.some(j=>j.active||ReaderProgress.scheduledCheck(j)&&j.nextCheckAt<=Date.now())){
+async function wakePending(startup=false){
+  const {jobs=[],device}=await chrome.storage.local.get(["jobs","device"]);
+  if(!device)return;
+  if(startup&&jobs.some(ReaderProgress.watchReceipt))await observeReceipts(device.id,undefined,true);
+  if(jobs.some(j=>j.active||ReaderProgress.watchReceipt(j)||j.phase==="other-transfer"||j.phase==="source-starting"||ReaderProgress.scheduledCheck(j)&&j.nextCheckAt<=Date.now())){
     await host();await chrome.runtime.sendMessage({kind:"tick"}).catch(()=>{});
   }
+  if(!startup&&jobs.some(j=>!j.batch&&ReaderProgress.canRecapture(j)))for(const port of recoveryPorts){
+    try{port.postMessage({recover:true});}catch{/* disconnected document */}}
 }
 chrome.alarms.onAlarm.addListener(a=>{if(a.name==="reader-pending")return wakePending();});
 const resumePending=async()=>{await ReaderClient.trust;await chrome.alarms.create("reader-pending",{periodInMinutes:1});
-  await wakePending();};
+  await wakePending(true);};
 chrome.runtime.onInstalled.addListener(()=>resumePending().catch(()=>{}));
 chrome.runtime.onStartup.addListener(()=>resumePending().catch(()=>{}));
 chrome.storage.onChanged.addListener((changes,area)=>{

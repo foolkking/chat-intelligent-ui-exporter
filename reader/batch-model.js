@@ -2,7 +2,7 @@
 globalThis.ReaderBatch = (() => {
   const id=v=>typeof v==="string"&&/^[\w-]{1,128}$/.test(v);
   const uuid=v=>typeof v==="string"&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(v);
-  const pending=j=>!!j&&(j.active||j.packageReady||["source-starting","check","upload-unknown","reconnect","review"].includes(j.phase));
+  const pending=j=>ReaderProgress.holdsSource(j);
   const success=j=>j?.phase==="done";
   function create({device,origin,source,rows,targets,attachments}){
     if(!device?.id||device.origin!==origin||!source||!["archive","web"].includes(source.kind)||!source.scope||!rows.length)throw Error("plan-invalid");
@@ -20,9 +20,23 @@ globalThis.ReaderBatch = (() => {
       if(item.cancelled||item.skipped)return false;
       const j=jobs.find(j=>j.key===item.key&&j.device===plan.device);
       if(!j)return !retry;
-      return !success(j)&&!["review","cancelled","result-unavailable"].includes(j.phase)&&(!retry||!j.active&&
-        !["received","source-starting","queued","processing"].includes(j.phase));
+      if(success(j)||j.replacedBy||j.review||["superseded","review","cancelled","result-unavailable","source-changed","append-ready","append-attention","append-complete","other-transfer"].includes(j.phase))return false;
+      if(j.phase==="attention")return retry&&j.recoveryAction==="retry"||!retry&&ReaderProgress.canRecapture(j);
+      if(["check","upload-unknown","reconnect"].includes(j.phase)&&!j.packageReady)return false;
+      if(j.iid&&!j.active)return false;
+      if(!retry&&["capture-interrupted","storage-full","upload-rejected","instance-limit","server-storage"].includes(j.phase))return false;
+      return !retry||!j.active&&!["received","source-starting","queued","processing"].includes(j.phase);
     });
   }
-  return {create,owned,pending,success,candidates};
+  function plans(snapshot){return [snapshot.batchPlan,...(snapshot.batchBacklog||[])].filter(Boolean);}
+  function patchPlan(snapshot,plan){
+    return snapshot.batchPlan?.id===plan.id?{batchPlan:plan}:{batchBacklog:(snapshot.batchBacklog||[]).map(p=>p.id===plan.id?plan:p)};
+  }
+  function needsPlan(item,jobs){
+    if(item.cancelled||item.skipped)return false;
+    const job=jobs.find(j=>j.key===item.key);
+    return !job||pending(job)||ReaderProgress.canRecapture(job)||job.recoveryAction==="retry"||
+      ["capture-interrupted","storage-full","waiting-reader","source-busy"].includes(job.phase);
+  }
+  return {create,owned,pending,success,candidates,plans,patchPlan,needsPlan};
 })();

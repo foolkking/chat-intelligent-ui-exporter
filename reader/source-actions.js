@@ -15,26 +15,33 @@ function rememberFind(s,device,key){
   if(manualFinds.size>=12)manualFinds.delete(manualFinds.keys().next().value);
   manualFinds.set(s.tab.id,{device,doc:s.documentId,key});
 }
-const pendingSave=j=>j&&(j.active||j.packageReady||["review","upload-unknown","check","reconnect"].includes(j.phase));
+const pendingSave=j=>ReaderProgress.holdsSource(j);
+const recoveryPorts=new Set();
 function sourceDisplay(j,attempt){
   if(!j)return "save";
   if(j.phase==="cancelled")return "cancelled";
+  if(j.receiptIssue)return ["auth","permission"].includes(j.receiptIssue.category)?"reconnect":"uncertain";
   if(j.mode==="append"&&j.phase==="append-ready")return "append-ready";
   if(j.mode==="append"&&j.phase==="append-complete")return !j.appendResult?"append-processed":
     j.appendResult.partial||j.partial||Object.values(j.losses||{}).some(Number)?"append-partial":"append-complete";
-  if(j.mode==="append"&&j.phase==="append-attention"&&j.diagnostic?.recovery==="review_in_reader")return "append-review";
-  if(j.diagnostic?.recovery==="system_support"&&!j.active)return "system-hold";
+  if(j.mode==="append"&&j.phase==="append-attention")return "append-review";
   if(j.phase==="done"){
     if(j.partial||j.result?.completeness==="partial"||Object.values(j.losses||{}).some(Number))return "partial";
     if(j.result?.completeness!=="complete"||j.key!==attempt)return "previous";
     return j.result.action==="separate_copy"?"copy":"saved";
   }
   if(j.phase==="review")return "review";
+  if(j.phase==="source-starting")return "saving";
+  if(j.phase==="other-transfer")return "queued-upload";
   if(ReaderProgress.scheduledCheck(j))return "recovering";
+  if(j.phase==="reconnect")return "reconnect";
+  if(j.diagnostic?.code==="READER_PACKAGE_INVALID")return "replace-source";
+  if(j.phase==="source-changed")return "review-source";
   if(j.packageReady&&!j.active)return "paused";
   if(j.phase==="upload-unknown"||j.phase==="check")return "uncertain";
   if(j.active)return "saving";
-  if(j.phase==="reconnect")return "reconnect";
+  if(j.mode!=="append"&&["attention","capture-interrupted","storage-full","capture-limit"].includes(j.phase))
+    return j.recoveryAction==="retry"?"resume":j.diagnostic?.recovery==="review_in_reader"?"review-source":"restart";
   return "failed";
 }
 async function stillHere(s,path,deviceId){
@@ -47,11 +54,27 @@ async function act(m,s,path,host){
   if(!device||device.origin!==READER_ORIGIN){manualFinds.delete(s.tab.id);return {state:"connect",progressKey:null};}
   const id=path.split("/").filter(Boolean).at(-1);if(!/^[a-z0-9_-]{1,128}$/i.test(id))return {error:"unavailable"};
   const key=await sourceKey(id),same=jobs.filter(j=>j.device===device.id&&j.sourceKey===key),matches=same.filter(j=>j.mode!=="append");
-  let j=m.kind==="source-state"?(same.find(j=>j.key===m.attempt)||same.at(-1)):matches.at(-1);
+  let j=m.kind==="source-state"?(same.find(j=>j.key===m.attempt&&!j.replacedBy)||same.at(-1)):matches.at(-1);
+  if(j?.phase==="superseded")j=ReaderProgress.effectiveJob(j,same);
   const dest=destination?.device===device.id?destination:null;
   const knownHere=manualFound(s,device.id,key);
   let state=j?sourceDisplay(j,m.attempt):dest?"save":"destination";
   const api=async(p,opts)=>(await ReaderClient.request(device.id,p,opts)).json();
+  if(j&&j.mode!=="append"&&(ReaderProgress.watchReceipt(j)||j.packageReady&&!j.active)&&["source-state","start","start-recovery","resume-source"].includes(m.kind)){
+    const before=j.phase;
+    await observeReceipts(device.id,j.key,m.kind!=="source-state"||m.revisit===true);
+    if(!await stillHere(s,path,device.id))return {error:"changed"};
+    j=(await chrome.storage.local.get("jobs")).jobs?.find(x=>x.key===j.key&&x.device===device.id);
+    state=sourceDisplay(j,m.attempt);
+    if(m.kind==="start"&&before!==j?.phase&&["done","cancelled","review","result-unavailable"].includes(j?.phase))return {state};
+  }
+  if(m.kind==="resume-source"){
+    if(!j||j.mode==="append"||j.replacedBy||j.receiptIssue||!await stillHere(s,path,device.id))return {error:"changed"};
+    if(!(j.packageReady&&j.phase==="upload-paused"||j.phase==="attention"&&j.recoveryAction==="retry"))return {state:sourceDisplay(j,m.attempt)};
+    await host();
+    const result=await chrome.runtime.sendMessage({kind:"reader-resume",device:device.id,key:j.key});
+    return result?.ok?{ok:true}:{error:"unavailable"};
+  }
   if(m.kind==="source-state"){
     if(j?.mode==="append"&&saveUuid(j.iid)){
       // Returning from Web confirmation must reflect the real receipt, not
@@ -90,6 +113,8 @@ async function act(m,s,path,host){
     const progressKey=j?await sourceKey("display\0"+device.id+"\0"+j.key):null;
     if(!await stillHere(s,path,device.id))return {error:"changed"};
     return {state,progressKey,name:dest?.showName?ReaderRoutes.projectName(dest.name,dest.project).slice(0,120):"",canSave:!!dest,
+      ...(["restart","cancelled"].includes(state)&&(!j?.intent||!dest||j.intent.project!==(dest.project||null)||j.intent.textOnly!==!!dest.textOnly)?{chooseTarget:true}:{}),
+      ...(j&&!j.batch&&ReaderProgress.canRecapture(j)?{autoAvailable:true}:{}),...(j?.mode==="append"&&state==="cancelled"?{appendCancelled:true}:{}),
       ...(j?{step:ReaderProgress.snapshot(j.step),stats:ReaderProgress.accumulate(null,j.stats),
         taskPhase:["reading","uploading","received","processing","queued","resource-wait","review","done",
           "cancelled","attention","capture-interrupted","upload-paused","upload-unknown","reconnect","check",
@@ -124,14 +149,17 @@ async function act(m,s,path,host){
     await chrome.tabs.create({url:READER_ORIGIN+"/append-imports/"+job.iid});return {ok:true};
   }
   const excerpt=m.kind==="start-append";
-  if(m.kind!=="start"&&!excerpt)return {error:"unavailable"};
+  const automatic=m.kind==="start-recovery";
+  if(m.kind!=="start"&&!excerpt&&!automatic)return {error:"unavailable"};
   // Re-read under the start lock so the same source in two tabs cannot issue parallel tickets.
   return navigator.locks.request("reader-start",async()=>{
     const now=Date.now(),snapshot=await chrome.storage.local.get(["device","destination","jobs"]);
     if(snapshot.device?.id!==device.id||snapshot.device.user!==device.user||
       !excerpt&&dest&&(snapshot.destination?.device!==device.id||snapshot.destination.project!==dest.project))return {error:"changed"};
-    const job=(snapshot.jobs||[]).filter(x=>x.device===device.id&&x.sourceKey===key&&(x.mode==="append")===excerpt).at(-1);
-    if(pendingSave(job))return {state:sourceDisplay(job,m.attempt)};
+    const related=(snapshot.jobs||[]).filter(x=>x.device===device.id&&x.sourceKey===key&&(x.mode==="append")===excerpt);
+    const job=related.find(x=>!x.replacedBy&&pendingSave(x))||related.at(-1);
+    if(job&&pendingSave(job))return {state:sourceDisplay(job,m.attempt)};
+    if(automatic&&(!job||job.key!==j?.key||job.batch||!ReaderProgress.canRecapture(job)))return {state:sourceDisplay(job,m.attempt)};
     const all=await chrome.storage.session.get(null);
     for(const [k,t] of Object.entries(all))if(k.startsWith("ticket:")){
       if(t.expires<=now)await chrome.storage.session.remove(k);else if(t.device===device.id&&t.sourceKey===key)return {state:"saving"};
@@ -142,36 +170,55 @@ async function act(m,s,path,host){
     // An explicit save/update may discover an existing source without a global
     // browsing opt-in. Existing conversations keep their original project; a
     // stale default project must not prevent an otherwise valid update.
-    let existing=false;
+    let existing=false,existingId;
     if(c.source_lookup===true){
       const found=await api("sources/status",ReaderClient.json("POST",{source_id:id}));
       if(!await stillHere(s,path,device.id))return {error:"changed"};
       if(!found||!Object.hasOwn(found,"conversation_id")||found.conversation_id!==null&&!saveUuid(found.conversation_id))return {error:"unavailable"};
-      existing=saveUuid(found.conversation_id);
+      existing=saveUuid(found.conversation_id);existingId=found.conversation_id;
     }
-    if(!excerpt&&!existing&&!dest)return {state:"destination"};
-    if(!excerpt&&!existing&&dest.project&&!(await api("projects")).some(p=>p.id===dest.project&&!p.default)){
-      await chrome.storage.local.remove("destination");return {state:"destination"};
+    const original=automatic?job.intent:null;
+    if(original&&(original.user!==device.user||original.existing!==existingId))return {state:"restart"};
+    if(!excerpt&&!existing&&!dest&&!original)return {state:"destination"};
+    const project=excerpt||existing?null:original?original.project:dest.project||null;
+    const textOnly=!excerpt&&(original?original.textOnly:!!dest?.textOnly);
+    if(project&&!(await api("projects")).some(p=>p.id===project&&!p.default)){
+      if(!original)await chrome.storage.local.remove("destination");return {state:"destination"};
     }
     await host();if(!await stillHere(s,path,device.id))return {error:"changed"};
     await ReaderClient.rememberSources(device,[id]);
     if(!await stillHere(s,path,device.id))return {error:"changed"};
     const ticket=crypto.randomUUID(),attempt=crypto.randomUUID();
+    if(automatic){
+      const claimed=await navigator.locks.request("reader-jobs",async()=>{
+        const {device:owner,jobs:list=[]}=await chrome.storage.local.get(["device","jobs"]);
+        const parent=list.find(x=>x.key===job.key&&x.device===device.id);
+        if(owner?.id!==device.id||owner.user!==device.user||!ReaderProgress.canRecapture(parent)||
+          list.filter(x=>x.device===device.id&&x.sourceKey===key&&x.mode!=="append").at(-1)?.key!==parent.key)return false;
+        parent.replacedBy=attempt;parent.recaptureUsed=true;
+        list.push({key:attempt,device:device.id,sourceKey:key,mode:"save",phase:"source-starting",active:false,
+          replacementOf:parent.key,startedAt:now,intent:original});
+        await chrome.storage.local.set({jobs:list});return true;
+      });
+      if(!claimed)return {state:"saving"};
+    }
     await chrome.storage.session.set({["ticket:"+ticket]:{tab:s.tab.id,doc:s.documentId,path,device:device.id,
-      project:excerpt||existing?null:dest.project||null,mode:excerpt?"append":"save",sourceKey:key,attempt,expires:Date.now()+30000,
+      project,mode:excerpt?"append":"save",sourceKey:key,attempt,expires:Date.now()+30000,user:device.user,textOnly,existing:existingId,
+      ...(automatic?{replacementOf:job.key,expected:original}:{}),
       extendedSelection:excerpt&&c.selective_append_ranges===true}});
-    return {ticket,attempt,textOnly:!excerpt&&!!dest?.textOnly,...(excerpt?{extendedSelection:c.selective_append_ranges===true}:{})};
+    return {ticket,attempt,textOnly,...(automatic?{verifyOwner:true}:{}),...(excerpt?{extendedSelection:c.selective_append_ranges===true}:{})};
   });
 }
 globalThis.ReaderSourceAction=act;
 // These ports only wake the local control. They never broadcast which chat/account/project changed.
 chrome.runtime.onConnect.addListener(port=>{
   if(port.name!=="reader-display"||!source(port.sender))return;
+  recoveryPorts.add(port);
   const notify=()=>{try{port.postMessage({refresh:true});}catch{/* document gone */}};
   const wake=(changes,area)=>{if(area==="local"&&(changes.jobs||changes.destination||changes.device||changes.sourceLookupDevice||changes.sourceChecks))notify();};
   // A receipt may settle while this known source document is behind the panel.
   // Only wake its already-connected port; do not query other tabs or their URLs.
   const activated=info=>{if(info.tabId===port.sender.tab.id)notify();};
   chrome.storage.onChanged.addListener(wake);chrome.tabs.onActivated.addListener(activated);
-  port.onDisconnect.addListener(()=>{chrome.storage.onChanged.removeListener(wake);chrome.tabs.onActivated.removeListener(activated);});
+  port.onDisconnect.addListener(()=>{recoveryPorts.delete(port);chrome.storage.onChanged.removeListener(wake);chrome.tabs.onActivated.removeListener(activated);});
 });

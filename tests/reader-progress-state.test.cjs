@@ -204,3 +204,11 @@ test("automatic recovery freezes the authorized binding and abort cannot initiat
   await assert.rejects(aborted.run({signal:controller.signal,onRetry(){controller.abort();}}),e=>e.name==="AbortError");
   assert.deepEqual(aborted.calls,["requests/synthetic","transfers/synthetic","transfers/synthetic/chunks"]);
 });
+
+test("batch server counters require a measured denominator and may reset between stages",()=>{
+ const p=globalThis.ReaderProgress;
+ const active={phase:'processing',stats:{serverProgress:81}};
+ assert.doesNotMatch(p.batchText(active,false),/%/);
+ assert.equal(p.batchText({...active,serverUnits:{stage:'messages',done:4,total:7}},false),'Saving messages · 4/7');
+ for(const units of [{stage:'messages',done:8,total:7},{stage:'messages',done:0,total:0},{stage:'private',done:1,total:3}])assert.equal(p.batchText({...active,serverUnits:units},false),'Reader is processing');
+});

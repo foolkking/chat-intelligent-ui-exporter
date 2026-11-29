@@ -167,14 +167,14 @@ globalThis.ReaderProgress = (() => {
     return parts.join(" · ");
   }
   function serverUnits(value){
-    if(!value||!["archives","recognition","validation","draft"].includes(value.stage)||!count(value.done)||!count(value.total)||!value.total||value.done>value.total)return null;
+    if(!value||!["archives","recognition","validation","draft","messages"].includes(value.stage)||!count(value.done)||!count(value.total)||!value.total||value.done>value.total)return null;
     return {stage:value.stage,done:value.done,total:value.total};
   }
   function batchText(job,zh){
     if(!["received","processing","queued","resource-wait"].includes(job.phase))return currentText(job,zh);
     const units=job.phase==="processing"&&serverUnits(job.serverUnits);
     if(!units)return currentText({...job,step:null,stats:{}},zh);
-    const stages={archives:["读取归档","Reading archive"],recognition:["识别内容","Recognizing content"],validation:["核对内容","Checking content"],draft:["准备写入","Preparing to save"]};
+    const stages={messages:["写入消息","Saving messages"],archives:["读取归档","Reading archive"],recognition:["识别内容","Recognizing content"],validation:["核对内容","Checking content"],draft:["准备写入","Preparing to save"]};
     return `${stages[units.stage][zh?0:1]} · ${units.done}/${units.total}`;
   }
   function currentText(job,zh){

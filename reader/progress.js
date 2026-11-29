@@ -166,12 +166,23 @@ globalThis.ReaderProgress = (() => {
     }
     return parts.join(" · ");
   }
+  function serverUnits(value){
+    if(!value||!["archives","recognition","validation","draft"].includes(value.stage)||!count(value.done)||!count(value.total)||!value.total||value.done>value.total)return null;
+    return {stage:value.stage,done:value.done,total:value.total};
+  }
+  function batchText(job,zh){
+    if(!["received","processing","queued","resource-wait"].includes(job.phase))return currentText(job,zh);
+    const units=job.phase==="processing"&&serverUnits(job.serverUnits);
+    if(!units)return currentText({...job,step:null,stats:{}},zh);
+    const stages={archives:["读取归档","Reading archive"],recognition:["识别内容","Recognizing content"],validation:["核对内容","Checking content"],draft:["准备写入","Preparing to save"]};
+    return `${stages[units.stage][zh?0:1]} · ${units.done}/${units.total}`;
+  }
   function currentText(job,zh){
     const {phase,step}=job,stats=accumulate(job.stats,step);
     if(["received","processing","queued","resource-wait"].includes(phase)){
       const label=phase==="resource-wait"?(zh?"等待 Reader 可用资源":"Waiting for Reader resources"):
         phase==="received"?(zh?"Reader 已接收":"Received by Reader"):(zh?"Reader 正在处理":"Reader is processing");
-      return label+(count(stats.serverProgress)?` · ${stats.serverProgress}%`:"");
+      return label+(count(stats.serverProgress)&&stats.serverProgress>0?` · ${stats.serverProgress}%`:"");
     }
     const label=describe(step,zh);
     return [label,(count(stats.sourceBytes)||count(stats.assetBytes))&&(zh?"累计读取 ":"Total read ")+size((stats.sourceBytes||0)+(stats.assetBytes||0))].filter(Boolean).join(" · ");
@@ -210,5 +221,5 @@ globalThis.ReaderProgress = (() => {
     };
   }
   return {snapshot, describe, throttle, accumulate, diagnostic, sourceDiagnostic, sourceReason, scheduledCheck, failure, appendReceipt,
-    holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob};
+    serverUnits,batchText,holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob};
 })();

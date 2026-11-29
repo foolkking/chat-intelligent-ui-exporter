@@ -21,6 +21,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     :host([data-docked]){position:relative;inset:auto;display:block;width:100%;z-index:auto}
     :host([data-docked]) .bar{border:0;border-radius:0;max-width:100%;background:transparent}
     :host([data-docked]) .read-progress{width:100%;max-width:100%;max-height:min(46dvh,370px);border:0;border-radius:0;border-bottom:1px solid var(--rule)}
+    :host([data-import-view]) .read-progress{display:none}
     :host([data-docked]) .main{border-radius:6px}.open-workspace{width:44px;display:grid;place-items:center;border-right:1px solid var(--rule);touch-action:none;user-select:none;cursor:grab}.open-workspace:active{cursor:grabbing}
     .main small{font-weight:400;font-size:12px;max-width:12ch;color:var(--soft)}.bar[data-project=true] .main{border-radius:9px}svg{width:16px;height:16px;flex:none}.main svg{color:var(--accent)}.bar[data-tone=warning] .main svg{color:var(--warn)}
     .toggle{width:44px;flex:none;border-radius:0 9px 9px 0;display:grid;place-items:center;color:var(--soft)}.toggle svg{width:12px}
@@ -83,7 +84,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     const dock=surface?.get(),target=dock?.open&&dock.slot?.isConnected?dock.slot:document.body;
     if(!target||!route||hidden===route)return;
     const isDocked=target!==document.body;
-    host.toggleAttribute("data-docked",isDocked);openWorkspace.hidden=isDocked;
+    host.toggleAttribute("data-import-view",isDocked&&dock.view==="import");host.toggleAttribute("data-docked",isDocked);openWorkspace.hidden=isDocked;
     if(host.parentNode!==target)target.append(host);
     placeLauncher?.();
   }

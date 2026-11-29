@@ -28,7 +28,7 @@ async function catalogueNames(scope,found,keys){
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(m?.kind==="batch-source-error"&&source(s)){
     (async()=>{const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","jobs","device"]),{device}=snapshot;
-      const batchPlan=ReaderBatch.plans(snapshot).find(p=>p.items.some(i=>i.key===m.attempt));
+      const batchPlan=ReaderBatch.plans(snapshot).find(p=>p.items.some(i=>i.key===m.attempt&&ReaderBatch.executable(i)));
       if(batchPlan?.device!==device?.id||batchPlan?.source?.kind!=="web")return;
       const c=(await chrome.storage.session.get("catalog:"+batchPlan.source.catalog))["catalog:"+batchPlan.source.catalog];
       if(!c||c.tab!==s.tab.id||c.nonce!==m.nonce)return;
@@ -89,7 +89,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","device","jobs"]),{device,jobs=[]}=snapshot;
       const plan=ReaderBatch.plans(snapshot).find(p=>p.id===m.plan);
       if(plan?.id!==m.plan||plan?.device!==device?.id||device?.origin!==READER_ORIGIN||plan.origin!==READER_ORIGIN||plan.user!==device.user||plan.source.kind!=="web")throw Error("owner-changed");
-      const item=plan.items.find(i=>i.key===m.key&&!i.cancelled&&!i.skipped);if(!item)throw Error("plan-invalid");
+      const item=plan.items.find(i=>i.key===m.key&&ReaderBatch.executable(i));if(!item)throw Error("plan-invalid");
       // A cached import frame can outlive slow API/worker calls. Re-read ownership
       // and the fixed selection, never act on a cancelled or retargeted snapshot.
       const current=async()=>{
@@ -98,7 +98,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
         if(now?.id!==device.id||now.user!==device.user||now.origin!==device.origin||
           next?.id!==plan.id||next.device!==device.id||next.user!==device.user||next.origin!==READER_ORIGIN)throw Error("owner-changed");
         const row=next.items.find(i=>i.key===item.key);
-        if(!row||row.cancelled||row.skipped||row.id!==item.id||row.group!==item.group||row.project!==item.project||
+        if(!ReaderBatch.executable(row)||row.id!==item.id||row.group!==item.group||row.project!==item.project||
           next.attachments!==plan.attachments||next.source.kind!=="web"||next.source.scope!==plan.source.scope||
           next.source.catalog!==plan.source.catalog)throw Error("plan-invalid");
       };

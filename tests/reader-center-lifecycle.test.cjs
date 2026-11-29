@@ -70,12 +70,12 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
     await until(()=>!w.document.querySelector("#confirm-import").disabled);
   }};
 }
-test("another selection cannot silently replace an unfinished durable plan",async()=>{
-  const f=await fixture();try{
-    await f.choose();f.w.document.querySelector("#confirm-import").click();
+test("conflicting file policies retain the old plan without submitting the conflicting item",async()=>{
+  const original={...old,attachments:false},f=await fixture({plan:original});try{
+    await f.choose();await f.w.document.querySelector("#confirm-import").onclick();
     await sleep(80);
-    assert.equal(f.state.batchPlan.id,old.id,"the old fixed selection must survive");
-    assert.ok(f.w.document.querySelector("#error").textContent);
+    assert.deepEqual(f.state.batchBacklog,[original]);assert.equal(f.state.batchPlan.items[0].conflictKey,key);await stepButton(f.w.document,3).onclick();
+    assert.match(f.w.document.querySelector("#task-rows").textContent,/Use original task.*Use current settings/);
     assert.equal(f.calls.includes("build"),false);
   }finally{f.close();}
 });
@@ -95,13 +95,15 @@ test("a prior failed or remotely cancelled item allows a new unrelated batch wit
 });
 
 test("a mixed selection keeps A's outstanding original and still stages B; viewing A from the result does not send it",async()=>{
-  const f=await fixture({rows:[{id:"one",title:"One",group:"unknown"},{id:"two",title:"Two",group:"unknown"}]});
+  const originalJob={device:device.id,key,iid,active:true,batch:old.id,phase:"processing"};
+  const f=await fixture({jobs:[originalJob],rows:[{id:"one",title:"One",group:"unknown"},{id:"two",title:"Two",group:"unknown"}]});
   try{
     await f.choose([0,1]);const d=f.w.document;await d.querySelector("#confirm-import").onclick();
     const items=f.state.batchPlan.items,a=items.find(i=>i.id==="one"),b=items.find(i=>i.id==="two");
-    assert.equal(a.keptInPlan,old.id);assert.equal(a.keptKey,key);assert.equal(a.skipped,true);
-    assert.equal(b.skipped,undefined);assert.deepEqual(f.state.batchBacklog,[old]);assert.deepEqual(f.state.rememberedSources,["two"]);
-    assert.equal(f.calls.filter(c=>c==="build").length,1);assert.ok(f.state.jobs.every(j=>j.key===b.key));
+    assert.equal(a.keptInPlan,old.id);assert.equal(a.keptKey,key);assert.equal(a.skipped,undefined);
+    assert.equal(b.skipped,undefined);assert.deepEqual(f.state.batchBacklog,[old]);assert.deepEqual(f.state.rememberedSources,["one","two"]);
+    assert.equal(f.calls.filter(c=>c==="build").length,1);assert.deepEqual(f.state.jobs.find(j=>j.key===key),originalJob);assert.equal(f.state.jobs.length,2);assert.ok(f.state.jobs.find(j=>j.key===b.key));
+    await stepButton(d,3).onclick();
     const original=d.querySelector('[data-action="original"]');assert.equal(original.disabled,false);
     const writes=f.messages.filter(m=>m.kind==="panel-host").length;
     await original.onclick();assert.match(d.querySelector("#task-rows").textContent,/One/);assert.doesNotMatch(d.querySelector("#task-rows").textContent,/Two/);
@@ -373,6 +375,7 @@ test("a malformed archive conversation preserves final measured progress and doe
     assert.equal(bad.diagnostic.code,"SOURCE_FORMAT_INVALID");assert.equal(bad.step.textBytes,17);assert.equal(bad.step.done,2);
     assert.equal(bad.diagnostic.stage,"messages");assert.ok(good.packageReady);
     assert.ok(!JSON.stringify(f.state.jobs).includes("synthetic-private-body"));
+    assert.match(f.w.document.querySelector("#source-rows .row-progress").textContent,/source format/i);await stepButton(f.w.document,3).onclick();
     assert.match(f.w.document.querySelector("#task-rows").textContent,/source format/i);
   }finally{f.close();}
 });
@@ -955,15 +958,15 @@ test("updates retain the original project without requiring a stale new-import d
     assert.deepEqual(f.state.rememberedSources,["one"]);
   }finally{f.close();}
 });
-test("opening task step is read-only; the running queue blocks draft navigation without overwriting its plan",async()=>{
+test("opening task step is read-only; draft navigation during a running queue never overwrites its plan",async()=>{
   const job={device:device.id,key,active:true,phase:"reading",local:true,batch:old.id},f=await fixture({jobs:[job]});let run;
   try{
     await f.choose();const doc=f.w.document;f.calls.length=0;
     await stepButton(doc,3).onclick();
     assert.equal(f.calls.includes("wake"),false,"opening task results is not resuming a queue");
     run=doc.querySelector("#continue-queue").onclick();await until(()=>f.calls.includes("wake"));await sleep(30);
-    for(const n of [0,1,2]){assert.equal(stepButton(doc,n).disabled,true);await stepButton(doc,n).onclick();}
-    assert.equal(doc.querySelector("#tasks-step").hidden,false);assert.equal(f.state.batchPlan.id,old.id);
+    for(const n of [0,1,2]){assert.equal(stepButton(doc,n).disabled,false);await stepButton(doc,n).onclick();}
+    assert.equal(doc.querySelector("#target-step").hidden,false);assert.equal(f.state.batchPlan.id,old.id);
     await f.storage.set({jobs:[{...job,iid,active:false,phase:"done"}]});await run;
     assert.equal(stepButton(doc,0).disabled,false);assert.equal(stepButton(doc,1).disabled,false);
     assert.equal(f.calls.includes("build"),false);
@@ -973,9 +976,33 @@ test("a memory-write failure after accepting a plan leaves the task recoverable,
   const f=await fixture({plan:null});try{
     await f.choose();f.w.ReaderClient.rememberSources=async()=>{throw Error("storage-full");};
     await f.w.document.querySelector("#confirm-import").onclick();
-    assert.equal(f.w.document.querySelector("#tasks-step").hidden,false);
+    assert.equal(f.w.document.querySelector("#selection-step").hidden,false);assert.equal(f.w.document.querySelector("#target-step").hidden,true);
     assert.equal(f.state.batchPlan.items.length,1);assert.equal(f.state.batchPlan.items[0].id,"one");
     assert.equal(f.calls.includes("build"),false);assert.match(f.w.document.querySelector("#error").textContent,/temporary storage/);
-    assert.equal(f.w.document.querySelector("#continue-queue").disabled,false);
+    await stepButton(f.w.document,3).onclick();assert.equal(f.w.document.querySelector("#continue-queue").disabled,false);
   }finally{f.close();}
+});
+
+test("five selected rows including two orphaned choices retain their keys, build once, reach five final receipts, and keep the selection",async()=>{
+ const rows=['a','b','c','d','e'].map(id=>({id,title:id,group:'unknown'}));
+ const p={...structuredClone(old),items:rows.slice(0,2).map((r,i)=>({...r,project:null,key: i?crypto.randomUUID():key,cancelled:false}))};
+ const built=[],sent=[],gate=deferred();const f=await fixture({plan:p,rows,archive:{build:async id=>{built.push(id);if(built.length===1)await gate.promise;return {file:{size:10},sha256:'a'.repeat(64),partial:false,losses:{}};}}});
+ const d=f.w.document,send=f.w.chrome.runtime.sendMessage;let run;
+ try{f.w.chrome.runtime.sendMessage=async m=>{const reply=await send(m);if(m.kind==='panel-host'&&m.op==='check'){sent.push(m.key);const jobs=structuredClone(f.state.jobs),j=jobs.find(v=>v.key===m.key);Object.assign(j,{iid:crypto.randomUUID(),cid:crypto.randomUUID(),phase:'done',active:false,packageReady:false,result:{completeness:'complete',action:'created'}});await f.storage.set({jobs});}return reply;};
+ await f.choose([0,1,2,3,4]);run=d.querySelector('#confirm-import').onclick();await until(()=>built.length>0);
+ assert.equal(d.querySelector('#selection-step').hidden,false,'selection during an actual pending source read');assert.equal(d.querySelector('#tasks-step').hidden,true);assert.equal(d.querySelectorAll('#source-rows input:checked').length,5);gate.resolve();await run;
+ assert.deepEqual(built,rows.map(r=>r.id));assert.equal(new Set(sent).size,5);assert.equal(sent.length,5);assert.deepEqual(sent.slice(0,2),p.items.map(x=>x.key));assert.equal(f.state.jobs.filter(j=>j.phase==='done'&&j.cid).length,5);assert.equal(f.state.batchPlan.items.filter(x=>x.skipped).length,0);
+ }finally{gate.resolve();await run;f.close();}
+});
+
+test("an accepted job is observed across confirmations, and an ambiguous receipt isolates only its row",async()=>{
+ const rows=['a','b'].map(id=>({id,title:id,group:'unknown'}));const p={...structuredClone(old),items:[{...rows[0],project:null,key,cancelled:false}]};const f=await fixture({plan:p,rows});
+ try{const request=f.w.ReaderClient.request;f.w.ReaderClient.request=async(d,path,...args)=>path==='requests/'+key?{json:async()=>({})}:request(d,path,...args);await f.choose([0,1]);await f.w.document.querySelector('#confirm-import').onclick();
+ assert.equal(f.state.jobs.find(j=>j.key===key).phase,'upload-unknown');const [,b]=f.state.batchPlan.items;assert.ok(f.state.jobs.find(j=>j.key===b.key)?.packageReady);assert.equal(f.messages.filter(m=>m.kind==='panel-host'&&m.key===key).length,0);assert.equal(f.calls.filter(c=>c==='build').length,1);
+ }finally{f.close();}
+});
+test("the second confirmed batch waits behind the upload without switching or rebuilding the first source",async()=>{
+ const rows=['a','b'].map(id=>({id,title:id,group:'unknown'})),gate=deferred(),built=[];const f=await fixture({plan:null,rows,archive:{build:async id=>{built.push(id);if(id==='a')await gate.promise;return {file:{size:12},sha256:'a'.repeat(64),partial:false,losses:{}};}}});const doc=f.w.document;let first,second;
+ try{await f.choose([0]);first=doc.querySelector('#confirm-import').onclick();await until(()=>built.includes('a'));const checks=doc.querySelectorAll('#source-rows input');checks[0].click();checks[1].click();checks[1].focus();const node=checks[1];doc.querySelector('#source-rows').scrollTop=17;await stepButton(doc,2).onclick();second=doc.querySelector('#confirm-import').onclick();await until(()=>f.state.batchPlan.items[0].id==='b');assert.equal(doc.querySelector('#selection-step').hidden,false);assert.deepEqual(built,['a']);assert.equal(doc.activeElement,node);assert.equal(doc.querySelector('#source-rows').scrollTop,17);gate.resolve();await Promise.all([first,second]);assert.deepEqual(built,['a','b']);assert.equal(f.state.jobs.length,2);assert.equal(new Set(f.state.jobs.map(j=>j.batch)).size,2);
+ }finally{gate.resolve();await Promise.all([first,second]);f.close();}
 });

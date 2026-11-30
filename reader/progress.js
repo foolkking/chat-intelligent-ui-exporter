@@ -38,7 +38,7 @@ globalThis.ReaderProgress = (() => {
     "mapping", "normalization", "validation"]);
   const sourceCodes = new Set(["SOURCE_FORMAT_INVALID","SOURCE_PAGE_INVALID","SOURCE_PAGE_CHANGED","SOURCE_BRANCH_UNVERIFIED",
     "SOURCE_ATTACHMENT_FAILED","SOURCE_HTTP_FAILED","SOURCE_READ_FAILED","CAPTURE_CANCELLED","NETWORK_UNAVAILABLE","CAPTURE_INTERRUPTED"]);
-  const codes = new Set([...failureCodes,...sourceCodes, "READER_TRANSFER_PENDING", "READER_TRANSFER_OFFSET",
+  const codes = new Set([...failureCodes,...sourceCodes, "ACCESS_RENEWED", "IMPORT_DISABLED", "READER_TRANSFER_PENDING", "READER_TRANSFER_CANCELED", "READER_TRANSFER_OFFSET",
     "IMPORT_UPLOAD_REQUEST_PENDING", "FILE_TOO_LARGE", "UPLOAD_RECEIPT_INVALID", "UPLOAD_OFFSET_INVALID",
     "UPLOAD_RECEIPT_UNCONFIRMED", "PACKAGE_MISSING", "CAPTURE_INTERRUPTED", "CAPTURE_CANCELLED",
     "LOCAL_STORAGE_FULL", "SOURCE_UNAVAILABLE", "NETWORK_UNAVAILABLE","EXTENSION_IMPORT_RETRY_REVIEW","TASK_EXECUTION_STOPPING"]);
@@ -74,7 +74,7 @@ globalThis.ReaderProgress = (() => {
   }
   function holdsSource(job){
     return !!job&&!["cancelled","done","append-complete","result-unavailable"].includes(job.phase)&&(job.active||job.packageReady||!!job.review||job.phase==="attention"&&job.recoveryAction==="retry"||
-      ["source-starting","review","check","upload-unknown","reconnect"].includes(job.phase)||!!job.receiptIssue);
+      ["source-starting","review","check","upload-unknown","reconnect","access-denied"].includes(job.phase)||!!job.receiptIssue);
   }
   function effectiveJob(job,jobs){
     if(job?.phase!=="superseded"||!job.useOriginal)return job;
@@ -83,10 +83,11 @@ globalThis.ReaderProgress = (() => {
   }
   function watchReceipt(job){
     return !!job&&!job.active&&!job.replacedBy&&!["cancelled","done","append-complete","result-unavailable"].includes(job.phase)&&
-      (["attention","append-attention","append-ready","review","check","upload-unknown","reconnect"].includes(job.phase)||!!job.receiptIssue);
+      (job.packageReady&&job.phase==="upload-paused"&&(job.transferStarted||!job.diagnostic)||["attention","append-attention","append-ready","review","check","upload-unknown","reconnect","access-denied"].includes(job.phase)||!!job.receiptIssue);
   }
   function recoveryAction(receipt){
     if(!receipt||receipt.mode==="selective_append"||receipt.review)return null;
+    if(receipt.status==="paused"&&receipt.user_paused===true)return "manual-resume";
     if(receipt.status==="paused"||receipt.status==="failed"&&failure(receipt.failure)?.recovery==="retry_existing")return "retry";
     const f=receipt.failure;
     return receipt.status==="failed"&&f?.code==="TASK_FAILED"&&["analysis","commit"].includes(f.stage)&&f.recovery==="system_support"?"recapture":null;

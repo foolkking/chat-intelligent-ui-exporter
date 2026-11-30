@@ -2,13 +2,21 @@
 const rpc=async(op,fields={})=>{const r=await chrome.runtime.sendMessage({kind:"host-rpc",op,...fields});if(r?.error)throw Object.assign(Error(r.error),{status:r.status,code:r.code});return r?.value};
 const typed=(method,payload)=>({method,headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
 const uuid=s=>typeof s==="string"&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s);
-async function api(device,path,opts={}){
+async function api(device,path,opts={},refreshed=false){
   const token=await rpc("access",{device});
   let r;
   try{r=await fetch(READER_ORIGIN+"/api/extension/v1/"+path,{...opts,...(!opts.method?{signal:globalThis.AbortSignal?.timeout(10000)}:{}),credentials:"omit",redirect:"error",cache:"no-store",
     headers:{...opts.headers,Authorization:"Bearer "+token}});}
   catch(e){if(e.name==="TypeError"||e.name==="TimeoutError")throw Object.assign(Error("Reader unavailable"),{code:"NETWORK_UNAVAILABLE"});throw e;}
   if(await rpc("device")!==device)throw Error("Reader account changed.");
+  if(r.status===401&&!refreshed){
+    // Refresh only the rejected token under the device lock. Never replay a write.
+    const fresh=await rpc("access",{device,rejected:token});
+    if(fresh!==token){
+      if(!opts.method||opts.method==="GET")return api(device,path,opts,true);
+      throw Object.assign(Error("Check the original request"),{code:"ACCESS_RENEWED"});
+    }
+  }
   if(!r.ok){const e=Error("Reader HTTP "+r.status);e.status=r.status;
     const after=r.headers.get("Retry-After");
     if(after){const at=/^\d+$/.test(after)?Date.now()+Number(after)*1000:Date.parse(after);
@@ -19,6 +27,7 @@ async function api(device,path,opts={}){
   // resumable uploader after a lost chunk/finish response.
   if(path.startsWith("requests/")){
     const value=await r.clone().json().catch(()=>null);
+    if(value?.id===null&&value.status==="canceled")throw Object.assign(Error("Cancelled by Reader"),{code:"READER_TRANSFER_CANCELED"});
     if(!value||!Object.hasOwn(value,"id")||value.id!==null&&!uuid(value.id))
       throw Object.assign(Error("Invalid request receipt"),{code:"UPLOAD_RECEIPT_INVALID"});
   }
@@ -135,7 +144,13 @@ async function validateReplacement(job){
   if(binding?.conversation_id!==parent.intent.existing)throw changed();
   if(parent.intent.project&&!(await (await api(job.device,"projects")).json()).some(p=>p.id===parent.intent.project&&!p.default))throw changed();
 }
+async function cancelledTransfer(job){
+  await ledger(job.key,{phase:"cancelled",active:false,packageReady:false,binding:null,nextCheckAt:null,review:null,
+    receiptIssue:null,recoveryAction:null,diagnostic:null},job.device);
+  if(await rpc("device")===job.device)await erase(job.key);
+}
 async function stopDelivery(job,e){
+  if(e.code==="READER_TRANSFER_CANCELED")return cancelledTransfer(job);
   if(e.code==="SOURCE_CHANGED"&&job.replacementOf&&!job.transferStarted){
     // Our own null receipt was checked before validation; begin was never sent.
     if(e.original)await ledger(job.replacementOf,{...e.original,replacedBy:null,recaptureUsed:true,receiptIssue:null,recoveryAction:null},job.device);
@@ -151,7 +166,8 @@ function uploadFailure(e){
   if(e.code==="SOURCE_CHANGED")return "source-changed";
   if(e.status===413)return "instance-limit";
   if(e.status===507)return "server-storage";
-  if(e.status===401||e.status===403)return "reconnect";
+  if(e.status===401)return "reconnect";
+  if(e.status===403)return "access-denied";
   if(e.code==="READER_TRANSFER_PENDING")return "other-transfer";
   if(e.status===422||e.status===404)return "upload-rejected";
   return "upload-paused";
@@ -178,7 +194,7 @@ function nextCheck(job,error){
   return {nextCheckAt:Math.max(Date.now()+checkDelays[used],error?.retryAt||0)};
 }
 // Called only while the per-item OPFS/operation lock is held.
-async function advance(job,decision,resume=false,retry=false,observe=false){
+async function advance(job,decision,resume=false,retry=false,observe=false,manual=false){
   const record=patch=>ledger(job.key,{...patch,receiptIssue:null},job.device);
   try{
     if(await rpc("device")!==job.device)return;
@@ -229,7 +245,8 @@ async function advance(job,decision,resume=false,retry=false,observe=false){
     if(await rpc("device")!==job.device)return;
     if(!s||typeof s.status!=="string"||s.id!==undefined&&s.id!==iid)throw Object.assign(Error("Invalid receipt"),{code:"UPLOAD_RECEIPT_INVALID"});
     let refused=false;
-    if(retry&&!observe&&job.mode!=="append"&&ReaderProgress.recoveryAction(s)==="retry"){
+    const recovery=ReaderProgress.recoveryAction(s);
+    if(retry&&!observe&&job.mode!=="append"&&(recovery==="retry"||manual&&recovery==="manual-resume")){
       const caps=await (await api(job.device,"capabilities")).json();
       if(caps.import_retry){
         try{await api(job.device,"imports/"+iid+"/retry",typed("POST",{}));}
@@ -267,8 +284,9 @@ async function advance(job,decision,resume=false,retry=false,observe=false){
     const action=s.id===iid?ReaderProgress.recoveryAction(s):null;
     await record({...state,recoveryAction:action==="retry"&&(refused||job.retryRefused)?null:action,retryRefused:refused||!!job.retryRefused,
       ...(observe&&state.active&&!job.active?{reviewOnly:true}:{})});
-  }catch(e){if(observe){await ledger(job.key,{receiptIssue:failureDiagnostic(e,"server")},job.device);return;}
-    await record({phase:e.status===401||e.status===403?"reconnect":"check",active:false,
+  }catch(e){if(e.code==="READER_TRANSFER_CANCELED")return cancelledTransfer(job);
+    if(observe){await ledger(job.key,{receiptIssue:failureDiagnostic(e,"server")},job.device);return;}
+    await record({phase:e.status===401?"reconnect":e.status===403?"access-denied":"check",active:false,
     diagnostic:failureDiagnostic(e,job.packageReady?"upload":"server"),...nextCheck(job,e)});}
 }
 async function progress(snapshot,decision,resume=false,retry=false,background=false,observe=false){
@@ -291,7 +309,7 @@ async function progress(snapshot,decision,resume=false,retry=false,background=fa
       await ledger(job.key,{autoChecks:job.autoChecks,...nextCheck(job)},job.device);
       resume=!!job.packageReady;
     }
-    return advance(job,decision,resume,retry,observe);
+    return advance(job,decision,resume,retry,observe,!background);
   });
 }
 const observedAt=new Map(),observations=new Map();
@@ -441,7 +459,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
     (async()=>{const job=(await rpc("jobs")).find(j=>j.key===m.key&&j.device===m.device);
       if(!job||job.mode==="append"||job.replacedBy||job.receiptIssue)throw Error();
       if(job.packageReady&&job.phase==="upload-paused")await progress(job,undefined,true);
-      else if(job.phase==="attention"&&job.recoveryAction==="retry")await progress(job,undefined,false,true);
+      else if(job.phase==="attention"&&["retry","manual-resume"].includes(job.recoveryAction))await progress(job,undefined,false,true);
       else throw Error();
     })().then(()=>reply({ok:true}),()=>reply({ok:false}));return true;
   }

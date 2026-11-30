@@ -874,7 +874,9 @@
     if(item.cancelled&&!j?.iid)return L("未发送，已取消","Cancelled before submission");
     if(!j)return L("等待读取","Waiting to read");
     if(ReaderProgress.scheduledCheck(j))return L("等待自动核对收据","Receipt check scheduled");
-    if(j.receiptIssue)return ["auth","permission"].includes(j.receiptIssue.category)?L("连接 Reader 后可继续","Reconnect to Reader to continue"):L("等待 Reader 确认结果","Waiting for Reader to confirm");
+    if(j.recoveryAction==="manual-resume")return L("Reader 已暂停，原文件已保留","Paused in Reader; the original file is retained");
+  if(j.receiptIssue?.category==="permission"||j.phase==="access-denied")return L("Reader 未允许此操作，请核对账户权限","Reader has not allowed this action. Check account permissions.");
+  if(j.receiptIssue)return j.receiptIssue.category==="auth"?L("连接 Reader 后可继续","Reconnect to Reader to continue"):L("等待 Reader 确认结果","Waiting for Reader to confirm");
     if(j.active){const measured=ReaderProgress.batchText(j,zh);if(measured)return measured;}
     if(j.phase==="done"){
       if(j.partial||j.result?.completeness!=="complete")return L("部分保存或完整性待核对","Partially saved or completeness unverified");

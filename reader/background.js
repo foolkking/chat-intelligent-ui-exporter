@@ -57,7 +57,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
         });
         return t;
       });
-      if(m.op==="access")return ReaderClient.access(m.device);
+      if(m.op==="access")return ReaderClient.access(m.device,m.rejected);
       if(m.op==="device")return (await chrome.storage.local.get("device")).device?.id||null;
       if(m.op==="batch"){const {batchPlan,batchBacklog=[]}=await chrome.storage.local.get(["batchPlan","batchBacklog"]);
         return {id:batchPlan?.id,retained:batchBacklog.map(p=>p.id)};}

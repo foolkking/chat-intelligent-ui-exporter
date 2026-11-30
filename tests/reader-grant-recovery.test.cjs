@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+// Real ReaderClient and its shared device lock; no real grant or external network.
+async function fixture(){
+  const origin='https://reader.example.test',local={device:{id:'dev',user:'user',origin,refresh:'initial'}},session={access:{origin,device:'dev',until:Date.now()+60000,token:'stale'}},calls=[];
+  const store=o=>({setAccessLevel:async()=>{},get:async k=>({[k]:o[k]}),set:async v=>Object.assign(o,v),remove:async()=>{},clear:async()=>{}});
+  let tail=Promise.resolve();const locks={request:(_name,f)=>{const next=tail.then(f,f);tail=next.catch(()=>{});return next;}};
+  const context=vm.createContext({READER_ORIGIN:origin,TextEncoder,URL,crypto:require('node:crypto').webcrypto,navigator:{locks},chrome:{storage:{local:store(local),session:store(session)},runtime:{id:'synthetic'}},fetch:async(url,opts)=>{const command=new URL(url).pathname.split('/').pop(),auth=opts.headers?.Authorization;calls.push({command,method:opts.method||'GET'});if(command==='token')return Response.json({user_id:'user',device_id:'dev',refresh_token:'new-refresh',access_token:'new-access',expires_in:600});return new Response(null,{status:auth==='Bearer new-access'?204:401});}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../reader/client.js'),'utf8'),context);await context.ReaderClient.trust;return {client:context.ReaderClient,calls,local};
+}
+test('two stale reads share one token rotation, preserve device, and both recover',async()=>{const f=await fixture();const replies=await Promise.all([f.client.request('dev','projects'),f.client.request('dev','capabilities')]);assert.deepEqual(replies.map(r=>r.status),[204,204]);assert.equal(f.calls.filter(x=>x.command==='token').length,1);assert.equal(f.local.device.refresh,'new-refresh');});
+test('after renewing access an uncertain write is not sent twice; next independent request works',async()=>{const f=await fixture();await assert.rejects(f.client.request('dev','imports',{method:'POST'}),e=>e.code==='ACCESS_RENEWED');assert.equal(f.calls.filter(x=>x.command==='imports').length,1);assert.equal((await f.client.request('dev','projects')).status,204);});

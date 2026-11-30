@@ -7,7 +7,9 @@ function policyText(p){
 }
 function jobLabel(j){
   if(j.phase==="superseded")return L("未重复提交，已核对原任务","Original task checked; not submitted again");
-  if(j.receiptIssue)return ["auth","permission"].includes(j.receiptIssue.category)?L("连接 Reader 后可继续","Reconnect to Reader to continue"):L("等待 Reader 确认结果","Waiting for Reader to confirm");
+  if(j.recoveryAction==="manual-resume")return L("Reader 已暂停，原文件已保留","Paused in Reader; the original file is retained");
+  if(j.receiptIssue?.category==="permission"||j.phase==="access-denied")return L("Reader 未允许此操作，请核对账户权限","Reader has not allowed this action. Check account permissions.");
+  if(j.receiptIssue)return j.receiptIssue.category==="auth"?L("连接 Reader 后可继续","Reconnect to Reader to continue"):L("等待 Reader 确认结果","Waiting for Reader to confirm");
   if(ReaderProgress.scheduledCheck(j))return L("等待自动核对收据","Receipt check scheduled");
   if(j.active){const measured=ReaderProgress.currentText(j,zh);if(measured)return measured;}
   const r=j.result;
@@ -55,7 +57,7 @@ function taskBox(j){
   if(j.phase==="superseded")return box;
   if(j.replacedBy){body.append(node("p","",L("已另行重新读取，原任务保留在历史中。","A new capture was started. This is the original task.")));return box;}
   if(j.receiptIssue){
-    const auth=["auth","permission"].includes(j.receiptIssue.category);
+    const auth=j.receiptIssue.category==="auth";
     body.append(btn(auth?L("核对 Reader 授权","Check Reader access"):L("重新核对","Check again"),
       auth?async()=>{await session();await chrome.tabs.create({url:READER_ORIGIN+"/extension/devices"});}:()=>cmd({op:"observe",key:j.key})));
   }else if(j.packageReady&&!j.active){
@@ -89,7 +91,7 @@ function taskBox(j){
     if(v.conversation_id)body.append(link(L("查看原件","View original"),v.conversation_id));
     body.append(btn(v.action==="conflict"?L("另存一份","Save separate copy"):v.partial?L("只保存可用内容","Save available content"):L("确认保存","Confirm save"),
       ()=>cmd({op:"check",key:j.key,decision:{receipt:v.receipt,accept_partial:v.partial,accept_share:v.live_share,separate:v.action==="conflict"}})));
-  }else if(["storage-full","capture-interrupted","upload-rejected","capture-limit","attention","cancelled"].includes(j.phase)&&j.recoveryAction!=="retry"){
+  }else if(["storage-full","capture-interrupted","upload-rejected","capture-limit","attention","cancelled"].includes(j.phase)&&!["retry","manual-resume"].includes(j.recoveryAction)){
     const path=j.sourcePath;
     if(j.diagnostic?.recovery==="free_storage")body.append(node("p","",L("请先释放 Reader 空间。","Free up space in Reader first.")));
     else if(j.diagnostic?.code==="READER_PACKAGE_INVALID")body.append(node("p","",L("此包不能导入，请重新选择来源。","This package cannot be imported. Choose the source again.")));
@@ -98,7 +100,7 @@ function taskBox(j){
   }else if(j.phase==="reconnect"){body.append(btn(L("打开设置","Open settings"),()=>{if(!$("settings").open)settings($("settings-label"));}));}
   else if(!j.active&&!ReaderProgress.scheduledCheck(j)&&!["cancelled","result-unavailable"].includes(j.phase)){
     const recovery=ReaderProgress.diagnostic(j.diagnostic)?.recovery;
-    if((recovery==="retry_existing"||j.recoveryAction==="retry")&&caps.import_retry&&j.mode!=="append")
+    if((recovery==="retry_existing"||["retry","manual-resume"].includes(j.recoveryAction))&&caps.import_retry&&j.mode!=="append")
       body.append(btn(L("继续原导入","Resume original import"),()=>cmd({op:"retry",key:j.key})));
     else body.append(btn(L("重新核对","Check again"),()=>cmd({op:"observe",key:j.key})));
   }

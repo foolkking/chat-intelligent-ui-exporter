@@ -425,3 +425,23 @@ test("after a replacement is accepted, a late change or unreadable parent cannot
     assert.ok(!e.calls.some(r=>r.route.startsWith("transfers/")));
   }
 });
+
+test("cancelled pre-finish transfer is terminal on a read even without an analysis id; keep device and unblock the source", async()=>{
+  for(const phase of ["uploading","upload-paused","other-transfer"]){
+    const e=await environment({patch:{active:phase==="uploading",phase},response:route=>route===`requests/${key}`?Response.json({id:null,status:"canceled"}):undefined});
+    await e.tick(); assert.equal(e.job().phase,"cancelled");assert.equal(e.job().packageReady,false);assert.equal(e.job().device,device);assert.equal(e.directories.has(key),false);
+    assert.equal(e.calls.filter(r=>r.method!=="GET").length,0);assert.equal(await e.evaluate(`ReaderProgress.holdsSource(${JSON.stringify(e.job())})`),false);
+  }
+});
+
+test("a Task Center stop with retained source is not implicitly resumed or used to block another upload", async()=>{
+  let resumed=0;
+  const e=await environment({patch:{iid,active:false,phase:'attention',packageReady:false,recoveryAction:'retry'},response(route){
+    if(route==='imports/'+iid)return Response.json({id:iid,status:resumed?'processing':'paused',state:resumed?'ANALYZING':'PAUSED',user_paused:!resumed});
+    if(route==='capabilities')return Response.json({import_retry:true});
+    if(route==='imports/'+iid+'/retry'){resumed++;return Response.json({id:iid});}
+  }});
+  await e.tick();await e.tick();assert.equal(resumed,0);assert.equal(e.job().recoveryAction,'manual-resume');
+  assert.equal(await e.evaluate(`ReaderProgress.holdsSource(${JSON.stringify(e.job())})`),false);
+  await e.command('retry');assert.equal(resumed,1);assert.equal(e.job().phase,'processing');
+});

@@ -20,7 +20,7 @@ const recoveryPorts=new Set();
 function sourceDisplay(j,attempt){
   if(!j)return "save";
   if(j.phase==="cancelled")return "cancelled";
-  if(j.receiptIssue)return ["auth","permission"].includes(j.receiptIssue.category)?"reconnect":"uncertain";
+  if(j.receiptIssue)return j.receiptIssue.category==="auth"?"reconnect":"uncertain";
   if(j.mode==="append"&&j.phase==="append-ready")return "append-ready";
   if(j.mode==="append"&&j.phase==="append-complete")return !j.appendResult?"append-processed":
     j.appendResult.partial||j.partial||Object.values(j.losses||{}).some(Number)?"append-partial":"append-complete";
@@ -41,7 +41,7 @@ function sourceDisplay(j,attempt){
   if(j.phase==="upload-unknown"||j.phase==="check")return "uncertain";
   if(j.active)return "saving";
   if(j.mode!=="append"&&["attention","capture-interrupted","storage-full","capture-limit"].includes(j.phase))
-    return j.recoveryAction==="retry"?"resume":j.diagnostic?.recovery==="review_in_reader"?"review-source":"restart";
+    return ["retry","manual-resume"].includes(j.recoveryAction)?"resume":j.diagnostic?.recovery==="review_in_reader"?"review-source":"restart";
   return "failed";
 }
 async function stillHere(s,path,deviceId){
@@ -70,7 +70,7 @@ async function act(m,s,path,host){
   }
   if(m.kind==="resume-source"){
     if(!j||j.mode==="append"||j.replacedBy||j.receiptIssue||!await stillHere(s,path,device.id))return {error:"changed"};
-    if(!(j.packageReady&&j.phase==="upload-paused"||j.phase==="attention"&&j.recoveryAction==="retry"))return {state:sourceDisplay(j,m.attempt)};
+    if(!(j.packageReady&&j.phase==="upload-paused"||j.phase==="attention"&&["retry","manual-resume"].includes(j.recoveryAction)))return {state:sourceDisplay(j,m.attempt)};
     await host();
     const result=await chrome.runtime.sendMessage({kind:"reader-resume",device:device.id,key:j.key});
     return result?.ok?{ok:true}:{error:"unavailable"};

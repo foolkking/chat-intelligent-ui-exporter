@@ -65,20 +65,24 @@ globalThis.ReaderClient=(()=>{
       return {code:p.code,until:p.until};
     });
   }
-  async function lockedAccess(deviceId){
+  async function lockedAccess(deviceId,rejected){
       const {device}=await storage.get("device");if(device?.origin!==READER_ORIGIN||device.id!==deviceId)throw Error("Reconnect this Reader account.");
       const {access}=await chrome.storage.session.get("access");
-      if(access?.origin===READER_ORIGIN&&access.device===device.id&&access.until>Date.now())return access.token;
+      if(access?.origin===READER_ORIGIN&&access.device===device.id&&access.until>Date.now()&&access.token!==rejected)return access.token;
       const body=await (await call("token",json("POST",{client:chrome.runtime.id,refresh:device.refresh}))).json();
       if(body.device_id!==device.id||body.user_id!==device.user)throw Error("Account changed.");await remember(body);return body.access_token;
   }
-  async function access(deviceId){
+  async function access(deviceId,rejected){
     await trust;
-    return navigator.locks.request("reader-device",()=>lockedAccess(deviceId));
+    return navigator.locks.request("reader-device",()=>lockedAccess(deviceId,rejected));
   }
   async function request(device,path,opts={}){
     if(!/^[a-z][a-z0-9/-]*(?:\?[^#]*)?$/i.test(path)||path.includes("..")||path.includes("//"))throw Error("Invalid operation");
-    return call(path,{...opts,headers:{...opts.headers,Authorization:"Bearer "+await access(device)}});
+    const token=await access(device),send=t=>call(path,{...opts,headers:{...opts.headers,Authorization:"Bearer "+t}});
+    try{return await send(token);}catch(e){if(e.status!==401)throw e;const fresh=await access(device,token);
+      if(fresh===token)throw e;
+      if(opts.method&&opts.method!=="GET")throw Object.assign(Error("Check the original request"),{code:"ACCESS_RENEWED"});
+      return send(fresh);}
   }
   async function disconnect(){
     await trust;

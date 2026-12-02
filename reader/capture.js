@@ -120,9 +120,9 @@
     if(!source.verify(data))throw problem("SOURCE_BRANCH_UNVERIFIED",text("无法确认当前分支。","Current branch could not be verified."));
   }
   async function sendMessages({api,data,id,excerpt,items,selectedCount,request,controller,check,port,textOnly,reporter,batch,verifyOwner}){
-      const sourceWarnings=data.warnings?.length||0;
+      const sourceWarnings=ReaderProgress.contentWarnings(data,textOnly);
       const paths=new Map(),images=new Set(),losses={files:0,interactions:sourceWarnings,links:0};let partial=losses.interactions>0;
-      const slots=Number(navigator.deviceMemory)>=4?2:1;
+      const slots=Number(navigator.deviceMemory)>=4?2:1;let unidentified=false;
       let messageCount=0,fileCount=0,textBytes=0,assetBytes=0,filesStarted=0,filesSucceeded=0,filesFailed=0;
       const discovered=new Set(),encoder=new TextEncoder();
       const counters=()=>({messageCount,textBytes,assetBytes,filesStarted,filesSucceeded,filesFailed,filesDiscovered:discovered.size});
@@ -195,9 +195,10 @@
             else body=body.split(link).join("] [unavailable]");
           }
         }
-        if(m.needsAssets||visible.missing||m.needsUI&&!m.dil){partial=true;if(m.needsAssets)losses.files++;if(visible.missing||m.needsUI&&!m.dil)losses.interactions++;}
+        if(!textOnly&&m.needsAssets&&m.unidentifiedAsset!==false){partial=true;unidentified=true;losses.files++;}
+        if(visible.missing||m.needsUI&&!m.dil){partial=true;losses.interactions++;}
         // Do not persist expiring media links or cause Reader clients to load external pixels.
-        body=body.replace(/!\[([^\]]*)\]\(https?:\/\/[^)\s]+\)/gi,(_,alt)=>{partial=true;losses.links++;return `[${alt||"Image"} unavailable]`;})
+        body=body.replace(/!\[([^\]]*)\]\(https?:\/\/[^)\s]+\)/gi,(_,alt)=>{if(textOnly)return `[${alt||"Image"}: text only]`;partial=true;losses.links++;return `[${alt||"Image"} unavailable]`;})
           .replace(/https?:\/\/[^\s)<>]*(?:[?&](?:x-amz-signature|x-goog-signature|sig|access_token)=)[^\s)<>]*/gi,()=>{partial=true;losses.links++;return "[temporary link omitted]";});
         const row={id:m.id,...(!excerpt?{sourcePath:m.sourcePath}:entry.question?{question:entry.question}:{}),role:m.role,at:Number.isFinite(m.createTime)?new Date(m.createTime*1000).toISOString():null,assets:[...assets]};
         await port.send({op:"message-start",row});
@@ -218,10 +219,11 @@
       }
       // A lazy provider discovers warnings while rows are consumed; a parsed
       // provider already supplied them above. Count both exactly once.
-      losses.interactions+=Math.max(0,(data.warnings?.length||0)-sourceWarnings);
+      losses.interactions+=Math.max(0,ReaderProgress.contentWarnings(data,textOnly)-sourceWarnings);
       partial||=losses.interactions>0;
       observe({stage:"messages",done:messageCount,total:messageCount,filesTotal:discovered.size,unresolvedResources:losses.files});
-      reporter.flush();check();if(batch)await batch.assert();else verifyVisible(data);await verifyOwner();check();await port.send({op:"finish",partial,losses,images:[...images]});
+      reporter.flush();check();if(batch)await batch.assert();else verifyVisible(data);await verifyOwner();check();
+      await port.send({op:"finish",partial,losses,coverage:{version:1,files:filesFailed,unidentified},images:[...images]});
   }
   const save=async(onStart,excerpt,batch,onProgress,automatic)=>{if(cancelCapture)throw Error("Capture in progress.");
     try{await capture(onStart,excerpt,batch,onProgress,automatic);}finally{cancelCapture=null;}};

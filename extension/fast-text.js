@@ -39,7 +39,7 @@
     for (const match of text.matchAll(/`+/g)) width = Math.max(width, match[0].length + 1);
     return '`'.repeat(width);
   };
-  function textOf(message, warnings) {
+  function textOf(message, warnings, onImageWarning) {
     const content = message.content || {};
     const fallback = message.metadata?.model_dil_v2?.fallbackMarkdown;
     if (content.content_type !== 'code' && typeof fallback === 'string' && fallback.trim()) {
@@ -57,6 +57,7 @@
       if (typeof part?.text === 'string') return part.text;
       const fileId = fileIdOf(part?.asset_pointer);
       if (fileId) return `![${t('md.image')}](asset:${fileId})`;
+      if(part?.content_type==='image_asset_pointer'||part?.asset_pointer)onImageWarning?.();
       warnings.push(`${message.id}: ${t('warn.nonText', part?.content_type || 'unknown')}`);
       return '';
     }).filter(Boolean).join('\n');
@@ -197,7 +198,7 @@
     return {id:m.id,role,title:Array.from(title).join(''),hasFiles:!!(image||attached)};
   }
   function records(messages, {allowEmpty=false}={}) {
-    const warnings = [], result = [], seen = new Set();
+    const warnings = [], result = [], seen = new Set();let imageWarnings=0;
     for (const message of messages) {
       if (!message) continue;
       const role = message.author?.role;
@@ -216,7 +217,7 @@
       if (!visibleRole(message)) continue;
       if (!message.id || seen.has(message.id)) error(t('err.messageId'),'SOURCE_FORMAT_INVALID');
       seen.add(message.id);
-      const text = textOf(message, warnings);
+      const text = textOf(message, warnings,()=>{imageWarnings++;});
       const source = message.metadata?.model_dil_v2 ? text : applyReferences(text, message.metadata?.content_references);
       const normalized = normalizeText(source);
       // The same text with prose HTML escaped, for the generic Markdown profile (the panel picks one).
@@ -227,7 +228,9 @@
       }
       // Files-service images are downloaded by id; only other images need the page.
       const {images,attachments} = assetsOf(message);
-      const needsAssets = (message.content?.parts || []).some(p=>p && typeof p==='object' && (p.content_type==='image_asset_pointer' || p.asset_pointer) && !fileIdOf(p.asset_pointer)) || /!\[[^\]]*\]\((?!asset:)/.test(normalized.md);
+      const unknownPointer=(message.content?.parts || []).some(p=>p && typeof p==='object' && (p.content_type==='image_asset_pointer' || p.asset_pointer) && !fileIdOf(p.asset_pointer));
+      const needsAssets = unknownPointer || /!\[[^\]]*\]\((?!asset:)/.test(normalized.md);
+      if(needsAssets)normalized.unidentifiedAsset=unknownPointer||/!\[[^\]]*\]\((?!asset:|sandbox:\/mnt\/data\/[^()\s]+\))/.test(normalized.md);
       normalized.needsAssets = needsAssets;normalized.images = images;
       // Files the user attached (a PDF, a CSV…) show as chips above the prompt and are not in
       // the parts; they download by id like images and are linked first.
@@ -254,7 +257,7 @@
       if (md.trim()) result.push({id:message.id, role, ...normalized, createTime:Number.isFinite(message.create_time) ? message.create_time : undefined, model:role === 'assistant' ? message.metadata?.model_slug : undefined, summary:md.replace(/\s+/g,' ').slice(0,100)});
     }
     if (!result.length && !allowEmpty) error(t('err.nothingToExport'),'SOURCE_FORMAT_INVALID');
-    return {messages:result,warnings};
+    return {messages:result,warnings,...(imageWarnings?{imageWarnings}:{})};
   }
   function parseTree(data, leafId, {sourcePaths=false,maxMessages=Infinity}={}) {
     const map = data.mapping;

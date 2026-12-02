@@ -83,14 +83,11 @@ function taskBox(j){
       body.append(node("p","",L("保存时：","Saved to: ")+projectName(r.saved_project)+L("；现在："," · Now: ")+where));
     body.append(link(j.title||L("打开 Reader 对话","Open conversation in Reader"),j.cid));
   }else if(j.review){
-    const v=j.review;
-    if(j.recoveryReview)body.append(node("p","",L("请确认是否仍要保存这次重新导入的内容。","Confirm whether to save this replacement import.")));
-    if(v.partial)body.append(node("p","",L("部分资源未能保留。可从原页重试，或只保存可用内容。","Some resources are missing. Retry from the source, or save available content.")+" "+lossText(j.losses)));
-    if(v.live_share)body.append(node("p","",L("新增消息会对现有整条实时分享的读者可见。","Readers of the existing live share will see the new messages.")));
-    if(v.action==="conflict")body.append(node("p","",L("分支或 Reader 原件已改变。另存不会改写原件。","The branch or saved content changed. A separate copy leaves the original intact.")));
+    const v=j.review,policy=ReaderProgress.reviewPolicy(j,v),separate=v.action==="conflict"&&!policy.rebind;
+    const reasons=ReaderProgress.reviewReasons(j,zh);if(reasons.length)body.append(node("p","",reasons.join(" · ")));
     if(v.conversation_id)body.append(link(L("查看原件","View original"),v.conversation_id));
-    body.append(btn(v.action==="conflict"?L("另存一份","Save separate copy"):v.partial?L("只保存可用内容","Save available content"):L("确认保存","Confirm save"),
-      ()=>cmd({op:"check",key:j.key,decision:{receipt:v.receipt,accept_partial:v.partial,accept_share:v.live_share,separate:v.action==="conflict"}})));
+    if(!j.approval||policy.bound)body.append(btn(separate?L("另存一份","Save separate copy"):v.partial?L("保存可用内容","Save available content"):L("确认保存","Confirm save"),
+      ()=>cmd({op:"check",key:j.key,decision:{...policy.decision,accept_partial:v.partial,accept_share:v.live_share,separate}})));
   }else if(["storage-full","capture-interrupted","upload-rejected","capture-limit","attention","cancelled"].includes(j.phase)&&!["retry","manual-resume"].includes(j.recoveryAction)){
     const path=j.sourcePath;
     if(j.diagnostic?.recovery==="free_storage")body.append(node("p","",L("请先释放 Reader 空间。","Free up space in Reader first.")));

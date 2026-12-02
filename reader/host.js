@@ -264,7 +264,33 @@ async function advance(job,decision,resume=false,retry=false,observe=false,manua
     if(s.review){
       if(typeof s.review.receipt!=="string"||!s.review.receipt||!["new","append","unchanged","conflict"].includes(s.review.action))
         throw Object.assign(Error("Invalid preview"),{code:"UPLOAD_RECEIPT_INVALID"});
-      if(observe||retry||!decision&&(job.reviewOnly||["review","attention","reconnect","check"].includes(job.phase)||s.review.partial||s.review.live_share||s.review.action==="conflict")){
+      const preview=s.review,a=job.approval;
+      // The click can authorize an in-place update even when source lookup was
+      // briefly unavailable. Resolve the live original, never acquire a cleared
+      // generation after the click (deletion in the intervening time wins).
+      if(a?.lookupPending&&ReaderProgress.reviewPolicy(job,preview).bound&&["new","append","unchanged"].includes(preview.action)&&
+        /^[\w-]{1,128}$/.test(a.sourceRef||"")&&await ReaderProgress.sourceKey(a.sourceRef)===a.sourceKey){
+        const found=await (await api(job.device,"sources/status",typed("POST",{source_id:a.sourceRef}))).json();
+        if(!found||!Object.hasOwn(found,"conversation_id")||found.conversation_id!==null&&!uuid(found.conversation_id))
+          throw Object.assign(Error("Invalid source receipt"),{code:"UPLOAD_RECEIPT_INVALID"});
+        if(found.conversation_id!==(preview.action==="new"?null:preview.conversation_id)){
+          await record({phase:"check",active:false,review:null,...nextCheck(job)});return;
+        }
+        const {lookupPending,sourceRef,...fixed}=a;
+        job.approval={...fixed,existing:found.conversation_id,rebind:null};
+        await record({approval:job.approval});
+      }
+      const policy=ReaderProgress.reviewPolicy(job,preview);
+      const saved=job.approvedReview?.receipt===s.review.receipt?job.approvedReview:null;
+      const allowed=job.blockedReceipt!==s.review.receipt&&!job.skipApproval&&(!job.approval||policy.bound)&&(policy.clean||saved);
+      if(observe&&allowed){
+        // Observation never calls commit, even if the last POST reply was lost.
+        // Wake a separate, locked pass using the original durable decision.
+        await record({phase:"received",active:true,review:null,diagnostic:null});return;
+      }
+      if(job.approval&&!policy.bound)decision=null;
+      if(!decision&&allowed&&(!job.approval||policy.bound))decision=saved||policy.decision;
+      if(observe||!decision&&(job.approval||job.skipApproval||retry||job.reviewOnly||["review","attention","reconnect","check"].includes(job.phase)||s.review.partial||s.review.live_share||s.review.action==="conflict")){
         await record({phase:"review",active:false,review:s.review,diagnostic:null,
           ...(s.review.partial||s.review.live_share||s.review.action==="conflict"?{contentDecision:true}:{})});return;
       }
@@ -276,13 +302,21 @@ async function advance(job,decision,resume=false,retry=false,observe=false,manua
           await record({phase:"review",active:false,reviewOnly:true,recoveryReview:true,review:s.review,diagnostic:null});return;
         }
       }
-      await api(job.device,`imports/${iid}/commit`,typed("POST",decision||{receipt:s.review.receipt}));
-      await record({phase:"queued",active:true,review:null,reviewOnly:false,recoveryReview:false,diagnostic:null});return;
+      const send=decision||{receipt:s.review.receipt};
+      // Persist a manual compound choice before sending. A later poll must
+      // inspect the server first and may only reuse that exact review receipt.
+      if(decision&&(decision.accept_partial||decision.accept_share||decision.separate))await record({approvedReview:decision,blockedReceipt:null});
+      try{await api(job.device,`imports/${iid}/commit`,typed("POST",send));}
+      catch(e){if(e.status!==409)throw e;
+        await record({phase:"check",active:false,review:null,approvedReview:null,blockedReceipt:s.review.receipt,...nextCheck(job)});return;}
+      await record({phase:"queued",active:true,review:null,reviewOnly:false,approvedReview:null,blockedReceipt:null,recoveryReview:false,diagnostic:null});return;
     }
     const state=ReaderTransferState(s);
     if(state.phase==="done"&&job.phase==="done")state.settledAt=job.settledAt;
     const action=s.id===iid?ReaderProgress.recoveryAction(s):null;
-    await record({...state,recoveryAction:action==="retry"&&(refused||job.retryRefused)?null:action,retryRefused:refused||!!job.retryRefused,
+    await record({...state,...(state.active||["done","cancelled","result-unavailable"].includes(state.phase)?{review:null}:{}),
+      ...(["done","cancelled","result-unavailable"].includes(state.phase)?{approval:null,approvedReview:null}:{}),
+      recoveryAction:action==="retry"&&(refused||job.retryRefused)?null:action,retryRefused:refused||!!job.retryRefused,
       ...(observe&&state.active&&!job.active?{reviewOnly:true}:{})});
   }catch(e){if(e.code==="READER_TRANSFER_CANCELED")return cancelledTransfer(job);
     if(observe){await ledger(job.key,{receiptIssue:failureDiagnostic(e,"server")},job.device);return;}
@@ -432,7 +466,9 @@ chrome.runtime.onConnect.addListener(port=>{
         if(closed)throw Error("Source closed before package handoff.");
         const job={key,mode:t.mode,device:t.device,...(t.replacementOf?{replacementOf:t.replacementOf,sourceRef:meta.id}:{}),
           binding:{size:zip.size,sha256:meta.zipDigest,project:t.project||null,excerpt:t.mode==="append"}};
-        await ledger(key,{...job,phase:"uploading",active:true,partial:meta.partial,losses:m.losses,packageReady:true});delivered=true;
+        const c=m.coverage,coverage=c?.version===1&&Number.isSafeInteger(c.files)&&c.files>=0&&typeof c.unidentified==="boolean"?
+          {version:1,files:c.files,unidentified:c.unidentified}:null;
+        await ledger(key,{...job,phase:"uploading",active:true,partial:meta.partial,losses:m.losses,coverage,packageReady:true});delivered=true;
         try{
           await deliver(job,zip,report);
         }catch(e){try{await report.close();}catch(problem){e=problem;}

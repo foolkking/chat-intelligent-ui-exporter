@@ -43,7 +43,7 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
   w.ReaderClient={trust:Promise.resolve(),rememberSources:async(d,ids)=>{assert.equal(d.id,state.device.id);state.rememberedSources=Array.from(ids);},
     confirmProject:(d,name)=>backend.confirmProject(d,name),request:async(_d,p,opts={})=>{
     calls.push(p);requests.push({device:_d,path:p,method:opts.method||"GET",body:opts.body});
-    return {json:async()=>p==="capabilities"?{protocol:1,import_profile:"reader-chat-v1",capture:true,resumable_capture:true,source_lookup:backend.sourceLookup,web_import_project:backend.webCreate}:
+    return {json:async()=>p==="capabilities"?{protocol:1,import_profile:"reader-chat-v1",capture:true,resumable_capture:true,source_lookup:backend.sourceLookup,cleared_source_rebind:backend.rebind===true,web_import_project:backend.webCreate}:
       p==="projects"?clone(backend.projects):p==="sources/status"?backend.status(_d,JSON.parse(opts.body)):p.startsWith("requests/")?{id:null}:{}};
   }};
   w.chrome={storage:{local:storage,onChanged:{addListener:f=>changes.push(f)}},tabs:{create:async args=>{created.push(clone(args));}},
@@ -82,6 +82,23 @@ test("conflicting file policies retain the old plan without submitting the confl
   }finally{f.close();}
 });
 
+test("reselect a retained preview from before the upgrade: original bytes, request key, and row decisions without opening Tasks",async()=>{
+  const sourceKey=crypto.createHash("sha256").update("Reader source v1\0one").digest("hex"),proof="d".repeat(64);
+  const review={action:"conflict",reason:"cleared_target",cleared_generation:proof,receipt:"b".repeat(64),source_key:sourceKey,partial:true,live_share:false,project_id:null,conversation_id:null};
+  const j={key,device:device.id,batch:old.id,sourceKey,mode:"save",iid,phase:"review",active:false,review,partial:true,losses:{files:2,interactions:0,links:0},stats:{filesFailed:2}};
+  const f=await fixture({sourceLookup:true,jobs:[j]});
+  try{
+    f.backend.rebind=true;f.backend.status=async(_d,p)=>{assert.equal(p.binding_details,true);return {conversation_id:null,rebind:proof,cleared_generation:proof};};
+    await f.choose();const doc=f.w.document,button=doc.querySelector("#confirm-import");await button.onclick();
+    const row=doc.querySelector("#source-rows li"),action=()=>row.querySelector('button[data-action="review"]');await until(action);
+    assert(doc.querySelector("#tasks-step").hidden);assert.equal(f.state.jobs.length,1);assert.equal(f.state.jobs[0].approval.key,key);
+    assert.equal(f.state.jobs[0].approval.rebind,proof);assert(!f.calls.includes("build"));assert.match(row.textContent,/2 missing files/);
+    const selected=row.querySelector("input");action().focus();await action().onclick();
+    const command=f.messages.find(m=>m.decision);assert.equal(command.key,key);assert.equal(command.decision.rebind,proof);
+    assert.equal(command.decision.accept_partial,true);assert(!command.decision.separate);assert(selected.checked);
+  }finally{f.close();}
+});
+
 test("a prior failed or remotely cancelled item allows a new unrelated batch without discarding its receipt",async()=>{
   for(const phase of ["attention","cancelled"]){
     const job={key,device:device.id,iid,active:false,phase,batch:old.id,mode:"save",
@@ -94,6 +111,24 @@ test("a prior failed or remotely cancelled item allows a new unrelated batch wit
       assert.ok(f.calls.includes("build"));
     }finally{f.close();}
   }
+});
+test("a transient pre-upload receipt failure does not hold its sibling and reselection keeps the original request key",async()=>{
+  const f=await fixture({plan:null,sourceLookup:true,rows:["a","b"].map(id=>({id,title:id,group:"unknown"}))});
+  try{
+    f.backend.rebind=true;const request=f.w.ReaderClient.request;
+    let offlineKey,offline=true;
+    f.w.ReaderClient.request=async(d,p,opts)=>{
+      if(p.startsWith("requests/")&&(!offlineKey||p===offlineKey)&&offline){offlineKey=p;throw Object.assign(Error("fixture"),{status:503});}
+      return request(d,p,opts);
+    };
+    await f.choose([0,1]);const doc=f.w.document;await doc.querySelector("#confirm-import").onclick();
+    const first=f.state.batchPlan.items[0],j=f.state.jobs.find(j=>j.key===first.key);
+    assert.equal(j.phase,"waiting-reader");assert.equal(f.calls.filter(v=>v==="build").length,1);assert.equal(offlineKey,"requests/"+first.key);
+    offline=false;await f.choose([0]);await doc.querySelector("#confirm-import").onclick();
+    assert.equal(f.state.batchPlan.items[0].key,first.key);assert.equal(f.state.batchPlan.items[0].keptKey,undefined);
+    assert.equal(f.state.jobs.filter(j=>j.key===first.key).length,1);assert.equal(f.calls.filter(v=>v==="build").length,2);
+    assert.equal(f.state.jobs.find(j=>j.key===first.key).batch,f.state.batchPlan.id);
+  }finally{f.close();}
 });
 
 test("a mixed selection keeps A's outstanding original and still stages B; viewing A from the result does not send it",async()=>{

@@ -156,7 +156,7 @@ globalThis.ReaderSourceFile = (() => {
         const n=nodes.get(key);if(!n.hasMessage)continue;
         const raw=await get(n.from,n.to);
         const result=FastTextExporter.records([raw.message],{allowEmpty:true});
-        if(result.warnings.length)warnings.push(...result.warnings.map(()=>true));
+        for(let i=0;i<result.warnings.length;i++)warnings.push(i<(result.imageWarnings||0)?"image":true);
         for(const row of result.messages){
           if(!valid(row.id)||displayed.has(row.id))invalid();
           displayed.add(row.id);row.sourcePath=segment;segment=[];yield row;
@@ -217,7 +217,8 @@ globalThis.ReaderSourceFile = (() => {
         async function* rows() {
           let displayed=false;for(const m of descriptors){check();const value=await m.get(m.from,m.to);
             const r=FastTextExporter.records([value.message??value],{allowEmpty:true});
-            if(r.warnings.length)warnings.push(...r.warnings.map(()=>true));if(r.messages.length)displayed=true;yield* r.messages;}
+            for(let i=0;i<r.warnings.length;i++)warnings.push(i<(r.imageWarnings||0)?"image":true);
+            if(r.messages.length)displayed=true;yield* r.messages;}
           if(!displayed)invalid();
         }
         async function row(id){check();const m=keys.get(id);if(!m)return null;

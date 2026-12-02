@@ -40,6 +40,17 @@ test("official ZIP selected attachment bytes are verified; missing files are exp
   const partial=await missing.build(c.id,folder());assert.equal(partial.partial,true);assert.equal(partial.losses.files,1);
   const text=await missing.build(c.id,folder(),{attachments:false});assert.equal(text.partial,false);
 });
+test("coverage counts distinct known missing assets, and text-only omits images without concealing missing text",async()=>{
+  const c=chat("coverage");const attachment={id:"file-123",name:"missing.pdf"};
+  for(const n of ["n1","n2"])c.mapping[n].message.metadata={attachments:[attachment]};
+  c.mapping.n2.message.content.parts.push({content_type:"image_asset_pointer",asset_pointer:"unrecognized://fixture"});
+  const open=()=>ReaderLocalArchive.open(zip({"conversations.json":JSON.stringify([c])}),folder());
+  const all=await (await open()).build(c.id,folder());
+  assert.deepEqual(all.coverage,{version:1,files:1,unidentified:true});assert(all.partial);
+  const text=await (await open()).build(c.id,folder(),{attachments:false});assert(!text.partial);assert.equal(text.coverage.files,0);
+  c.mapping.n2.message.content.parts.push({content_type:"unknown_body_kind"});
+  const ambiguous=await (await open()).build(c.id,folder(),{attachments:false});assert(ambiguous.partial);assert.equal(ambiguous.losses.interactions,1);
+});
 test("only explicit names for proven archive project IDs are offered; optional names never confer membership",async()=>{
   const rows=[
     {...chat("one"),project_id:"a",project_name:"潮汐研究"}, {...chat("two"),project_id:"a",project_title:"潮汐研究"},

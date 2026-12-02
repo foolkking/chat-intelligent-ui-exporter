@@ -122,11 +122,15 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
         (r.group===item.group||oldGroup&&r.group==="project:"+oldGroup))||!await liveBatch(c))throw Error("source-changed");
       const key=await sourceKey(item.id),existing=jobs.find(j=>j.device===device.id&&j.sourceKey===key&&j.key!==item.key&&j.mode!=="append"&&pendingSave(j));
       if(existing)throw Error("source-busy");
-      const caps=await (await ReaderClient.request(device.id,"capabilities")).json();
+      const read=async path=>{
+        try{return await (await ReaderClient.request(device.id,path)).json();}
+        catch(e){if(["TypeError","TimeoutError"].includes(e.name)||[408,429,500,502,503,504].includes(e.status))throw Error("reader-offline");throw e;}
+      };
+      const caps=await read("capabilities");
       if(!caps.capture||!caps.resumable_capture||caps.import_profile!=="reader-chat-v1")throw Error("upgrade-required");
-      const receipt=await (await ReaderClient.request(device.id,"requests/"+item.key)).json();
-      if(!receipt||!Object.hasOwn(receipt,"id")||receipt.id!==null&&!saveUuid(receipt.id))throw Error("receipt-exists");
-      if(receipt.id)throw Error("receipt-exists"); // center must reconcile the old receipt, not start another capture
+      const receipt=await read("requests/"+item.key);
+      if(!receipt||!Object.hasOwn(receipt,"id")||receipt.id!==null&&!saveUuid(receipt.id))throw Error("receipt-invalid");
+      if(receipt.id)return {ok:true,received:receipt.id}; // never start another capture after handoff
       await current();await host();
       if(!await liveBatch(c))throw Error("source-changed");
       await current();
@@ -152,6 +156,6 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       }catch(e){await chrome.storage.session.remove("ticket:"+ticket);throw e;}
       return {ok:true};
     });
-  })().then(reply,e=>reply({error:["source-changed","source-busy","owner-changed","plan-invalid","upgrade-required","scope-unverified","receipt-exists"].includes(e.message)?e.message:"source-unavailable"}));
+  })().then(reply,e=>reply({error:["source-changed","source-busy","owner-changed","plan-invalid","upgrade-required","scope-unverified","receipt-invalid","reader-offline"].includes(e.message)?e.message:"source-unavailable"}));
   return true;
 });

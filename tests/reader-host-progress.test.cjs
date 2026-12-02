@@ -8,6 +8,22 @@ const stats={sourceBytes:70,sourcePages:2,indexedNodes:4,messageCount:2,textByte
   assetBytes:5,filesStarted:2,filesSucceeded:1,filesFailed:1,filesDiscovered:2,filesTotal:2,unresolvedResources:3,packageBytes:3};
 const turn=()=>new Promise(r=>setImmediate(r));
 
+test("a scoped batch click survives 503, a read-only observation and host restart; two ticks commit once",async()=>{
+  const sourceKey="b".repeat(64),scope="c".repeat(64),receipt="a".repeat(64);
+  const approval={version:1,device,user:"synthetic",scope,key,sourceKey,project:null,existing:null,textOnly:false,rebind:null};
+  const patch={iid,phase:"received",active:true,packageReady:false,mode:"save",sourceKey,approval};
+  let writes=0,reads=0;
+  const response=async(route,opts)=>{
+    if(route==="imports/"+iid+"/commit"){assert.deepEqual(JSON.parse(opts.body),{receipt});writes++;return Response.json({id:iid,status:"queued"});}
+    if(route==="imports/"+iid&&++reads===1)return new Response(null,{status:503});
+    return Response.json(writes?{id:iid,status:"committed",conversation_id:cid,result:{version:1,action:"created",completeness:"complete"}}:
+      {id:iid,status:"previewed",review:{action:"new",receipt,source_key:sourceKey,project_id:null,conversation_id:null,partial:false,live_share:false}});
+  };
+  const before=await environment({patch,response});await before.tick();assert.equal(before.job().phase,"check");
+  const after=await environment({patch:before.job(),response});await after.command("observe");assert.equal(writes,0);
+  await Promise.all([after.tick(),after.tick()]);await after.tick();assert.equal(writes,1);assert.equal(after.job().phase,"done");
+});
+
 async function environment({accepted=false,patch={},response,server={status:"processing",progress:25},batchPlan=null,ticket={}}={}){
   const body=new Blob(["zip"]),calls=[],listeners=[],writes=[],directories=new Set([key]);let connect;
   let current=device,jobs=[{key,device,batch,sourceKey:"synthetic",phase:"uploading",active:true,packageReady:true,
@@ -65,6 +81,23 @@ async function environment({accepted=false,patch={},response,server={status:"pro
     tick:()=>vm.runInContext("tick()",env),setDevice:d=>{current=d;},
     evaluate:code=>vm.runInContext(code,env),async settled(){await turn();await locks.request("reader-jobs",()=>{});}};
 }
+test("an offline selection verifies its live original before updating; a later deletion never acquires rebind permission",async()=>{
+  const sourceRef="offline-source",sourceKey=require("node:crypto").createHash("sha256").update("Reader source v1\0"+sourceRef).digest("hex");
+  const approval={version:1,device,user:"owner",scope:"archive",key,sourceKey,project:null,existing:null,textOnly:false,lookupPending:true,sourceRef,rebind:null};
+  for(const cleared of [false,true]){
+    let checks=0,commits=0;
+    const e=await environment({patch:{iid,phase:"received",active:true,packageReady:false,mode:"save",sourceKey,approval},
+      response(route,opts){
+        if(route==="sources/status"){checks++;assert.deepEqual(JSON.parse(opts.body),{source_id:sourceRef});return Response.json({conversation_id:cid});}
+        if(route.endsWith("/commit")){commits++;assert.deepEqual(JSON.parse(opts.body),{receipt:"R"});return Response.json({id:iid,status:"queued"});}
+        return Response.json({id:iid,status:"previewed",review:{source_key:sourceKey,project_id:null,receipt:"R",partial:false,live_share:false,
+          ...(cleared?{action:"conflict",reason:"cleared_target",conversation_id:null,cleared_generation:"a".repeat(64)}:{action:"append",conversation_id:cid})}});
+      }});
+    await e.command("observe");assert.equal(commits,0);
+    await e.tick();assert.equal(commits,cleared?0:1);assert.equal(checks,cleared?0:1);
+    assert.equal(e.job().phase,cleared?"review":"queued");
+  }
+});
 test("source stop reaches the real host ledger with trailing counts; no raw reason, false resume or upload",async()=>{
   for(const [code,category,status] of [["SOURCE_PAGE_INVALID","source"],["SOURCE_BRANCH_UNVERIFIED","source"],
     ["SOURCE_ATTACHMENT_FAILED","source"],["SOURCE_FORMAT_INVALID","source"],["SOURCE_HTTP_FAILED","permission",403],

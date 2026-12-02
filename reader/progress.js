@@ -192,6 +192,55 @@ globalThis.ReaderProgress = (() => {
     const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("Reader source v1\0"+id));
     return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
   }
+  // A preview is evidence, never user consent. The click is tied to the
+  // specific received package (request key), device, selection and destination.
+  function reviewPolicy(j,r){
+    const a=j.approval,hex=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+    const id=v=>typeof v==="string"&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(v);
+    const bound=!!a&&a.version===1&&j.mode==="save"&&a.device===j.device&&a.key===j.key&&
+      !!a.user&&!!a.scope&&typeof a.textOnly==="boolean"&&hex(a.sourceKey)&&a.sourceKey===j.sourceKey&&
+      r.source_key===a.sourceKey&&Object.hasOwn(r,"project_id")&&a.project===r.project_id&&
+      (a.project===null||id(a.project))&&(a.existing===null||id(a.existing));
+    const rebind=bound&&a.existing===null&&r.action==="conflict"&&r.reason==="cleared_target"&&hex(a.rebind)&&hex(a.generation)&&a.generation===r.cleared_generation?a.rebind:null;
+    const destination=bound&&!a.lookupPending&&(rebind||(r.action==="new"?a.existing===null:
+      ["unchanged","append"].includes(r.action)&&id(a.existing)&&a.existing===r.conversation_id));
+    const expectedOmission=bound&&a.textOnly&&j.intent?.textOnly===true&&j.intent.user===a.user&&j.intent.scope===a.scope&&
+      j.partial===true&&r.partial===true&&count(j.losses?.files)&&j.losses.files>0&&j.losses.interactions===0&&j.losses.links===0&&
+      j.stats?.filesStarted===0&&j.stats?.filesFailed===0;
+    const complete=r.partial===false&&!j.partial&&!Object.values(j.losses||{}).some(Number);
+    const clean=!!destination&&(complete||expectedOmission)&&r.live_share===false&&!j.recoveryReview&&!j.replacementOf;
+    return {bound,rebind,clean,expectedOmission,decision:{receipt:r.receipt,...(expectedOmission?{accept_partial:true}:{}),...(rebind?{rebind}:{})}};
+  }
+  function contentWarnings(data,textOnly){
+    const list=data.warnings||[];
+    if(!textOnly)return list.length;
+    return Math.max(0,list.length-(data.imageWarnings||list.filter(w=>w==="image").length));
+  }
+  function reviewReasons(j,zh){
+    const r=j.review;if(!r)return [];
+    const L=(c,e)=>zh?c:e,{rebind,bound,expectedOmission}=reviewPolicy(j,r),parts=[];
+    if(!expectedOmission&&(r.partial||j.partial)){
+      const facts=j.coverage,known=facts?.version===1?facts.files:j.stats?.filesFailed;
+      if(count(known)&&known>0)parts.push(L(`缺 ${known} 个附件`,`${known} missing file${known===1?"":"s"}`));
+      if(facts?.unidentified||!known&&j.losses?.files)parts.push(L("有附件无法确认","Some attachments could not be identified"));
+      if(j.losses?.interactions)parts.push(L("部分正文或交互内容未能读取","Some text or interactive content could not be read"));
+      if(j.losses?.links)parts.push(L("部分图片或临时链接无法保留","Some images or temporary links could not be retained"));
+      if(!parts.length)parts.push(L("原包标为部分内容，缺失范围不明","The package is incomplete; the missing content is unknown"));
+    }
+    if(r.live_share)parts.push(L("新增消息将进入实时分享","New messages will be visible in a live share"));
+    if(r.action==="conflict"&&!rebind)parts.push(({
+      cleared_target:L("原件已清除","The original was deleted"),
+      other_source_record:L("还有同来源资料，无法确定原件","Other records match this source"),
+      target_unavailable:L("原件已不可用","The original is unavailable"),
+      target_changed:L("Reader 原文已更改","The saved original was edited"),
+      source_changed:L("来源分支或正文已更改","The source branch or text changed"),
+    })[r.reason]||L("来源与原件不一致","The source does not match the original"));
+    if(j.approval&&(!bound||["append","unchanged"].includes(r.action)&&r.conversation_id!==j.approval.existing||
+      r.action==="new"&&j.approval.existing))parts.push(L("保存位置或来源已改变","The source or destination changed"));
+    if(!parts.length&&j.blockedReceipt===r.receipt)parts.push(L("Reader 未接受上次保存，请按当前状态选择","Reader did not accept the previous save; choose how to proceed"));
+    if(j.recoveryReview)parts.push(L("原任务状态已改变","The original task changed"));
+    return parts;
+  }
   // One trailing update, even if the transfer stalls just after a burst. A phase change is immediate.
   function throttle(publish, delay = 300) {
     let pending, timer, last = -Infinity, stage, totals = {};
@@ -226,5 +275,5 @@ globalThis.ReaderProgress = (() => {
     return !job||signature(job)!==signature({...job,...patch})?now:job.changedAt||job.settledAt||job.finishedAt||job.startedAt||0;
   }
   return {stateTime,snapshot, describe, throttle, accumulate, diagnostic, sourceDiagnostic, sourceReason, scheduledCheck, failure, appendReceipt,
-    serverUnits,batchText,holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob};
+    serverUnits,batchText,holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob,reviewPolicy,reviewReasons,contentWarnings};
 })();

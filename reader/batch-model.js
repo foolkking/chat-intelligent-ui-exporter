@@ -17,6 +17,7 @@ globalThis.ReaderBatch = (() => {
   function owned(plan,device,origin){return plan?.version===1&&device?.origin===origin&&plan.origin===origin&&plan.device===device.id&&plan.user===device.user;}
   const executable=i=>!!i&&!i.cancelled&&!i.skipped&&!i.keptKey&&!i.conflictKey&&!i.transferredTo;
   const jobKey=i=>i.keptKey||i.key;
+  const unsentWait=j=>j?.phase==="waiting-reader"&&!j.active&&!j.iid&&!j.packageReady;
   // Called under reader-batch-plan. A durable choice is not evidence of upload.
   // Transfer its request key (including after a lost acknowledgement); observe a
   // real job without giving the second plan authority to resume or approve it.
@@ -25,13 +26,14 @@ globalThis.ReaderBatch = (() => {
     for(const p of plans){
       if(p.device!==next.device||p.origin!==next.origin||p.user!==next.user||p.source.kind!==next.source.kind||p.source.scope!==next.source.scope)continue;
       for(const i of p.items){if(!executable(i)||old.has(i.id))continue;
-        const j=byKey.get(i.key);if(!j||pending(j)||j.iid&&j.active)old.set(i.id,{p,i,j});}
+        const j=byKey.get(i.key);if(!j||unsentWait(j)||pending(j)||j.iid&&j.active)old.set(i.id,{p,i,j});}
     }
     for(const row of next.items){const match=old.get(row.id);if(!match)continue;const {p,i,j}=match;
-      const same=i.project===row.project&&p.attachments===next.attachments&&(i.existing??null)===(row.existing??null)&&
+      const same=i.project===row.project&&p.attachments===next.attachments&&((i.existing??null)===(row.existing??null)||
+        j?.iid&&row.approval?.rebind&&row.existing===null)&&
         (p.source.branch??null)===(next.source.branch??null)&&(i.branch??null)===(row.branch??null);
       if(!same){row.conflictKey=i.key;row.keptInPlan=p.id;continue;}
-      if(j){row.keptKey=i.key;row.keptInPlan=p.id;continue;}
+      if(j&&!unsentWait(j)){row.keptKey=i.key;row.keptInPlan=p.id;continue;}
       row.key=i.key;i.transferredTo=next.id;
     }
     return next;
@@ -54,12 +56,13 @@ globalThis.ReaderBatch = (() => {
     return snapshot.batchPlan?.id===plan.id?{batchPlan:plan}:{batchBacklog:(snapshot.batchBacklog||[]).map(p=>p.id===plan.id?plan:p)};
   }
   function needsPlan(item,jobs){
-    if(item.keptKey)return !item.cancelled&&pending(jobs.find(j=>j.key===item.keptKey));
+    if(item.skipped||item.cancelled)return false;
+    if(item.keptKey)return pending(jobs.find(j=>j.key===item.keptKey));
     if(item.conflictKey)return !item.cancelled;
     if(!executable(item))return false;
     const job=jobs.find(j=>j.key===item.key);
     return !job||pending(job)||ReaderProgress.canRecapture(job)||job.recoveryAction==="retry"||
       ["capture-interrupted","storage-full","waiting-reader","source-busy"].includes(job.phase);
   }
-  return {create,owned,executable,jobKey,reconcile,pending,success,candidates,plans,patchPlan,needsPlan};
+  return {create,owned,executable,jobKey,unsentWait,reconcile,pending,success,candidates,plans,patchPlan,needsPlan};
 })();

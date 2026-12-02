@@ -83,7 +83,7 @@ globalThis.ReaderLocalArchive=(()=>{
       const piece=source.slice(row.start,row.end),h=await ReaderSourceFile.header(piece,guard);
       const data=await ReaderSourceFile.tree(piece,h,null,guard,progress),assets=new Map(),images=new Set(),seen=new Map();
       const meta={id,title:row.title,lineage:"tree",images:[],partial:false};
-      const losses={files:0,interactions:0,links:0},writer=await ReaderArchive.writer(output,meta);let count=0,fileCount=0;
+      const losses={files:0,interactions:0,links:0},writer=await ReaderArchive.writer(output,meta),missing=new Set();let count=0,fileCount=0,unidentified=false;
       try{
         for await(const m of data.rows()){
           guard();const visible=ReaderVisible(m,FastTextExporter),paths=new Set();let body=visible.body;
@@ -108,11 +108,12 @@ globalThis.ReaderLocalArchive=(()=>{
             if(path){
               if(!body.includes("]("+link+")"))body+="\n\n["+(a.image?"Image":"File")+"]("+link+")";
               body=body.split("]("+link+")").join("]("+path+")");paths.add(path);if(a.image)images.add(path);
-            }else{losses.files++;body=body.split("]("+link+")").join("] [unavailable]");}
+            }else{const key=link.startsWith("sandbox:")?m.id+":"+a.ref:a.ref;
+              if(!missing.has(key)){missing.add(key);losses.files++;}body=body.split("]("+link+")").join("] [unavailable]");}
           }
           if(visible.missing||m.needsUI&&!m.dil)losses.interactions++;
-          if(m.needsAssets&&attachments)losses.files++;
-          body=body.replace(/!\[([^\]]*)\]\(https?:\/\/[^)\s]+\)/gi,(_,alt)=>{losses.links++;return `[${alt||"Image"} unavailable]`;})
+          if(m.needsAssets&&attachments&&m.unidentifiedAsset!==false){losses.files++;unidentified=true;}
+          body=body.replace(/!\[([^\]]*)\]\(https?:\/\/[^)\s]+\)/gi,(_,alt)=>{if(!attachments)return `[${alt||"Image"}: text only]`;losses.links++;return `[${alt||"Image"} unavailable]`;})
             .replace(/https?:\/\/[^\s)<>]*(?:[?&](?:x-amz-signature|x-goog-signature|sig|access_token)=)[^\s)<>]*/gi,()=>{losses.links++;return "[temporary link omitted]";});
           await writer.begin({id:m.id,role:m.role,sourcePath:m.sourcePath,assets:[...paths],
             at:Number.isFinite(m.createTime)?new Date(m.createTime*1000).toISOString():null});
@@ -121,8 +122,8 @@ globalThis.ReaderLocalArchive=(()=>{
             await writer.text(body.slice(p,end));p=end;}
           await writer.end();progress({stage:"messages",done:++count});
         }
-        losses.interactions+=data.warnings.length;meta.partial=Object.values(losses).some(Boolean);meta.images=[...images];
-        const archive=await writer.finish(assets,progress);return {file:archive,sha256:meta.zipDigest,partial:meta.partial,losses};
+        losses.interactions+=ReaderProgress.contentWarnings(data,!attachments);meta.partial=Object.values(losses).some(Boolean);meta.images=[...images];
+        const archive=await writer.finish(assets,progress);return {file:archive,sha256:meta.zipDigest,partial:meta.partial,losses,coverage:{version:1,files:missing.size,unidentified}};
       }catch(e){await writer.abort();throw e;}
     }
     const evidence={};

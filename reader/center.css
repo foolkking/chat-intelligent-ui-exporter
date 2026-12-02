@@ -101,7 +101,10 @@ aside label,#mode-label{display:block;font-size:13px;font-weight:600;margin-bott
   #selection-step .step-actions .primary{flex:0 1 auto}
 }
 
-#source-rows>li{display:flex;align-items:center;gap:8px}#source-rows label{flex:1;min-width:0}.row-progress{max-width:40%;font-size:.8em;color:var(--muted);overflow-wrap:anywhere;text-align:end}
+#source-rows>li{display:flex;align-items:center;gap:8px}#source-rows label{flex:1;min-width:0}
+.row-outcome{max-width:48%;text-align:end;overflow-wrap:anywhere}.row-progress{font-size:.8em;color:var(--muted)}
+.row-actions{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end;align-items:center}.row-actions[hidden]{display:none}
+@media(max-width:440px){#source-rows>li:has(.row-actions:not([hidden])){flex-wrap:wrap}.row-outcome:has(.row-actions:not([hidden])){flex-basis:100%;max-width:100%}}
 
 /* One workspace. Keep choices in view; mappings and task history are bounded independently. */
 .center-main>#target-step{flex:0 1 auto;max-height:42dvh;border-top:1px solid var(--rule);padding-block:.4rem}

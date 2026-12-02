@@ -5,13 +5,13 @@
   const el=(tag,copy,cls)=>{const n=document.createElement(tag);if(copy!=null)n.textContent=copy;if(cls)n.className=cls;return n;};
   const btn=(copy,fn)=>{const b=el("button",copy);b.onclick=()=>work(fn);return b;};
   const text=(id,c,e)=>$(id).textContent=L(c,e);
-  const stepNames=[L("选择来源","Choose source"),L("选择对话","Choose conversations"),L("确认 Reader 目标","Reader destination"),L("查看任务","Import tasks")];
-  let step=0,source=null,chosen=new Set(),page=0,selectionModel,device=null,projects=[],plan=null,running=false,stop=false,reading=false,readVersion=0,ownerChanged=false;
+  let tasksOpen=false,choosingSource=true,lookupCap=false,source=null,chosen=new Set(),page=0,selectionModel,device=null,projects=[],plan=null,running=false,stop=false,reading=false,readVersion=0,ownerChanged=false;
   let pairTimer,taskTimer,sourceDirName,mappings={},mappingScope="",bindingRun=0,targetRun=0,taskPage=0;
   let targetsReady=false,webProject=false,mappingRevision=0,submitting=false,offlineTargets=false;
-  const temporary=e=>["TypeError","TimeoutError"].includes(e?.name)||[401,403,408,429,500,502,503,504].includes(e?.status);
+  const temporary=e=>["TypeError","TimeoutError"].includes(e?.name)||[408,429,500,502,503,504].includes(e?.status);
   let authorizedQueue=null,recoveryTimer;const attemptedHere=new Set();
   const projectDrafts=new Map();
+  const submitted=new Map();
   const sourceBindings=new Map(); // live lookup evidence, never an append authorization
   const unnamedGroups=new Map();
   let aliasNames={},aliasEdit=null,nameTimer,nameRequest=0,nextOwnerCheck=0;
@@ -19,7 +19,7 @@
   const projectNodes=new Map(),wide=matchMedia("(min-width:661px)");
   const root=navigator.storage.getDirectory();
   const frame=globalThis.ReaderFrameContext,embedded=frame?.view==="import"&&Number.isSafeInteger(frame.tab)&&frame.tab>=0;
-  const tabHint=embedded?frame.tab:Number(new URLSearchParams(location.search).get("tab"));
+  const tabHint=embedded?frame.tab:Number(new URLSearchParams(location.search).get("tab")||-1);
   if(embedded){
     document.documentElement.dataset.readerFrame="import";
     document.querySelector(".center-head").hidden=true;
@@ -36,7 +36,7 @@
     "refresh-source":["刷新来源","Refresh source"],
     "project-query-label":["查找来源项目","Find source project"],"project-prev":["上一页项目","Previous projects"],"project-next":["下一页项目","Next projects"],
     "saved-state-note":["Reader 保存状态未核对","Reader saved state not checked."],
-    "source-more":["下一页","Next page"],"back-source":["重新选择来源","Choose another source"],"to-target":["选择 Reader 目标","Choose Reader destination"],
+    "source-more":["下一页","Next page"],"back-source":["重新选择来源","Choose another source"],
     "target-heading":["确认 Reader 保存位置","Confirm Reader destination"],"mode-label":["项目对应方式","Project mapping"],
     "include-files-label":["正文及可取得的附件原文件","Messages and available original files"],
     "new-project":["在 Reader 管理项目","Manage projects in Reader"],"reload-projects":["刷新项目","Refresh projects"],
@@ -55,7 +55,8 @@
   $("source-prev").textContent=L("上一页","Previous page");
   $("source-rows").setAttribute("aria-label",L("来源对话","Source conversations"));
   $("task-filter").setAttribute("aria-label",L("任务状态","Task state"));
-  $("steps").setAttribute("aria-label",L("导入步骤","Import steps"));
+  text("tasks-toggle","查看任务","Tasks");text("clear-map","忘记此来源的项目对应关系","Forget this source’s saved destinations");
+  $("chat-query").placeholder=L("搜索对话…","Find conversations…");$("chat-query").setAttribute("aria-label",$("chat-query").placeholder);
   $("project-query").placeholder=L("查找来源项目…","Find source project…");
   $("pair-reader").href=READER_ORIGIN+"/extension/devices";$("new-project").href=READER_ORIGIN+"/";
   $("library-link").onclick=()=>embedded?work(async()=>{
@@ -89,60 +90,35 @@
     e.name==="QuotaExceededError"?errors["storage-full"]:e.status===401?L("Reader 授权已失效，请重新连接。","Reader authorization expired. Reconnect."):
       e.status===403?L("没有此操作权限。","This action is not allowed."):
       ReaderProgress.sourceReason(e.code,zh)||L("操作未完成，原选择和任务已保留。","Not completed. Selections and tasks are retained."));}
-  async function work(fn){$("error").textContent="";try{await fn();}catch(e){if(e.name!=="AbortError")failure(e);}}
+  async function work(fn){$("error").textContent="";try{await fn();}catch(e){if(!closed&&globalThis.document&&e.name!=="AbortError")failure(e);}}
   const display=ReaderProgress.throttle(p=>$("activity").textContent=ReaderProgress.describe(p,zh));
   const canTarget=()=>!!selectionModel&&!refreshing&&!sourceBlocked&&!reading&&chosen.size>0&&!(source?.kind==="web"&&!source.scope);
-  let rowEpoch=0,bookmark=null,activeRun=null,closed=false;
+  let rowEpoch=0,activeRun=null,closed=false;
   const heldDirs=new Map();
   async function releaseDir(name){if(name&&!heldDirs.get(name)&&sourceDirName!==name)await (await root).removeEntry(name,{recursive:true}).catch(()=>{});}
   let rowsTimer;
   function queueRows(){if(!rowsTimer)rowsTimer=setTimeout(()=>{rowsTimer=null;if(!closed&&globalThis.document)void patchRows();},80);}
   async function patchRows(){
-    const epoch=++rowEpoch,input=source;if(step!==1||!input)return;
+    const epoch=++rowEpoch,input=source;if(!input||!selectionModel)return;
     const snapshot=await storage.get(["device","batchPlan","batchBacklog","jobs"]);
-    if(!globalThis.document||closed||epoch!==rowEpoch||step!==1||source!==input)return;
+    if(!globalThis.document||closed||epoch!==rowEpoch||!selectionModel||source!==input)return;
     const rows=new Map(),jobs=snapshot.jobs||[],byKey=new Map(jobs.filter(j=>j.device===snapshot.device?.id).map(j=>[j.key,j]));
     for(const p of ReaderBatch.plans(snapshot))if(ReaderBatch.owned(p,snapshot.device,READER_ORIGIN)&&p.source.kind===input.kind&&p.source.scope===input.scope)
       for(const i of p.items)if(!rows.has(i.id)&&!i.transferredTo)rows.set(i.id,i);
     for(const li of $("source-rows").children){const i=rows.get(li.dataset.id),n=li.querySelector(".row-progress");if(!n)continue;
       const j=i&&ReaderProgress.effectiveJob(byKey.get(ReaderBatch.jobKey(i)),jobs),t=i?stateCopy(j,i):"";if(n.textContent!==t)n.textContent=t;n.hidden=!t;}
   }
-  function returnToSelection(){show(1);void patchRows();const b=bookmark;if(b&&b.source===source){$("source-rows").scrollTop=b.top;$("project-groups").scrollTop=b.left;
-    if(b.focus?.isConnected)b.focus.focus({preventScroll:true});}}
-  function updateSteps(){
-    const allowed=[!submitting,!!selectionModel&&!submitting,canTarget()&&!submitting,!!plan];
-    for(const b of $("steps").children){
-      const i=Number(b.dataset.step);b.disabled=!allowed[i];
-      if(i===step)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");
-    }
+  function updateWorkspace(){
+    $("source-step").hidden=!!source&&!choosingSource;
+    $("selection-step").hidden=!selectionModel;$("target-step").hidden=!selectionModel||!chosen.size||!device||source?.kind==="web"&&!source.scope;
+    $("tasks-step").hidden=!tasksOpen;$("tasks-toggle").hidden=!plan;
+    $("tasks-toggle").setAttribute("aria-expanded",String(tasksOpen));
+    $("source-tools").hidden=$("selected-count").hidden=!selectionModel;
+    $("mapping-tools").hidden=!selectionModel||!chosen.size||!device;
+    $("activity").hidden=!reading&&!tasksOpen;
   }
-  for(const [i,name] of stepNames.entries()){
-    const b=el("button",`${i+1}  ${name}`);b.type="button";b.dataset.step=String(i);
-    b.setAttribute("aria-controls",["source-step","selection-step","target-step","tasks-step"][i]);
-    b.onclick=()=>work(()=>goStep(i));$("steps").append(b);
-  }
-  function show(n){step=n;for(const [i,id] of ["source-step","selection-step","target-step","tasks-step"].entries())$(id).hidden=i!==n;
-    nameRequest++;scheduleNames(350);
-    $("source-tools").hidden=$("selected-count").hidden=n!==1;
-    $("mapping-tools").hidden=n!==2||!device;
-    updateSteps();
-    $("activity").textContent="";$("error").textContent="";
-    $("steps").children[n]?.focus({preventScroll:true});
-  }
-  async function goStep(n){
-    updateSteps();if(n===step||$("steps").children[n]?.disabled)return;
-    // Switching a view is never a submit/resume action. Invalidate every
-    // in-flight draft callback, but do not cancel or replace a durable plan.
-    if(step===1)bookmark={source,top:$("source-rows").scrollTop,left:$("project-groups").scrollTop,focus:document.activeElement};
-    sourceRun++;readVersion++;bindingRun++;targetRun++;cancelRefresh();
-    targetsReady=false;releaseProjectWindows();clearInterval(pairTimer);
-    $("pair-info").hidden=true;$("web-tabs").hidden=true;
-    show(n);
-    if(n===0)await resumeBox();
-    else if(n===1)selection();
-    else if(n===2)await targets(true);
-    else if(n===3){await renderTasks();void observeTasks();}
-  }
+  $("tasks-toggle").onclick=()=>work(async()=>{tasksOpen=!tasksOpen;updateWorkspace();if(tasksOpen){await resumeBox();await renderTasks();void observeTasks();}});
+  function returnToSelection(){updateWorkspace();void patchRows();}
   function groupName(g){
     // Presentation only: unknown provenance remains a separate internal group.
     if(g==="unknown")return L("项目待确认","Project unconfirmed");
@@ -182,7 +158,7 @@
         (focused.isConnected&&!focused.hidden?focused:projectNodes.get(group)?.button||$("project-query")).focus({preventScroll:true});
       }
     }
-    counts();
+    counts(false);
   }
   function editAlias(group){
     const dialog=$("project-alias"),field=$("alias-name");
@@ -212,7 +188,7 @@
   };
   function scheduleNames(ms=2200){
     clearTimeout(nameTimer);
-    if(source?.kind==="web"&&source.scope&&(step===1||step===2)&&!sourceBlocked)
+    if(source?.kind==="web"&&source.scope&&selectionModel&&!sourceBlocked)
       nameTimer=setTimeout(()=>void updateNames(),ms);
   }
   async function updateNames(){
@@ -222,7 +198,7 @@
       const missing=selected.rows.find(r=>selected.evidence?.[r.group]?.source==="missing")?.group;
       const recheck=Date.now()>=nextOwnerCheck;
       const result=await chrome.runtime.sendMessage({kind:"batch-project-names",catalog:selected.catalog,revision:selected.namesRevision,missing,recheck});
-      if(selected!==source||token!==nameRequest||!(step===1||step===2))return;
+      if(selected!==source||token!==nameRequest||!selectionModel)return;
       if(result?.error==="source-changed"){
         sourceBlocked=true;targetsReady=false;$("confirm-import").disabled=true;counts();failure(Error("source-changed"));return;
       }
@@ -242,10 +218,11 @@
       const sourceName=ReaderRoutes.projectName(source.groups?.[g],g.slice(8)),view=projectNodes.get(g)?.label;
       return {n:i+1,selectedFilter:g===activeGroup,observed:source.observed?.[g]?.source||source.evidence?.[g]?.source||"missing",
         resolved:source.evidence?.[g]?.source||"missing",named:!!sourceName,localAlias:!sourceName&&!!aliasNames[g],
-        labelAgrees:view&&step===1?view.textContent===groupName(g):null};
+        labelAgrees:view&&selectionModel?view.textContent===groupName(g):null};
     })};
   };
-  const selectionOptions=()=>({group:activeGroup,page,selectedOnly});
+  const selectionOptions=()=>({group:activeGroup,page,selectedOnly,query:$("chat-query").value});
+  $("chat-query").oninput=()=>{page=0;if(selectionModel)selection();};
   function projectLayout(){
     const pane=$("conversation-pane"),review=selectedOnly,key=review?"":activeGroup;
     const anchor=projectNodes.get(key)||projectNodes.get(""),focused=document.activeElement;
@@ -317,7 +294,7 @@
     projectLayout();
   }
   function selection(){
-    const options=selectionOptions(),v=options.selectedOnly?selectionModel.selected({page}):selectionModel.view(options);
+    const options=selectionOptions(),v=selectionModel.view(options.selectedOnly?{...options,group:""}:options);
     $("source-group").value=options.selectedOnly?"":activeGroup;
     page=v.page;
     $("source-rows").replaceChildren(...v.rows.map(row=>{
@@ -325,7 +302,7 @@
       li.dataset.id=row.id;
       check.onchange=()=>{
         const index=v.rows.indexOf(row),focused=document.activeElement===check;
-        selectionModel.set(row.id,check.checked);
+        selectionModel.set(row.id,check.checked);if(!check.checked)submitted.delete(row.id);
         if(options.selectedOnly){selection();if(focused){const next=$("source-rows").querySelectorAll("input");
           (next[Math.min(index,next.length-1)]||$("selected-count")).focus({preventScroll:true});}}
         else counts();
@@ -345,15 +322,15 @@
     $("selection-empty").hidden=!!v.total;$("selection-empty").textContent=options.selectedOnly?L("尚未勾选对话。","No conversations selected."):L("此范围没有匹配的已发现对话。","No discovered conversations match this scope.");
     counts();projectLayout();void patchRows();
   }
-  function counts(){
+  function counts(drawMappings=true){
     const summary=selectionModel.summary();
     $("selected-count").textContent=L(`已选 ${chosen.size} 条`,`${chosen.size} selected`);
     $("selected-count").setAttribute("aria-pressed",String(selectedOnly));
     $("selected-count").setAttribute("aria-label",L(`已选 ${chosen.size} 条，${selectedOnly?"返回全部目录":"查看已选"}`,`${chosen.size} selected; ${selectedOnly?"show all discovered":"review selection"}`));
     const checked=sourceBindings.size,existing=[...sourceBindings.values()].filter(Boolean).length;
-    $("saved-state-note").textContent=checked?L(`已核对 ${checked} 条 · ${existing} 条可检查增量更新`,`${checked} checked · ${existing} available for update checks`):
+    $("saved-state-note").hidden=!checked;$("saved-state-note").textContent=checked?L(`已核对 ${checked} 条 · ${existing} 条可检查增量更新`,`${checked} checked · ${existing} available for update checks`):
       L("Reader 保存状态未核对","Reader saved state not checked.");
-    $("to-target").disabled=!canTarget();updateSteps();
+    updateWorkspace();if(drawMappings&&targetsReady&&source&&chosen.size)renderTargets();
     const byID=new Map(summary.groups.map(g=>[g.id,g]));byID.set("",{knownCount:summary.knownCount,selectedCount:summary.selectedCount});
     for(const [id,n] of projectNodes){const g=byID.get(id);n.count.textContent=`${g.selectedCount}/${g.knownCount}`;
       n.check.checked=g.knownCount>0&&g.knownCount===g.selectedCount;n.check.indeterminate=g.selectedCount>0&&g.selectedCount<g.knownCount;
@@ -361,13 +338,13 @@
     for(const o of $("source-group").options){const g=byID.get(o.value);if(g)o.textContent=`${o.value?groupName(o.value):L("全部来源项目","All source projects")} (${g.selectedCount}/${g.knownCount})`;}
   }
   function catalogue(){
-    sourceBindings.clear();
+    sourceBindings.clear();submitted.clear();
     aliasNames={};aliasEdit=null;if($("project-alias").open)$("project-alias").close();
     const key=aliasKey(source),snapshot=source;
     if(key)void storage.get(key).then(saved=>{if(source===snapshot&&saved[key]){aliasNames=saved[key];patchLabels();}}).catch(()=>{});
     nextOwnerCheck=Date.now()+60000;
     unnamedGroups.clear();
-    chosen.clear();page=projectPage=0;collapsed=sourceBlocked=selectedOnly=false;activeGroup="";$("project-query").value="";
+    chosen.clear();page=projectPage=0;collapsed=sourceBlocked=selectedOnly=false;activeGroup="";$("project-query").value=$("chat-query").value="";
     $("refresh-status").textContent="";
     $("refresh-source").hidden=source.kind!=="web";
     $("source-group").disabled=false;
@@ -375,10 +352,10 @@
     const groups=selectionModel.summary().groups.map(g=>g.id);
     const validHint=source.kind==="web"&&source.scope&&source.hint&&groups.includes(source.hint);
     if(validHint){activeGroup=source.hint;projectPage=Math.floor(groups.indexOf(activeGroup)/ReaderCenterSelection.PAGE_SIZE);}
-    projectList();show(1);selection();
+    choosingSource=false;targetsReady=false;projectList();updateWorkspace();selection();void work(()=>targets());scheduleNames(350);
   }
   async function clearSource(){
-    sourceBindings.clear();
+    sourceBindings.clear();submitted.clear();
     nameRequest++;clearTimeout(nameTimer);aliasNames={};
     readVersion++;sourceRun++;bindingRun++;targetRun++;source=null;selectionModel=null;chosen.clear();mappings={};mappingScope="";
     refreshing=sourceBlocked=false;$("refresh-source").disabled=false;
@@ -402,7 +379,7 @@
       else catalogue();
       if(previous)await releaseDir(previous);
     }catch(e){await (await root).removeEntry(name,{recursive:true}).catch(()=>{});throw e;}
-    finally{reading=false;$("source-file").disabled=$("resume-file").disabled=false;display.flush();if(selectionModel)counts();else updateSteps();}
+    finally{reading=false;$("source-file").disabled=$("resume-file").disabled=false;display.flush();if(selectionModel)counts();else updateWorkspace();}
   }
   $("source-file").onchange=()=>work(()=>pick($("source-file").files[0]));
   $("resume-file").onchange=()=>work(()=>pick($("resume-file").files[0],true));
@@ -419,7 +396,7 @@
   $("project-next").onclick=()=>projectPageAt(projectPage+1,true);
   $("project-query").oninput=()=>projectPageAt(0);
   wide.addEventListener("change",()=>{
-    if(!selectionModel||step!==1)return;
+    if(!selectionModel)return;
     if(!wide.matches&&!projectNodes.has(activeGroup)){
       $("project-query").value="";
       const i=selectionModel.summary().groups.findIndex(g=>g.id===activeGroup);
@@ -427,7 +404,7 @@
     }
     projectLayout();
   });
-  $("selected-count").onclick=()=>{if(step!==1||!selectionModel)return;selectedOnly=!selectedOnly;page=0;collapsed=false;$("source-group").disabled=selectedOnly;selection();};
+  $("selected-count").onclick=()=>{if(!selectionModel)return;selectedOnly=!selectedOnly;page=0;collapsed=false;$("source-group").disabled=selectedOnly;selection();};
   function cancelRefresh(){
     if(refreshing){
       sourceBlocked=true;
@@ -435,7 +412,7 @@
     }
     refreshing=false;$("refresh-source").disabled=false;
   }
-  $("back-source").onclick=()=>work(()=>goStep(0));
+  $("back-source").onclick=()=>{choosingSource=!choosingSource;sourceRun++;bindingRun++;cancelRefresh();updateWorkspace();if(choosingSource)$("web-source").focus();if(selectionModel)counts();};
   async function current(){
     await ReaderClient.trust;const d=(await storage.get("device")).device;
     if(d?.origin!==READER_ORIGIN)return null;return d;
@@ -459,10 +436,10 @@
     const n=++targetRun,snapshot=source;bindingRun++;targetsReady=false;
     $("confirm-import").disabled=$("target-mode").disabled=$("target-mappings").inert=true;
     if($("bindings-status"))$("bindings-status").textContent="";
-    const owner=await current();if(n!==targetRun||step!==2||source!==snapshot)return;
-    device=owner;$("mapping-tools").hidden=!device;
+    const owner=await current();if(n!==targetRun||source!==snapshot)return;
+    device=owner;updateWorkspace();
     $("pair-start").hidden=!!device;$("targets").hidden=!device;
-    if(!device||!snapshot)return;
+    if(!device||!snapshot||snapshot.kind==="web"&&!snapshot.scope)return;
     const sourceScope=snapshot.scope,ownerScope=JSON.stringify([READER_ORIGIN,owner.id,owner.user,sourceScope]);
     if(mappingScope!==ownerScope){$("target-mappings").replaceChildren();projectDrafts.clear();sourceBindings.clear();}
     let caps,loaded,cached=false;
@@ -471,13 +448,14 @@
       if(caps.protocol!==1||caps.import_profile!=="reader-chat-v1"||!caps.capture||!caps.resumable_capture)throw Error("upgrade-required");
       loaded=await (await ReaderClient.request(owner.id,"projects")).json();
     }catch(error){
-      if(!temporary(error))throw error;
+      if(error.status===401){$("pair-start").hidden=false;$("targets").hidden=true;throw error;}
+      if(error.status===403||!temporary(error))throw error;
       const cache=(await storage.get("importTargets")).importTargets;
       if(cache?.device!==owner.id||cache.user!==owner.user||cache.origin!==owner.origin)throw error;
       caps={};loaded=cache.projects;cached=true;
     }
     const {destination,batchMappings=[]}=await storage.get(["destination","batchMappings"]);
-    const d=await current();if(n!==targetRun||step!==2||source!==snapshot)return;
+    const d=await current();if(n!==targetRun||source!==snapshot)return;
     if(d?.id!==owner.id||d.user!==owner.user)throw Error("owner-changed");
     projects=loaded.filter(p=>uuid(p.id)&&!p.default).map((p,i)=>{
       const name=ReaderRoutes.projectName(p.name,p.id);
@@ -488,11 +466,11 @@
       const live=await current();if(live?.id!==owner.id||live.user!==owner.user||live.origin!==owner.origin)throw Error("owner-changed");
       await storage.set({importTargets:{device:owner.id,user:owner.user,origin:owner.origin,projects:projects.map(({id,name})=>({id,name}))}});
     });
-    if(n!==targetRun||step!==2||source!==snapshot)return;
-    webProject=caps.web_import_project===true;
+    if(n!==targetRun||source!==snapshot)return;
+    lookupCap=caps.source_lookup===true;webProject=caps.web_import_project===true;
     const saved=batchMappings.find(m=>m.origin===READER_ORIGIN&&m.user===device.user&&m.source===source.scope);
     if(mappingScope!==ownerScope){
-      const defaultProject=destination?.device===device.id?destination.project||"":"";mappings=saved?.targets?rememberedTargets(saved.targets):{"*":defaultProject};
+      mappings=saved?.targets?rememberedTargets(saved.targets):{};
       mappingScope=ownerScope;$("target-mode").value="groups";
       $("include-files").checked=destination?.device===device.id?!destination.textOnly:true;
     }
@@ -517,7 +495,7 @@
   }
   async function confirmProject(group,draft){
     const owner=device,snapshot=source,scope=mappingScope,wanted=draft.name.trim();
-    const live=()=>step===2&&source===snapshot&&mappingScope===scope&&device?.id===owner.id&&device.user===owner.user&&projectDrafts.get(group)===draft;
+    const live=()=>source===snapshot&&mappingScope===scope&&device?.id===owner.id&&device.user===owner.user&&projectDrafts.get(group)===draft;
     if(!targetsReady||!wanted||Array.from(wanted).length>120||draft.busy||!live())return;
     draft.busy=true;
     try{
@@ -543,7 +521,7 @@
     }finally{
       draft.busy=false;
       if(live())renderTargets(group,"button[type=submit]");
-      else if(step===2&&source===snapshot&&mappingScope===scope&&mappings[group]===draft.result)focusMapping(group);
+      else if(source===snapshot&&mappingScope===scope&&mappings[group]===draft.result)focusMapping(group);
     }
   }
   function focusMapping(group,selector="select"){
@@ -557,12 +535,11 @@
     const groups=$("target-mode").value==="one"&&samples.size?["*"]:[...samples.keys()];
     $("target-mappings").replaceChildren(...groups.map((g,i)=>{
       const name=g.startsWith("project:")?projectLabel(g):"";
-      const value=(Object.hasOwn(mappings,g)?mappings[g]:mappings["*"])||"";
-      mappings[g]=value;
+      const value=Object.hasOwn(mappings,g)?mappings[g]||"":undefined;
       const draft=projectDrafts.get(g),line=ReaderProjectRow({id:"mapping-"+i,name,projects,value,draft,webCreate:webProject,L,
         label:g==="*"?L("全部已选对话","All selected conversations"):groupName(g),
         sample:g.startsWith("project:")&&!name?ReaderRoutes.projectName(samples.get(g),g.slice(8)):"",
-        selectValue:next=>{if(!targetsReady||!line.isConnected)return;projectDrafts.delete(g);mappings[g]=next;renderTargets(g);},
+        selectValue:next=>{if(!targetsReady||!line.isConnected||next==="unset"||next==="unavailable")return;projectDrafts.delete(g);mappings[g]=next;renderTargets(g);},
         edit:()=>{if(!targetsReady||!line.isConnected)return;projectDrafts.set(g,{name:g.startsWith("project:")?projectLabel(g):""});renderTargets(g,"input");},
         cancel:()=>{projectDrafts.delete(g);renderTargets(g);},
         submit:()=>confirmProject(g,draft)});
@@ -570,23 +547,24 @@
     }));
     confirmCopy();if(focus)focusMapping(focus,selector);
   }
+  function destinationReady(row){const key=$("target-mode").value==="one"?"*":row.group;
+    return !!sourceBindings.get(row.id)||(!projectDrafts.has(key)&&Object.hasOwn(mappings,key)&&(!mappings[key]||projects.some(p=>p.id===mappings[key])));}
   function confirmCopy(){
-    $("confirm-import").disabled=sourceBlocked||!targetsReady||!chosen.size||!!$("target-mappings").querySelector('[data-ready="false"]');
-    const n=chosen.size,updates=[...chosen].filter(id=>sourceBindings.get(id)).length,checked=[...chosen].filter(id=>sourceBindings.has(id)).length;
-    $("confirm-summary").textContent=(checked?L(`${updates} 条已有对应对话，按增量更新检查；${checked-updates} 条未发现已存版本。`,`${updates} existing conversations to check for updates; ${checked-updates} without a saved reference.`):"")+
-      L("已保存的对话保留在原项目。","Previously saved conversations keep their project.");
-    $("confirm-import").textContent=offlineTargets?L(`加入队列（${n} 条）`,`Queue ${n} conversations`):updates===n&&n?L(`确认更新 ${n} 条对话`,`Update ${n} conversations`):
-      updates?L(`确认保存 / 更新 ${n} 条对话`,`Save / update ${n} conversations`):L(`确认导入 ${n} 条对话`,`Import ${n} conversations`);
+    const rows=source.rows.filter(r=>chosen.has(r.id)&&!submitted.has(r.id)), n=rows.filter(destinationReady).length;
+    const unchecked=lookupCap&&rows.some(r=>!sourceBindings.has(r.id));
+    $("confirm-import").disabled=!canTarget()||!targetsReady||!(n||unchecked);
+    $("confirm-import").textContent=offlineTargets&&n?L(`加入队列（${n} 条）`,`Queue ${n}`):n&&rows.filter(destinationReady).every(r=>sourceBindings.get(r.id))?L(`更新 ${n} 条`,`Update ${n} conversations`):n?L(`导入 ${n} 条`,`Import ${n}`):unchecked?L("核对已有对话","Check existing conversations"):L("导入","Import");
+    $("confirm-summary").textContent=n<rows.length?L(`${rows.length-n} 条待选择保存位置。`,`${rows.length-n} need a destination.`):"";
+    $("append-policy").hidden=true;$("check-bindings").hidden=true;
   }
-  $("to-target").onclick=()=>work(()=>goStep(2));
   async function checkBindings(){
-    if($("check-bindings").disabled||!targetsReady||step!==2)return;
-    const snapshot=source,owner=await current(),ids=source.rows.filter(r=>chosen.has(r.id)).map(r=>r.id),n=++bindingRun;
+    if($("check-bindings").disabled||!targetsReady)return;
+    const snapshot=source,owner=await current(),ids=source.rows.filter(r=>chosen.has(r.id)&&!sourceBindings.has(r.id)).map(r=>r.id),n=++bindingRun;
     if(!owner||owner.id!==device?.id||owner.user!==device.user)throw Error("owner-changed");
     $("check-bindings").disabled=true;let found=0,read=0;
     const valid=async()=>{
       const now=await current();
-      if(n!==bindingRun||step!==2||source!==snapshot)throw new DOMException("Cancelled","AbortError");
+      if(n!==bindingRun||source!==snapshot)throw new DOMException("Cancelled","AbortError");
       if(now?.id!==owner.id||now?.user!==owner.user)throw Error("owner-changed");
     };
     try{
@@ -602,21 +580,25 @@
         confirmCopy();
         $("bindings-status").textContent=L(`已核对 ${read}/${ids.length} 条；${found} 条找到绑定。绑定不代表内容一致。`,
           `Checked ${read}/${ids.length}; ${found} saved references. A reference does not prove identical content.`);
-        if(read<ids.length)await new Promise(resolve=>setTimeout(resolve,200));
+
       }
-      await valid();renderTargets();
+      await valid();renderTargets();for(const li of $("source-rows").children){const meta=li.querySelector(".meta");if(meta&&sourceBindings.get(li.dataset.id)&&!meta.querySelector(".bound-badge"))meta.append(el("span",L(" · 增量更新"," · Update existing"),"bound-badge"));}
     }finally{if(n===bindingRun)$("check-bindings").disabled=false;}
   }
   $("check-bindings").onclick=()=>work(checkBindings);
   $("target-mode").onchange=()=>{releaseProjectWindows();renderTargets();};$("reload-projects").onclick=()=>work(()=>targets(true));
   async function pairing(action){
-    const p=await ReaderClient.pair(action);$("pair-info").hidden=!p||!!p.connected;
+    const p=await ReaderClient.pair(action);$("pair-info").hidden=!p||!!p.connected;$("pair-start").hidden=!!p;
     $("short-code").textContent=p?.code||"";
-    if(p?.connected){clearInterval(pairTimer);await targets();}else if(action==="start"){
+    if(p?.connected){clearInterval(pairTimer);await targets();}else if(p&&(action==="start"||action==="reconnect"||action==="status")){
       clearInterval(pairTimer);pairTimer=setInterval(()=>work(()=>pairing("poll")),5100);
     }else if(!p)clearInterval(pairTimer);
   }
-  $("pair-start").onclick=()=>work(()=>pairing("start"));$("pair-cancel").onclick=()=>work(()=>pairing("cancel"));
+  $("pair-start").onclick=()=>work(()=>pairing(device?"reconnect":"start"));$("pair-cancel").onclick=()=>work(()=>pairing("cancel"));
+  $("clear-map").onclick=()=>work(async()=>{const owner=device,scope=source?.scope;if(!owner||!scope)return;
+    await navigator.locks.request("reader-device",async()=>{const live=await current();if(live?.id!==owner.id||live.user!==owner.user)throw Error("owner-changed");
+      const {batchMappings=[]}=await storage.get("batchMappings");await storage.set({batchMappings:batchMappings.filter(m=>!(m.user===owner.user&&m.origin===READER_ORIGIN&&m.source===scope))});});
+    if(device?.id===owner.id&&source?.scope===scope){mappings={};projectDrafts.clear();submitted.clear();renderTargets();}});
   async function savePlan(patch,id=plan?.id){
     return navigator.locks.request("reader-batch-plan",async()=>{
       const {snapshot,current}=await storedPlan(id),next={...current,...patch};await storage.set(ReaderBatch.patchPlan(snapshot,next));
@@ -656,7 +638,7 @@
   async function writeJob(plan,item,patch){
     await navigator.locks.request("reader-jobs",async()=>{
       const {device:d,jobs=[]}=await storage.get(["device","jobs"]);if(!ReaderBatch.owned(plan,d,READER_ORIGIN))throw Error("owner-changed");
-      const j=jobs.find(j=>j.key===item.key);if(j)Object.assign(j,patch);
+      const j=jobs.find(j=>j.key===item.key);patch={...patch,changedAt:ReaderProgress.stateTime(j,patch)};if(j)Object.assign(j,patch);
       else jobs.push({key:item.key,device:plan.device,local:true,batch:plan.id,title:item.title,mode:"save",...patch});
       await storage.set({jobs});
     });
@@ -690,14 +672,18 @@
     }));
   }
   $("confirm-import").onclick=()=>work(async()=>{
-    if(submitting||step!==2||$("confirm-import").disabled)return;
-    submitting=true;$("confirm-import").setAttribute("aria-busy","true");updateSteps();
+    if(submitting||$("confirm-import").disabled||!canTarget())return;
+    submitting=true;$("confirm-import").setAttribute("aria-busy","true");updateWorkspace();
     try{
+    const initial=source,selected=new Set(chosen);$("selection-step").inert=true;$("target-mappings").inert=true;
+    if(lookupCap){if($("check-bindings").disabled)throw Error("review-changed");await checkBindings();}
+    if(source!==initial||selected.size!==chosen.size||[...selected].some(id=>!chosen.has(id)))return;
+    if(!source.rows.some(r=>chosen.has(r.id)&&!submitted.has(r.id)&&destinationReady(r))){confirmCopy();return;}
     const snapshot=source,epoch=targetRun,revision=mappingRevision,scope=mappingScope,d=await current();
-    const stillConfirmed=()=>!sourceBlocked&&step===2&&source===snapshot&&epoch===targetRun&&revision===mappingRevision&&scope===mappingScope&&!$("confirm-import").disabled;
+    const stillConfirmed=()=>!sourceBlocked&&source===snapshot&&epoch===targetRun&&revision===mappingRevision&&scope===mappingScope&&!$("confirm-import").disabled;
     if(!stillConfirmed())return;
     if(!d||d.id!==device?.id||d.user!==device.user)throw Error("owner-changed");
-    const rows=source.rows.filter(r=>chosen.has(r.id)),fixed={};
+    const rows=source.rows.filter(r=>chosen.has(r.id)&&!submitted.has(r.id)&&destinationReady(r)),fixed={};
     const needsDestination=new Set(rows.filter(r=>!sourceBindings.get(r.id)).map(r=>r.group));
     for(const row of rows)fixed[row.group]=needsDestination.has(row.group)?mappings[$("target-mode").value==="one"?"*":row.group]||null:null;
     const next=ReaderBatch.create({device:d,origin:READER_ORIGIN,source:{kind:source.kind,scope:source.scope,...(source.kind==="web"?{catalog:source.catalog,tab:source.tab}: {})},rows,targets:fixed,attachments:$("include-files").checked});
@@ -716,7 +702,7 @@
       const retained=ReaderBatch.plans(snapshot).filter(p=>ReaderBatch.owned(p,now,READER_ORIGIN)&&p.items.some(i=>ReaderBatch.needsPlan(i,jobs)));
       ReaderBatch.reconcile(next,retained,jobs);
       await storage.set({batchPlan:next,batchBacklog:retained});
-    });plan=next;returnToSelection();
+    });plan=next;for(const r of rows)submitted.set(r.id,next.id);confirmCopy();returnToSelection();
     // Remember only at the explicit commit boundary, never while viewing or
     // changing a mapping. A queued import retains its fixed destination.
     await navigator.locks.request("reader-device",async()=>{
@@ -728,11 +714,11 @@
       // new-import destination with null just because all selected rows exist.
       for(const group of needsDestination)if(next.items.some(i=>ReaderBatch.executable(i)&&i.group===group&&!uuid(i.existing)))remembered[group]=fixed[group];
       await storage.set({batchMappings:[...batchMappings.filter(m=>m!==old),
-        {origin:READER_ORIGIN,user:d.user,source:snapshot.scope,targets:remembered}]});
+        {origin:READER_ORIGIN,user:d.user,source:snapshot.scope,targets:remembered,labels:{...old?.labels,...next.projectLabels}}]});
     });
     await ReaderClient.rememberSources(d,next.items.filter(i=>!i.conflictKey).map(i=>i.id));
-    submitting=false;updateSteps();return runQueue(false,true,false,next);
-    }finally{submitting=false;$("confirm-import").removeAttribute("aria-busy");updateSteps();}
+    submitting=false;$("selection-step").inert=false;$("target-mappings").inert=!targetsReady;updateWorkspace();return runQueue(false,true,false,next);
+    }finally{submitting=false;$("selection-step").inert=false;$("target-mappings").inert=!targetsReady;$("confirm-import").removeAttribute("aria-busy");updateWorkspace();}
   });
   const isolatedSourceFailure=d=>d?.category==="source"&&["SOURCE_FORMAT_INVALID","SOURCE_PAGE_INVALID","SOURCE_PAGE_CHANGED","SOURCE_BRANCH_UNVERIFIED","SOURCE_ATTACHMENT_FAILED"].includes(d.code);
   async function requestReceipt(plan,item){
@@ -761,7 +747,7 @@
       const receipt=await requestReceipt(plan,item);
       if(uuid(receipt.id)){await journal(item,{iid:receipt.id,phase:"received",active:true});return;}
       const dir=await (await root).getDirectoryHandle(item.key,{create:true});let sealed=false,lastStep={stage:"index",done:0};
-      const report=ReaderProgress.throttle(p=>{lastStep=p;if(step===3)display.update(p);void journal(item,{step:p}).catch(()=>{});},600);
+      const report=ReaderProgress.throttle(p=>{lastStep=p;if(tasksOpen)display.update(p);void journal(item,{step:p}).catch(()=>{});},600);
       const check=()=>{if(ownerChanged)throw Error("owner-changed");if(stop)throw new DOMException("Paused","AbortError");};
       try{
         await journal(item,{phase:"reading",active:true,step:lastStep,diagnostic:null});
@@ -895,9 +881,9 @@
       cancelled:L("已取消","Cancelled"),"result-unavailable":L("原记录不可用","Saved record unavailable")}[j.phase]||(j.active?L("Reader 正在处理","Reader is processing"):L("需检查收据","Check receipt"));
   }
   async function renderTasks(){
-    updateSteps();
-    if(step===1){await patchRows();return;}if(step!==3||!plan)return;const id=plan.id,snapshot=await storage.get(["device","jobs","batchPlan","batchBacklog"]),{device:d,jobs=[]}=snapshot;
-    if(step!==3||plan?.id!==id||!globalThis.document)return;plan=ReaderBatch.plans(snapshot).find(p=>p.id===id)||plan;
+    updateWorkspace();
+    if(selectionModel)await patchRows();if(!tasksOpen||!plan)return;const id=plan.id,snapshot=await storage.get(["device","jobs","batchPlan","batchBacklog"]),{device:d,jobs=[]}=snapshot;
+    if(!tasksOpen||plan?.id!==id||!globalThis.document)return;plan=ReaderBatch.plans(snapshot).find(p=>p.id===id)||plan;
     if(!ReaderBatch.owned(plan,d,READER_ORIGIN)){stop=true;ownerChanged=true;$("task-rows").replaceChildren();throw Error("owner-changed");}
     const byKey=new Map(jobs.filter(j=>j.device===plan.device).map(j=>[j.key,ReaderProgress.effectiveJob(j,jobs)]));
     const category=i=>{
@@ -1000,10 +986,10 @@
     const picker=$("retained-plans");picker.hidden=plans.length<2;
     picker.setAttribute("aria-label",L("选择保留的导入计划","Choose retained import plan"));
     picker.replaceChildren(...plans.map((p,i)=>new Option(`${i+1}. ${p.items[0]?.title||"ChatGPT"} (${p.items.length})`,p.id)));if(plan)picker.value=plan.id;
-    picker.onchange=()=>{plan=plans.find(p=>p.id===picker.value);updateSteps();};
-    $("resume-box").hidden=!plan;updateSteps();
+    picker.onchange=()=>{plan=plans.find(p=>p.id===picker.value);updateWorkspace();};
+    $("resume-box").hidden=!plan;updateWorkspace();
   }
-  $("resume-plan").onclick=()=>work(async()=>{show(3);await renderTasks();await observeTasks();});
+  $("resume-plan").onclick=()=>work(async()=>{tasksOpen=true;updateWorkspace();await renderTasks();await observeTasks();});
   async function releasePlan(requireSettled){
     await navigator.locks.request("reader-batch-plan",async()=>{
       const {snapshot,current}=await storedPlan(),jobs=snapshot.jobs||[];
@@ -1032,38 +1018,42 @@
       const j=jobs.find(j=>j.key===i.key);return j?.iid||ReaderBatch.pending(j)?i:{...i,cancelled:true};
     }));await renderTasks();
   });
-  async function newImport(){await releasePlan(false);plan=null;await clearSource();show(0);await resumeBox();}
+  async function newImport(){await releasePlan(false);plan=null;tasksOpen=false;choosingSource=!source;updateWorkspace();await resumeBox();}
   $("new-import").onclick=()=>work(newImport);
-  async function chooseWeb(container,accept){
-    const n=++sourceRun,atStep=step;let discovery=0;
-    const check=()=>{if(n!==sourceRun||step!==atStep)throw new DOMException("Cancelled","AbortError");};
+  async function chooseWeb(container,accept,auto=false){
+    const n=++sourceRun;let discovery=0;
+    const check=()=>{if(n!==sourceRun)throw new DOMException("Cancelled","AbortError");};
     const r=await chrome.runtime.sendMessage({kind:"batch-tabs"});check();if(r?.error)throw Error(r.error);
     const tabs=[...(r?.tabs||[])].sort((a,b)=>Number(b.id===tabHint)-Number(a.id===tabHint));
-    container.hidden=false;container.replaceChildren(...tabs.map(tab=>btn((tab.title||"ChatGPT")+(tab.id===tabHint?L(" · 从此标签页打开"," · Opened from this tab"):""),async()=>{
-      check();const choice=++discovery,result=await chrome.runtime.sendMessage({kind:"batch-discover",tab:tab.id});check();
-      if(choice!==discovery)throw new DOMException("Cancelled","AbortError");
-      if(result?.error)throw Error(result.error);
-      if(!result?.rows)throw Error("source-changed");await accept({...result,kind:"web",tab:tab.id});container.hidden=true;
-    })));
-    if(!container.children.length)container.textContent=L("先打开已登录的 ChatGPT 私人页面，再重试。","Open a signed-in private ChatGPT page, then retry.");
+    const load=async tab=>{check();const choice=++discovery,result=await chrome.runtime.sendMessage({kind:"batch-discover",tab:tab.id});check();
+      if(choice!==discovery)throw new DOMException("Cancelled","AbortError");if(result?.error)throw Error(result.error);
+      if(!result?.rows)throw Error("source-unavailable");await accept({...result,kind:"web",tab:tab.id});container.hidden=true;};
+    container.hidden=false;container.replaceChildren(...tabs.map(tab=>btn((tab.title||"ChatGPT")+(tab.id===tabHint?L(" · 从此标签页打开"," · Opened from this tab"):""),()=>load(tab))));
+    const local=tabs.filter(t=>t.sameWindow);let best=(embedded&&tabs.find(t=>t.id===tabHint))||local.find(t=>t.active)||local.find(t=>t.preferred);
+    if(!best&&local.length===1)best=local[0];
+    if(!best&&local.length>1&&auto){const same=await chrome.runtime.sendMessage({kind:"batch-recent-source",tabs:local.map(t=>t.id)});check();best=local.find(t=>t.id===same?.tab);}
+    if(!best&&tabs.length===1)best=tabs[0];
+    if(auto&&best){await load(best);return;}
+    if(!tabs.length)container.append(btn(L("打开 ChatGPT","Open ChatGPT"),()=>chrome.tabs.create({url:"https://chatgpt.com/"})));
   }
-  $("web-source").onclick=()=>work(()=>chooseWeb($("web-tabs"),async result=>{
+  $("web-source").onclick=()=>work(()=>chooseWeb($("web-tabs"),acceptWeb));
+  async function acceptWeb(result){
     ReaderCenterSelection.create({source:result});
     const previous=sourceDirName;sourceDirName=null;readVersion++;bindingRun++;targetRun++;mappings={};mappingScope="";
     source=result;catalogue();if(!source.scope)failure(Error("scope-unverified"));
     if(previous)await releaseDir(previous);
-  }));
+  }
   $("refresh-source").onclick=()=>work(async()=>{
-    if(refreshing||source?.kind!=="web"||step!==1)return;
+    if(refreshing||source?.kind!=="web")return;
     const before=source,n=++sourceRun;refreshing=true;$("refresh-source").disabled=true;counts();
     $("refresh-status").textContent=L("正在重新核实已发现目录…","Rechecking discovered directory…");
     try{
       const result=await chrome.runtime.sendMessage({kind:"batch-discover",tab:before.tab});
-      if(n!==sourceRun||step!==1||source!==before)throw new DOMException("Cancelled","AbortError");
+      if(n!==sourceRun||source!==before)throw new DOMException("Cancelled","AbortError");
       if(result?.error)throw Error(result.error);
       const next={...result,kind:"web",tab:before.tab};
       if(!next.scope||next.scope!==before.scope)throw Error("source-changed");
-      const changed=selectionModel.refreshSource(next);source=next;sourceBlocked=false;bindingRun++;targetRun++;
+      const changed=selectionModel.refreshSource(next);source=next;sourceBlocked=false;bindingRun++;targetRun++;if(!targetsReady)void work(()=>targets());
       const groups=selectionModel.summary().groups;
       if(!groups.some(g=>g.id===activeGroup))activeGroup="";
       if(!wide.matches&&activeGroup){$("project-query").value="";projectPage=Math.floor(groups.findIndex(g=>g.id===activeGroup)/ReaderCenterSelection.PAGE_SIZE);}
@@ -1091,13 +1081,20 @@
     if(changes.device&&(changes.device.oldValue?.id!==changes.device.newValue?.id||changes.device.oldValue?.user!==changes.device.newValue?.user)){
       sourceRun++;cancelRefresh();projectDrafts.clear();sourceBindings.clear();mappingScope="";targetsReady=false;
       $("target-mappings").replaceChildren();
-      stop=true;ownerChanged=true;if(step===3)work(renderTasks);else if(step===2)work(targets);else if(step===1)counts();}
-    if(step===1&&(changes.jobs||changes.batchPlan||changes.batchBacklog||changes.device))queueRows();
-    if(changes.jobs){if(step===3)work(renderTasks);scheduleRecovery(changes.jobs.newValue||[]);}
+      stop=true;ownerChanged=true;if(changes.device.oldValue&&changes.device.newValue&&changes.device.oldValue.user!==changes.device.newValue.user){chosen.clear();mappings={};}
+      void work(resumeBox);if(tasksOpen)work(renderTasks);work(()=>targets());if(selectionModel)selection();}
+    if(changes.batchMappings&&source?.scope&&device&&!submitting){
+      const mine=xs=>xs?.find(m=>m.origin===READER_ORIGIN&&m.user===device.user&&m.source===source.scope)?.targets||{};
+      const before=rememberedTargets(mine(changes.batchMappings.oldValue)),after=rememberedTargets(mine(changes.batchMappings.newValue));let different=false;
+      for(const key of new Set([...Object.keys(before),...Object.keys(after)]))if(before[key]!==after[key]&&(!Object.hasOwn(mappings,key)||mappings[key]===before[key]||(mappings[key]||null)===(before[key]||null))){
+        if(Object.hasOwn(after,key))mappings[key]=after[key];else delete mappings[key];different=true;}
+      if(different&&selectionModel&&targetsReady)renderTargets();}
+    if(selectionModel&&(changes.jobs||changes.batchPlan||changes.batchBacklog||changes.device))queueRows();
+    if(changes.jobs){if(tasksOpen)work(renderTasks);scheduleRecovery(changes.jobs.newValue||[]);}
   });
   addEventListener("pagehide",()=>{closed=true;clearTimeout(rowsTimer);stop=true;authorizedQueue=null;clearTimeout(recoveryTimer);sourceRun++;readVersion++;nameRequest++;clearTimeout(nameTimer);clearInterval(pairTimer);clearInterval(taskTimer);
     const previous=sourceDirName;sourceDirName=null;void releaseDir(previous);
   });
-  show(0);work(resumeBox);
-  taskTimer=setInterval(()=>{if(step===3&&!running)work(renderTasks);},3000);
+  updateWorkspace();work(resumeBox);work(async()=>{await targets();if(!device&&ReaderClient.pair)await pairing("status");});work(()=>chooseWeb($("web-tabs"),acceptWeb,true));
+  taskTimer=setInterval(()=>{if(tasksOpen&&!running)work(renderTasks);},3000);
 })();

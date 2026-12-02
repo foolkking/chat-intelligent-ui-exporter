@@ -93,7 +93,8 @@ globalThis.ReaderWorkspace = ({capture,busy}) => {
     return {rows:[...rows.values()],groups,evidence,namesRevision,scope:owner,nonce,path,complete:false,hint:project?"project:"+project:null};
   }
   chrome.runtime.onMessage.addListener((m,s,reply)=>{
-    if(s.id!==chrome.runtime.id||s.tab||!["reader-batch-discover","reader-batch-names","reader-batch-check","reader-batch-capture"].includes(m?.kind))return;
+    if(s.id!==chrome.runtime.id||s.tab||!["reader-batch-scope","reader-batch-discover","reader-batch-names","reader-batch-check","reader-batch-capture"].includes(m?.kind))return;
+    if(m.kind==="reader-batch-scope"){const path=location.pathname;if(!privatePath())return;current().then(scope=>reply(path===location.pathname?{scope}:{}),()=>reply({}));return true;}
     if(m.kind==="reader-batch-discover"){discover().then(reply,e=>reply({error:e.message}));return true;}
     const changed=()=>Object.assign(Error("source-changed"),{code:"SOURCE_BRANCH_UNVERIFIED"});
     const check=()=>{if(m.nonce!==nonce||m.path!==location.pathname||!privatePath())throw changed();};

@@ -107,7 +107,7 @@ function taskBox(j){
   else if(j.active){body.append(node("p","",j.phase==="reading"?L("请保留来源标签页，正在读取正文和附件。","Keep the source tab open while messages and files are read."):L("可以关闭资料库，任务会继续。","You can close the library; the task continues.")));}
   if(warn(j)&&!mustResolve(j))body.append(btn(L("收起提醒","Dismiss notice"),async()=>{
     await session();const {seenWarnings=[]}=await storage.get("seenWarnings");
-    await storage.set({seenWarnings:[...seenWarnings.filter(k=>k!==j.key),j.key].slice(-16)});
+    await storage.set({seenWarnings:[...seenWarnings.filter(k=>k!==j.key),j.key+":"+(j.changedAt||j.settledAt||j.finishedAt||j.startedAt||0)].slice(-16)});
     focus($("history").open?$("history").querySelector(".dismiss"):$("settings-label"));
   }));
   return box;
@@ -136,14 +136,14 @@ function updateBoxes(el,items,make,signature){
 let jobsRender=0;
 async function renderJobs(history=false){
   const seq=++jobsRender;const {jobs=[],exportJob,seenWarnings=[]}=await storage.get(["jobs","exportJob","seenWarnings"]);if(!device||seq!==jobsRender)return;
-  const list=jobs.filter(j=>j.device===device.id).reverse(),ex=exportJob?.device===device.id?exportJob:null;
-  const pending=list.find(mustResolve),notice=list.find(j=>!j.replacedBy&&!["attention","capture-interrupted","cancelled","append-attention"].includes(j.phase)&&warn(j)&&!seenWarnings.includes(j.key));
-  const flash=["done","append-ready"].includes(list[0]?.phase)&&!seenWarnings.includes(list[0].key)&&Date.now()-(list[0].settledAt||0)<6000?list[0]:null;
-  const top=pending||(!ex||ex.aid?flash:null)||notice||ex;
-  const current=top?[top]:[];
-  const make=j=>j===ex?exportBox(j):taskBox(j);
+  const time=j=>j.changedAt||j.settledAt||j.finishedAt||j.startedAt||0;
+  const ex=exportJob?.device===device.id?exportJob:null;
+  const all=[...jobs.filter(j=>j.device===device.id).reverse(),...(ex?[ex]:[])].sort((a,b)=>time(b)-time(a));
+  const top=all.find(j=>j===ex?!ex.id&&!ex.aid:!j.replacedBy&&(!j.active||!!j.review)&&!ReaderProgress.scheduledCheck(j)&&
+    !["done","superseded","cancelled","append-complete","result-unavailable","waiting-reader","other-transfer"].includes(j.phase)&&
+    (j.review||j.phase==="append-ready"||warn(j)&&(!["attention","capture-interrupted","append-attention"].includes(j.phase)||["retry","manual-resume"].includes(j.recoveryAction)))&&(mustResolve(j)||!seenWarnings.includes(j.key)&&!seenWarnings.includes(j.key+":"+time(j))));
+  const current=top?[top]:[],make=j=>j===ex?exportBox(j):taskBox(j);
   updateBoxes($("jobs"),current,make,JSON.stringify(current));
-  if(history||$("history").open){const all=[...(ex?[ex]:[]),...list];updateBoxes($("past"),all,make,JSON.stringify(all));
+  if(history||$("history").open){updateBoxes($("past"),all,make,JSON.stringify(all));
     if(!all.length)$("past").textContent=L("还没有任务。","No tasks yet.");}
-  if(flash&&flash===top)setTimeout(()=>renderJobs().catch(showError),6100);
 }

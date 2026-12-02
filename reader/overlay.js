@@ -332,7 +332,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     finally{try{progress.flush();}finally{progress.close();if(readCtl===ctl){readCtl=null;if(find&&query.value.trim())void runSearch();else paintStatus();}}}
   }
   async function open(want,remember=true){
-    if(!ReaderRoutes.eligible(location.pathname))return;
+    if(!ReaderRoutes.chat(location.pathname))return;
     if(want==="outline"&&view==="outline"&&!frameBox.hidden&&readCtl)return;
     const n=++routeEpoch;readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frame=null;
     for(const f of privateFrames.values())f.hidden=true;
@@ -360,8 +360,8 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     const p=location.pathname;if(p!==path){path=p;hide();for(const f of privateFrames.values())f.remove();privateFrames.clear();frame=null;rows=[];turns=[];loadBody=async id=>ReaderPageIndex.domBody(id);searchResult=null;searchHits=[];searchQuery="";
       chapters=null;fileRows.clear();loadFiles=null;landed=null;render.outline?.destroy();render.outline=null;render.treeRows=null;
       positions.clear();query.value="";find=false;tab="outline";start=0;limit=64;stale=false;
-      if(!ReaderRoutes.eligible(p)){host.remove();return;}}
-    if(ReaderRoutes.eligible(p)&&!host.isConnected){document.body?.append(host);geometry();}
+      if(!ReaderRoutes.chat(p)){host.remove();return;}}
+    if(ReaderRoutes.chat(p)&&!host.isConnected){document.body?.append(host);geometry();}
   }
   globalThis.ReaderOpenLibrary=()=>open("library");globalThis.ReaderCloseOverlay=()=>hide();
   globalThis.ReaderPauseNavigationForCapture=pauseForCapture;
@@ -387,7 +387,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   addEventListener("scroll",()=>{if(frameBox.hidden||view!=="outline"||updateTimer)return;
     updateTimer=setTimeout(()=>{updateTimer=null;activeRow();},90);},{capture:true,passive:true});
   new MutationObserver(changes=>{
-    if(path!==location.pathname||!host.isConnected&&ReaderRoutes.eligible(path))mount();
+    if(path!==location.pathname||!host.isConnected&&ReaderRoutes.chat(path))mount();
     if(frameBox.hidden||view!=="outline"||!changes.some(c=>c.target.closest?.("[data-message-id],[data-chatgpt-search-message-ids],[data-current-node-id]")||
       [...c.addedNodes,...c.removedNodes].some(n=>n.matches?.("[data-message-id],[data-chatgpt-search-message-ids],[data-current-node-id]")||n.querySelector?.("[data-message-id],[data-chatgpt-search-message-ids]"))))return;
     clearTimeout(changedTimer);changedTimer=setTimeout(()=>{

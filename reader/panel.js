@@ -192,7 +192,7 @@ $("ai-save").onclick=()=>run($("ai-save"),async()=>{if(!options)return;
   try{options=await json("context/options",ReaderClient.json("PUT",body));$("ai-status").textContent=L("已保存","Saved");}
   catch(e){await readOptions();throw e;}
 });
-function settings(b){settingsOwner=b;if(!$("settings").open)$("settings").showModal();focus(!$("dest").hidden&&!$("target").disabled?$("target"):$("history-link"));readOptions().catch(showError);}
+function settings(b){settingsOwner=b;$("mapping-editor").hidden=true;$("mapping-settings").setAttribute("aria-expanded","false");if(!$("settings").open)$("settings").showModal();focus(!device?$("auth-action"):!$("dest").hidden&&!$("target").disabled?$("target"):$("history-link"));readOptions().catch(showError);}
 $("settings-label").onclick=()=>settings($("settings-label"));$("destination-needed").onclick=()=>settings($("destination-needed"));
 function restoreDialogOwner(dialog,opener){
   // Native close may already have restored the opener. A queued `close` must
@@ -208,9 +208,12 @@ async function init(retry=false){
   // unavailable. Never offer an empty project picker as a writable destination.
   const retryButton=$("boot-retry");
   try{
-  await ReaderClient.trust;({device}=await storage.get("device"));$("pair").hidden=!!device;$("settings-label").hidden=!device;
+  await ReaderClient.trust;({device}=await storage.get("device"));$("pair").hidden=!!device;$("settings-label").hidden=false;
+  $("identity").textContent=(device?device.name:L("未连接","Not connected"))+" · "+READER_ORIGIN;
+  $("auth-action").textContent=device?L("重新连接","Reconnect"):L("连接 Reader","Connect to Reader");
+  $("disconnect").hidden=$("history-link").hidden=$("mapping-settings").hidden=!device;
   $("boot").hidden=!device;$("library").hidden=$("dest").hidden=$("choose").disabled=true;if(!device){await showPair("status");return;}
-  $("identity").textContent=device.name+" · "+READER_ORIGIN;
+
   $("boot-status").textContent=L("正在读取资料…","Loading library…");
   const available=await json("capabilities"),scopes=await json("projects");await session();
   caps=available;projects=scopes;pOptions($("filter"),true);pOptions($("target"),false);
@@ -224,13 +227,14 @@ async function init(retry=false){
   $("choose").disabled=$("target").disabled=!caps.capture;
   const returnToSearch=retry&&(document.activeElement===retryButton||document.activeElement===document.body);
   $("dest").hidden=$("library").hidden=false;$("boot").hidden=retryButton.hidden=true;
-  if(!valid&&caps.capture)settings($("settings-label"));else if(returnToSearch)focus($("q"));
+  if(returnToSearch)focus($("q"));
   await renderJobs();void observeTasks();await load(true);
   }catch(e){
     $("library").hidden=$("dest").hidden=$("choose").disabled=true;
     $("boot").hidden=retryButton.hidden=false;$("boot-status").textContent=e.status===404?
       L("此 Reader 未提供插件资料接口。请核对服务器版本和实例策略。","The extension catalog is unavailable on this Reader. Check the server version and its policy."):problem(e);
-    $("pair").hidden=true;if(!device)$("settings-label").hidden=true;
+    $("pair").hidden=!!device&&e.status!==401;$("settings-label").hidden=false;
+    if(e.status===401){$("identity").textContent=L("授权已失效","Authorization expired")+" · "+READER_ORIGIN;$("connect").hidden=false;}
   }
 }
 $("boot-retry").onclick=()=>run($("boot-retry"),()=>init(true));
@@ -255,12 +259,36 @@ async function showPair(action){
   if(p)pairClock=setTimeout(()=>showPair("poll").catch(showError),5300);
   else if(action==="poll")$("error").textContent=L("短码已失效。请重新连接。","The code expired. Connect again.");
 }
-$("connect").onclick=()=>run($("connect"),()=>showPair("start"));$("pair-cancel").onclick=()=>run($("pair-cancel"),()=>showPair("cancel"));
+$("connect").onclick=()=>run($("connect"),()=>showPair(device?"reconnect":"start"));$("pair-cancel").onclick=()=>run($("pair-cancel"),()=>showPair("cancel"));
+$("auth-action").onclick=()=>{ $("settings").close();$("pair").hidden=false;$("connect").click();};
+setText("mapping-settings","管理来源项目对应关系","Manage import destinations");
+async function editSavedMappings(){
+  const box=$("mapping-editor"),owner=device;if(!owner)return;const {batchMappings=[]}=await storage.get("batchMappings");await session();
+  const own=batchMappings.filter(m=>m.user===owner.user&&m.origin===READER_ORIGIN),lines=[];
+  let number=0;for(const m of own)for(const [group,value] of Object.entries(m.targets||{})){
+    const line=node("div","line"),id="remembered-destination-"+(++number),name=ReaderRoutes.projectName(m.labels?.[group],group.slice(8))||
+      (group==="unclassified"?L("未分类","Unclassified"):group==="unknown"?L("项目待确认","Unconfirmed project"):group==="*"?L("共同目标","Shared destination"):L(`来源项目 ${number}`,`Source project ${number}`));
+    const label=node("label","",name),select=node("select");label.htmlFor=select.id=id;select.add(opt("",L("未分类","Unclassified")));
+    for(const project of projects)if(uuid(project.id)&&!project.default)select.add(opt(project.id,ReaderRoutes.projectName(project.name,project.id)||L("未命名项目","Unnamed project")));
+    if(value&&!Array.from(select.options).some(o=>o.value===value)){const o=opt("unavailable",L("原项目不可用","Previous destination unavailable"));o.disabled=true;select.add(o);select.value="unavailable";}else select.value=value||"";
+    const mutate=next=>navigator.locks.request("reader-device",async()=>{
+      const {batchMappings:saved=[],device:now}=await storage.get(["batchMappings","device"]);if(!now||now.id!==owner.id||now.user!==owner.user||now.origin!==READER_ORIGIN)throw Error("owner-changed");
+      const target=saved.find(x=>x.origin===m.origin&&x.user===m.user&&x.source===m.source);
+      if(!target||!Object.hasOwn(target.targets,group)||target.targets[group]!==value)throw Object.assign(Error("stale"),{status:409});
+      if(next===undefined){delete target.targets[group];if(target.labels)delete target.labels[group];}else target.targets[group]=next||null;
+      await storage.set({batchMappings:saved.filter(x=>x!==target||Object.keys(target.targets).length)});
+    }).then(editSavedMappings);
+    select.onchange=()=>{if(!select.value||projects.some(p=>p.id===select.value&&!p.default))void mutate(select.value).catch(showError);};
+    line.append(label,select,btn(L("忘记","Forget"),()=>mutate(undefined)));lines.push(line);
+  }
+  box.replaceChildren(...(lines.length?lines:[node("p","",L("尚无已记住的项目。","No remembered destinations."))]));box.hidden=false;
+}
+$("mapping-settings").onclick=()=>run($("mapping-settings"),async()=>{const box=$("mapping-editor");if(box.hidden)await editSavedMappings();else box.hidden=true;$("mapping-settings").setAttribute("aria-expanded",String(!box.hidden));});
 $("disconnect").onclick=()=>run($("disconnect"),async()=>{await ReaderClient.disconnect();location.reload();});
 $("q").oncompositionstart=()=>{composing=true;clearTimeout(timer);epoch++;catalogController?.abort();};$("q").oncompositionend=()=>{composing=false;schedule();};
 function schedule(){if(composing)return;clearTimeout(timer);epoch++;catalogController?.abort();timer=setTimeout(()=>load(true),180);}
 $("q").oninput=schedule;$("search").onsubmit=e=>{e.preventDefault();if(!composing)load(true);};
 $("filter").onchange=$("view").onchange=()=>load(true);$("more").onclick=()=>run($("more"),()=>load(false));
-chrome.storage.onChanged.addListener((c,area)=>{if(area!=="local")return;if(c.device&&device&&c.device.newValue?.id!==device.id){location.reload();return;}
+chrome.storage.onChanged.addListener((c,area)=>{if(area!=="local")return;if(c.device&&c.device.newValue?.id!==device?.id){catalogController?.abort();epoch++;projects=[];caps={};$("mapping-editor").replaceChildren();$("jobs").replaceChildren();$("past").replaceChildren();void init().catch(showError);return;}
   if(c.jobs||c.exportJob||c.seenWarnings)renderJobs().catch(showError);});
 init().catch(showError);setInterval(pollExport,1600);

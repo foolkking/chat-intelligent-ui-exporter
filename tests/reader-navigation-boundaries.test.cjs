@@ -31,16 +31,14 @@ test("project homepage and project-chat hints are distinct from custom GPTs, sha
     assert.equal(r.eligible("/g/g-p-alpha/project"),true);assert.equal(r.eligible("/share/chat-one"),false);
   }finally{p.close();}
 });
-test("project homepage offers only Import to Reader and opens the center without discovery, session or Reader queries",async()=>{
+test("project homepage stays clear; entering a conversation mounts its controls without automatic capture",async()=>{
   const p=page("https://chatgpt.com/g/g-p-alpha/project");try{
     let captures=0;p.w.eval(script("source-control.js"));
     p.w.ReaderSourceControl({pathId:()=>p.w.ReaderRoutes.chat(p.w.location.pathname),capture:()=>{captures++;},cancel(){}});
     const root=p.roots[0];await tick();
-    assert.match(root.querySelector(".main").textContent,/Import to Reader/);
-    assert.equal(root.querySelector(".toggle").hidden,true);
+    assert.equal(root.host.isConnected,false,"no persistent page control outside a conversation");
+    assert.equal(p.w.ReaderRoutes.eligible(p.w.location.pathname),true,"still an eligible toolbar directory source");
     assert.equal(p.messages.length,0);assert.equal(p.connections(),0);assert.equal(captures,0);
-    invoke(root.querySelector(".main"));await tick();
-    assert.deepEqual(JSON.parse(JSON.stringify(p.messages)),[{kind:"open-center",path:"/g/g-p-alpha/project"}]);
     p.w.history.pushState({},"","/g/g-p-alpha/c/chat-one");p.w.dispatchEvent(new p.w.PopStateEvent("popstate"));await tick();
     assert.match(root.querySelector(".main").textContent,/Save to Reader/);assert.equal(root.querySelector(".toggle").hidden,false);
     assert.equal(p.connections(),1);assert.equal(captures,0);

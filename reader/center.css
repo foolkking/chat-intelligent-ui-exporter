@@ -102,3 +102,11 @@ aside label,#mode-label{display:block;font-size:13px;font-weight:600;margin-bott
 }
 
 #source-rows>li{display:flex;align-items:center;gap:8px}#source-rows label{flex:1;min-width:0}.row-progress{max-width:40%;font-size:.8em;color:var(--muted);overflow-wrap:anywhere;text-align:end}
+
+/* One workspace. Keep choices in view; mappings and task history are bounded independently. */
+.center-main>#target-step{flex:0 1 auto;max-height:42dvh;border-top:1px solid var(--rule);padding-block:.4rem}
+.center-main>#selection-step{min-height:9rem}.center-main>#tasks-step{flex:0 1 auto;max-height:36dvh;overflow:auto;border-top:1px solid var(--rule)}
+#selection-step[hidden],#target-step[hidden],#tasks-step[hidden],#source-step[hidden]{display:none!important}
+#connection:has(>#pair-start[hidden]):has(>#pair-info[hidden]),#saved-state-note:empty,#bindings-status:empty,#confirm-summary:empty{display:none}
+#chat-query{width:100%;margin-block-end:.4rem}#conversation-pane{min-height:0}#clear-map{font-size:.8rem;color:var(--soft-ink)}
+@media(max-height:540px){.center-main{overflow:auto;display:block}.center-main>#selection-step{min-height:11rem;max-height:60dvh}.center-main>#target-step{max-height:none}}

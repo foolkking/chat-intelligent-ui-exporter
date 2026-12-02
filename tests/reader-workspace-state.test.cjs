@@ -1,6 +1,6 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {JSDOM}=require("jsdom"),root=path.resolve(__dirname,".."),tick=()=>new Promise(r=>setTimeout(r,0));
-async function fixture({busy=()=>false,read=async()=>({rows:[],complete:true,loadBody:async()=>""}),capture=async()=>{},position,pagePath="/c/synthetic-workspace"}={}){
+async function fixture({busy=()=>false,read=async()=>({rows:[],complete:true,loadBody:async()=>""}),capture=async()=>{},position,saveControl=true,pagePath="/c/synthetic-workspace"}={}){
   const dom=new JSDOM("<main></main>",{url:"https://chatgpt.com"+pagePath,runScripts:"outside-only",pretendToBeVisual:true}),w=dom.window;
   const shadows=[],attach=w.Element.prototype.attachShadow,observers=[],events=[],messages=[];
   w.Element.prototype.attachShadow=function(o){const r=attach.call(this,o);shadows.push(r);return r;};
@@ -16,7 +16,7 @@ async function fixture({busy=()=>false,read=async()=>({rows:[],complete:true,loa
   w.ReaderPageIndex.observeLayout=fn=>fn({height:900,edge:820,top:0,bottom:80,compact:false});
   w.ReaderOverlay({busy,read});
   let captures=0;
-  w.ReaderSourceControl({pathId:()=>w.ReaderRoutes.chat(w.location.pathname),capture:async()=>{captures++;await capture();},cancel(){}});
+  if(saveControl)w.ReaderSourceControl({pathId:()=>w.ReaderRoutes.chat(w.location.pathname),capture:async()=>{captures++;await capture();},cancel(){}});
   await tick();return {w,shadows,messages,events,captures:()=>captures,close(){observers.forEach(o=>o.disconnect());w.close();}};
 }
 test("one save control physically moves between folded strip and workspace without duplicating actions",async()=>{
@@ -96,8 +96,8 @@ test("cancelled drag and lost capture restore the prior position; delayed restor
   }finally{resolve(null);f.close();}
 });
 
-test("the home-page handle restores the same preference and stays in the visual viewport after resize",async()=>{
-  const f=await fixture({pagePath:"/",position:{x:1,y:1}});try{
+test("the conversation handle restores the same preference and stays in the visual viewport after resize",async()=>{
+  const f=await fixture({pagePath:"/c/synthetic-workspace",saveControl:false,position:{x:1,y:1}});try{
     const [nav]=f.shadows,handle=nav.querySelector(".handle"),area=launcherFixture(f,handle,handle,44);
     Object.defineProperty(f.w,"visualViewport",{value:{offsetLeft:70,offsetTop:85,width:320,height:260}});
     f.w.dispatchEvent(new f.w.Event("resize"));
@@ -173,3 +173,5 @@ test("starting the real save control stops background outline work but preserves
     resolveSave();await tick();
   }finally{resolveRead?.({rows:[],complete:true,loadBody:async()=>""});resolveSave?.();await tick();await tick();f.close();}
 });
+
+test("home and project home do not mount any conversation handle",async()=>{for(const pagePath of ["/","/g/g-p-synthetic/project"]){const f=await fixture({pagePath});try{assert.equal(f.shadows.some(s=>s.host.isConnected&&!!s.querySelector(".handle,.open-workspace")),false);assert(!f.messages.some(m=>m.kind==="frame-ticket"));}finally{f.close();}}});

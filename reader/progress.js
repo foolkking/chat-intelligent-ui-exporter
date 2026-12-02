@@ -221,6 +221,10 @@ globalThis.ReaderProgress = (() => {
       flush, close() { clearTimeout(timer); pending = timer = null; }
     };
   }
-  return {snapshot, describe, throttle, accumulate, diagnostic, sourceDiagnostic, sourceReason, scheduledCheck, failure, appendReceipt,
+  function stateTime(job,patch,now=Date.now()){
+    const signature=j=>JSON.stringify([j.phase,j.recoveryAction,j.receiptIssue?.category,j.review?.receipt,j.diagnostic?.code,j.result?.action,!!j.replacedBy]);
+    return !job||signature(job)!==signature({...job,...patch})?now:job.changedAt||job.settledAt||job.finishedAt||job.startedAt||0;
+  }
+  return {stateTime,snapshot, describe, throttle, accumulate, diagnostic, sourceDiagnostic, sourceReason, scheduledCheck, failure, appendReceipt,
     serverUnits,batchText,holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob};
 })();

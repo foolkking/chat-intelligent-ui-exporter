@@ -4,9 +4,9 @@ async function startExport(cid){
   const saved=(await storage.get("exportJob")).exportJob;
   if(saved?.device===device.id&&saved.cid!==cid&&!saved.aid)throw Error(loc("请先完成当前上下文导出。","Finish the current export first."));
   const key=saved?.device===device.id&&saved.cid===cid&&!saved.aid?saved.key:crypto.randomUUID(),owner=device.id;
-  await storage.set({exportJob:{cid,key,device:owner}}); // Recover after close or a lost POST using exactly this key.
+  await storage.set({exportJob:{changedAt:Date.now(),cid,key,device:owner}}); // Recover after close or a lost POST using exactly this key.
   const job=await json(`conversations/${cid}/context`,{method:"POST",headers:{"Idempotency-Key":key}});
-  await session();await storage.set({exportJob:{cid,key,device:owner,id:job.id,policy:job.context_policy}});await renderJobs();
+  await session();await storage.set({exportJob:{changedAt:Date.now(),cid,key,device:owner,id:job.id,policy:job.context_policy}});await renderJobs();
   });
 }
 async function download(aid){await cmd({op:"download",aid});}
@@ -19,7 +19,7 @@ async function pollExport(){
     if(s.status==="committed"&&s.artifact_id){await navigator.locks.request("reader-export-request",async()=>{
       const latest=(await storage.get("exportJob")).exportJob;
       if(latest?.id!==j.id||latest.aid)return;
-      await session();await storage.set({exportJob:{...j,aid:s.artifact_id,delivery:s.delivery}});await download(s.artifact_id);
+      await session();await storage.set({exportJob:{...j,changedAt:Date.now(),aid:s.artifact_id,delivery:s.delivery}});await download(s.artifact_id);
     });}
     else if(["failed","canceled","cancelled"].includes(s.status)){await storage.remove("exportJob");throw Error(loc("导出未完成，可以重试。","Export failed; retry."));}
   }catch(e){$("error").textContent=e.message;}finally{exportPolling=false;}

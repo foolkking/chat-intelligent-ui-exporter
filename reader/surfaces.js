@@ -25,11 +25,8 @@ async function sourceView(owner,view) {
   return {ok:true};
 }
 chrome.action.onClicked.addListener(async tab => {
-  if(tab.url && new URL(tab.url).origin==="https://chatgpt.com" && ReaderRoutes.eligible(new URL(tab.url).pathname)){
-    // Source navigation must not silently become a separate window/tab.
-    await chrome.tabs.sendMessage(tab.id,{kind:"reader-toggle"},{frameId:0}).catch(()=>null);
-    return;
-  }
+  // Never depend on a source script to open a trusted extension surface.
+  if(Number.isSafeInteger(tab?.id))void chrome.storage.session.set({["launch-tab:"+tab.windowId]:tab.id}).catch(()=>{});
   try{
     // Invoke before the first await: Chromium requires the toolbar's user gesture.
     if(chrome.sidePanel?.open){await chrome.sidePanel.open({windowId:tab.windowId});return;}

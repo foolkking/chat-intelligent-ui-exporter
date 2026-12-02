@@ -40,7 +40,7 @@ async function ledger(key,patch,owner){
     // A delayed progress flush cannot recreate a discarded job or cross accounts.
     if(owner&&(!job||job.device!==owner||await rpc("device")!==owner))return;
     const before=job&&JSON.stringify(job);
-    patch={...patch};
+    patch={...patch,changedAt:ReaderProgress.stateTime(job,patch)};
     if(patch.phase&&job?.nextCheckAt&&!Object.hasOwn(patch,"nextCheckAt"))patch.nextCheckAt=null;
     if(patch.step)patch.step=ReaderProgress.snapshot(patch.step);
     const stats=ReaderProgress.accumulate(ReaderProgress.accumulate(job?.stats,patch.stats),patch.step);

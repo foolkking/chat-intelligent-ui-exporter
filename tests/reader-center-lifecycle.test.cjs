@@ -63,18 +63,20 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
   return {w,state,calls,requests,messages,removed,created,storage,shared,backend,close:()=>w.close(),
     resize(wide){media.matches=wide;for(const fn of mediaListeners)fn(media);},async choose(selected=[0]){
     const input=w.document.querySelector("#source-file");Object.defineProperty(input,"files",{value:[{name:"synthetic.zip"}],configurable:true});
-    input.dispatchEvent(new w.Event("change"));await until(()=>!w.document.querySelector("#selection-step").hidden);
+    await input.onchange();await until(()=>!w.document.querySelector("#selection-step").hidden);
     const inputs=[...w.document.querySelectorAll("#source-rows input")];
     for(const index of selected){assert.ok(inputs[index],"the requested synthetic source exists");inputs[index].click();}
-    w.document.querySelector("#to-target").click();
-    await until(()=>!w.document.querySelector("#confirm-import").disabled);
+    await until(()=>!w.document.querySelector("#target-mode").disabled&&w.document.querySelector("#target-mappings select"));
+    for(const row of w.document.querySelectorAll(".mapping-row")){const select=row.querySelector("select");
+      if(["unknown","unclassified"].includes(row.dataset.group)&&select.value==="unset"){selectValue(w,select.id,"");}}
+
   }};
 }
 test("conflicting file policies retain the old plan without submitting the conflicting item",async()=>{
   const original={...old,attachments:false},f=await fixture({plan:original});try{
     await f.choose();await f.w.document.querySelector("#confirm-import").onclick();
     await sleep(80);
-    assert.deepEqual(f.state.batchBacklog,[original]);assert.equal(f.state.batchPlan.items[0].conflictKey,key);await stepButton(f.w.document,3).onclick();
+    assert.deepEqual(f.state.batchBacklog,[original]);assert.equal(f.state.batchPlan.items[0].conflictKey,key);await f.w.document.querySelector("#tasks-toggle").onclick();
     assert.match(f.w.document.querySelector("#task-rows").textContent,/Use original task.*Use current settings/);
     assert.equal(f.calls.includes("build"),false);
   }finally{f.close();}
@@ -103,7 +105,7 @@ test("a mixed selection keeps A's outstanding original and still stages B; viewi
     assert.equal(a.keptInPlan,old.id);assert.equal(a.keptKey,key);assert.equal(a.skipped,undefined);
     assert.equal(b.skipped,undefined);assert.deepEqual(f.state.batchBacklog,[old]);assert.deepEqual(f.state.rememberedSources,["one","two"]);
     assert.equal(f.calls.filter(c=>c==="build").length,1);assert.deepEqual(f.state.jobs.find(j=>j.key===key),originalJob);assert.equal(f.state.jobs.length,2);assert.ok(f.state.jobs.find(j=>j.key===b.key));
-    await stepButton(d,3).onclick();
+    await d.querySelector("#tasks-toggle").onclick();
     const original=d.querySelector('[data-action="original"]');assert.equal(original.disabled,false);
     const writes=f.messages.filter(m=>m.kind==="panel-host").length;
     await original.onclick();assert.match(d.querySelector("#task-rows").textContent,/One/);assert.doesNotMatch(d.querySelector("#task-rows").textContent,/Two/);
@@ -160,7 +162,7 @@ test("a verified archive can be rebuilt once after a confirmed full-import failu
       }
       return reply;
     };
-    await f.choose([0,1]);await until(()=>f.w.document.querySelector("#bindings-status").textContent.includes("2/2"));
+    await f.choose([0,1]);assert(!f.requests.some(r=>r.path==="sources/status"));
     await f.w.document.querySelector("#confirm-import").onclick();
     assert.deepEqual(reached,["A","B","A"],JSON.stringify({error:f.w.document.querySelector("#error").textContent,phases:f.state.jobs.map(j=>[j.title,j.phase,!!j.intent,j.recoveryAction,f.w.ReaderProgress.canRecapture(j)]),calls:f.calls}));assert.deepEqual(commits,["B","A"]);
     const [a,b,newA]=f.state.jobs;assert.equal(a.replacedBy,newA.key);assert.equal(a.recaptureUsed,true);
@@ -230,14 +232,14 @@ test("skip review only dismisses this plan item, preserves the original receipt 
     assert.equal(f.state.batchPlan.items[0].skipped,true);
     assert.equal(f.state.batchPlan.items[0].cancelled,false);
     assert.deepEqual(f.state.jobs,[job],"skipping does not approve, cancel or replace the server job");
-    assert.deepEqual(f.requests,[]);assert.deepEqual(f.messages,[]);assert.deepEqual(f.removed,[]);
+    assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);assert.deepEqual(f.messages.filter(m=>m.kind!=="batch-tabs"),[]);assert.deepEqual(f.removed,[]);
     assert.match(f.w.document.querySelector("#task-rows").textContent,/Review remains available in Reader/);
     assert.equal(skipButton(f.w),undefined);
     assert.equal(f.w.document.querySelector("#continue-queue").hidden,true);
     await f.w.document.querySelector("#new-import").onclick();
     assert.equal(f.state.batchPlan,undefined);
     assert.deepEqual(f.state.jobs,[job],"the original review survives starting another plan");
-    assert.deepEqual(f.requests,[]);assert.deepEqual(f.messages,[]);assert.deepEqual(f.removed,[]);
+    assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);assert.deepEqual(f.messages.filter(m=>m.kind!=="batch-tabs"),[]);assert.deepEqual(f.removed,[]);
     assert.equal(f.w.document.querySelector("#source-step").hidden,false);
     assert.equal(f.w.document.querySelector("#error").textContent,"");
   }finally{f.close();}
@@ -257,12 +259,12 @@ test("stale review skip is rejected after each receipt replacement, without comm
       assert.match(f.w.document.querySelector("#error").textContent,/State changed/);
       assert.equal(f.state.batchPlan.items[0].skipped,undefined);
       assert.deepEqual(f.state.jobs,[job],"old UI must not act on a replacement receipt");
-      assert.deepEqual(f.requests,[]);assert.deepEqual(f.messages,[]);assert.deepEqual(f.removed,[]);
+      assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);assert.deepEqual(f.messages.filter(m=>m.kind!=="batch-tabs"),[]);assert.deepEqual(f.removed,[]);
     }
     await skipButton(f.w).onclick();
     assert.equal(f.state.batchPlan.items[0].skipped,true,"the freshly reviewed receipt can still be skipped");
     assert.deepEqual(f.state.jobs,[job]);
-    assert.deepEqual(f.requests,[]);assert.deepEqual(f.messages,[]);assert.deepEqual(f.removed,[]);
+    assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);assert.deepEqual(f.messages.filter(m=>m.kind!=="batch-tabs"),[]);assert.deepEqual(f.removed,[]);
   }finally{f.close();}
 });
 
@@ -305,24 +307,12 @@ test("another center window can cancel the next item while the first is building
   }finally{f.close();other.close();}
 });
 
-test("a tab query is only a confirmed-source hint and never starts discovery automatically",async()=>{
-  const f=await fixture({search:"?tab=17",tabs:[{id:8,title:"Other synthetic tab"},{id:17,title:"Requested synthetic tab"}]});
-  try{
-    assert.equal(new f.w.URLSearchParams(f.w.location.search).get("tab"),"17");
-    assert.equal(f.w.eval("new Set() instanceof Set"),true);
-    assert.equal(typeof f.w.ReaderCenterSelection.create,"function");
-    assert.deepEqual(f.messages,[],"opening a link must not query or discover source tabs");
-    await f.w.document.querySelector("#web-source").onclick();
-    const choices=[...f.w.document.querySelectorAll("#web-tabs button")];
-    assert.equal(choices.length,2);
-    assert.match(choices[0].textContent,/Requested synthetic tab.*Opened from this tab/);
-    assert.equal(choices[1].textContent,"Other synthetic tab");
-    assert.deepEqual(f.messages.map(m=>m.kind),["batch-tabs"],"the hinted source still requires an explicit choice");
-    assert.deepEqual(f.requests,[]);
-    assert.equal(f.w.document.querySelector("#selection-step").hidden,true);
-    assert.equal(f.w.document.querySelector("#error").textContent,"");
-  }finally{f.close();}
-});
+test("a URL hint alone never chooses between accounts or starts capture",async()=>{
+ const f=await fixture({search:"?tab=17",tabs:[{id:8,title:"Other synthetic tab"},{id:17,title:"Requested synthetic tab"}]});try{
+ await until(()=>f.w.document.querySelectorAll("#web-tabs button").length===2);
+ assert.deepEqual(f.messages.map(m=>m.kind),["batch-tabs"]);assert.equal(f.requests.length,0);
+ assert.match(f.w.document.querySelector("#web-tabs button").textContent,/Requested synthetic tab/);assert(f.w.document.querySelector("#selection-step").hidden);
+ }finally{f.close();}});
 
 const sourceRows=()=>["one","two","three"].map(id=>({id,title:"Synthetic "+id,group:"unknown"}));
 const projectA="00000000-0000-4000-8000-000000000011",projectB="00000000-0000-4000-8000-000000000012";
@@ -375,7 +365,7 @@ test("a malformed archive conversation preserves final measured progress and doe
     assert.equal(bad.diagnostic.code,"SOURCE_FORMAT_INVALID");assert.equal(bad.step.textBytes,17);assert.equal(bad.step.done,2);
     assert.equal(bad.diagnostic.stage,"messages");assert.ok(good.packageReady);
     assert.ok(!JSON.stringify(f.state.jobs).includes("synthetic-private-body"));
-    assert.match(f.w.document.querySelector("#source-rows .row-progress").textContent,/source format/i);await stepButton(f.w.document,3).onclick();
+    assert.match(f.w.document.querySelector("#source-rows .row-progress").textContent,/source format/i);await f.w.document.querySelector("#tasks-toggle").onclick();
     assert.match(f.w.document.querySelector("#task-rows").textContent,/source format/i);
   }finally{f.close();}
 });
@@ -400,14 +390,14 @@ test("storage, cancellation and ownership failures still stop the batch; unknown
 test("same-name reuse and explicitly named creation freeze only the verified Reader UUIDs in the import plan",async()=>{
   const f=await fixture({...mappingFixture,projects:[projectRows()[0]]});try{
     await f.choose([0,1]);const doc=f.w.document;
-    assert.equal(doc.querySelector("#mapping-0").value,"");
-    assert.match(doc.querySelector("#mapping-0").options[1].textContent,/same name/i);
+    assert.equal(doc.querySelector("#mapping-0").value,"unset");
+    assert.match([...doc.querySelector("#mapping-0").options].find(o=>o.value===projectA).textContent,/same name/i);
     mappingRow(f,0).querySelector("button").click();
     assert.equal(doc.querySelector("#mapping-0").value,projectA);
     mappingRow(f,1).querySelector("button").click();
     const field=doc.querySelector("#mapping-1-name");assert.equal(field.value,"");assert.equal(doc.activeElement,field);
     assert.match(mappingRow(f,1).textContent,/Conversation Two/);
-    assert.equal(doc.querySelector("#confirm-import").disabled,true);
+    assert.equal(doc.querySelector("#confirm-import").disabled,false,"an unresolved sibling must not block the ready row");assert.match(doc.querySelector("#confirm-import").textContent,/Import 1/);
     field.value="  Synthetic B  ";field.dispatchEvent(new f.w.Event("input"));
     const created=[];f.backend.confirmProject=async(d,name)=>{created.push([d.id,name]);f.backend.projects.push(projectRows()[1]);return projectB;};
     await submitName(f,1);assert.deepEqual(created,[[device.id,"Synthetic B"]]);
@@ -440,7 +430,7 @@ test("older Reader can create in its sidebar and the next refresh resolves only 
     assert.deepEqual(f.created,[{url:device.origin+"/"}]);assert.match(mappingRow(f,0).textContent,/sidebar/i);
     assert.equal(f.w.document.querySelector("#confirm-import").disabled,true);
     f.backend.projects=projectRows();await f.w.document.querySelector("#reload-projects").onclick();
-    assert.equal(f.w.document.querySelector("#mapping-0").value,projectA);assert.equal(f.w.document.querySelector("#mapping-1").value,"");
+    assert.equal(f.w.document.querySelector("#mapping-0").value,projectA);assert.equal(f.w.document.querySelector("#mapping-1").value,"unset");
     assert.ok(f.requests.every(r=>r.method==="GET"));
   }finally{f.close();}
 });
@@ -451,7 +441,7 @@ test("URL-slug aliases retain a remembered destination or explicit Unclassified;
     [{[group+"-old-name"]:null},""],[{[group+"-old-name"]:projectA,[group]:projectB},"unavailable"]]){
     const f=await fixture({plan:null,web:source,projects:projectRows(),tabs:[{id:17,title:"Source"}]});try{
       await f.storage.set({batchMappings:[{origin:device.origin,user:device.user,source:source.scope,targets:{"*":projectB,...targets}}]});
-      const doc=await openWeb(f);checkRow(doc);await doc.querySelector("#to-target").onclick();
+      const doc=await openWeb(f);checkRow(doc);await mappingsVisible(doc);mapDefault(doc);await mappingsVisible(doc);
       assert.equal(doc.querySelector("#mapping-0").value,expected);
       assert.equal(doc.querySelector("#confirm-import").disabled,expected==="unavailable");assert.equal(f.state.batchPlan,null);
     }finally{f.close();}
@@ -465,13 +455,13 @@ test("a delayed confirmation cannot select a project after switching Reader acco
       f.backend.confirmProject=async()=>{entered.resolve();return reply.promise;};pending=submitName(f,0);await entered.promise;
       const doc=f.w.document;
       if(change==="account"){
-        await f.storage.set({device:{...device,id:projectB,user:"other"}});await until(()=>!doc.querySelector("#confirm-import").disabled);
+        await f.storage.set({device:{...device,id:projectB,user:"other"}});await until(()=>doc.querySelectorAll("#source-rows input:checked").length===0);
       }else if(change==="source"){
-        await stepButton(doc,1).onclick();await doc.querySelector("#back-source").onclick();
+        await showSelection(doc);await doc.querySelector("#back-source").onclick();
         f.w.ReaderLocalArchive.open=async()=>({digest:"different",rows:[{id:"different",title:"Another source",group:"project:known"}]});await f.choose();
       }else selectValue(f.w,"mapping-0",projectB);
       f.backend.projects=projectRows();reply.resolve(projectA);await pending;
-      assert.equal(doc.querySelector("#mapping-0").value,change==="selection"?projectB:"");assert.equal(f.state.batchPlan,null);
+      assert.equal(doc.querySelector("#mapping-0")?.value,change==="selection"?projectB:change==="account"?undefined:"unset");assert.equal(f.state.batchPlan,null);
     }finally{reply.resolve(projectA);await pending;f.close();}
   }
 });
@@ -482,7 +472,7 @@ test("entering Reader destination explicitly looks up only selected source ids a
     f.backend.status=async()=>({conversation_id:iid});
     await f.choose([0,2]);await until(()=>!f.w.document.querySelector("#check-bindings").disabled);
     const button=f.w.document.querySelector("#check-bindings");
-    assert.equal(button.hidden,false);assert.equal(button.disabled,false);
+    assert.equal(f.requests.some(r=>r.path==="sources/status"),false);await button.onclick();assert.equal(button.disabled,false);
     const sent=f.requests.filter(r=>r.path==="sources/status");
     assert.deepEqual(sent.map(r=>[r.device,r.method,JSON.parse(r.body)]),[
       [device.id,"POST",{source_id:"one"}],[device.id,"POST",{source_id:"three"}]
@@ -490,7 +480,7 @@ test("entering Reader destination explicitly looks up only selected source ids a
     assert.match(f.w.document.querySelector("#bindings-status").textContent,/Checked 2\/2; 2 saved references/);
     assert.match(f.w.document.querySelector("#confirm-import").textContent,/Update 2 conversations/);
     assert.equal(f.state.rememberedSources,undefined);
-    await stepButton(f.w.document,1).onclick();
+    await showSelection(f.w.document);
     assert.equal(f.w.document.querySelectorAll("#source-rows .meta").length,3);
     assert.equal([...f.w.document.querySelectorAll("#source-rows .meta")].filter(n=>n.textContent.includes("Update existing")).length,2);
     assert.equal(f.messages.some(m=>["batch-capture","panel-host"].includes(m.kind)),false);
@@ -575,11 +565,11 @@ test("embedded import uses the claimed tab hint and leaves library navigation to
     const doc=f.w.document,link=doc.querySelector("#library-link");
     assert.equal(doc.querySelector(".center-head").hidden,true);
     assert.equal(link.closest("[hidden]"),doc.querySelector(".center-head"),"no duplicate library action inside the import step bar");
-    assert.deepEqual(f.messages,[],"embedding still does not auto-discover a source or query Reader");
+    await until(()=>f.messages.some(m=>m.kind==="batch-discover"));assert.deepEqual(f.messages.filter(m=>m.kind==="batch-discover").map(m=>m.tab),[17]);
     assert.deepEqual(f.created,[]);
     await doc.querySelector("#web-source").onclick();
     assert.match(doc.querySelector("#web-tabs button").textContent,/Bound tab.*Opened from this tab/);
-    assert.equal(f.messages.some(m=>m.kind==="batch-discover"),false);
+    assert.equal(f.messages.some(m=>m.kind==="batch-capture"),false);
     await doc.querySelector("#resume-plan").onclick();
     assert.equal(link.closest("[hidden]"),doc.querySelector(".center-head"),"step transitions must not restore the removed link");
     assert.equal(link.isConnected,true);
@@ -590,7 +580,7 @@ test("standalone center keeps its header and explicit library new-tab behavior",
     assert.equal(f.w.document.querySelector(".center-head").hidden,false);
     await f.w.document.querySelector("#library-link").onclick();
     assert.deepEqual(f.created,[{url:"chrome-extension://"+"a".repeat(32)+"/panel.html"}]);
-    assert.deepEqual(f.messages,[]);
+    assert.deepEqual(f.messages.filter(m=>m.kind!=="batch-tabs"),[]);
   }finally{f.close();}
 });
 test("switching an embedded import to library and hiding it does not interrupt an active queue or lose its item",async()=>{
@@ -626,7 +616,10 @@ async function openWeb(f){
   assert.equal(doc.querySelector("#selection-step").hidden,false);return doc;
 }
 function groupButton(doc,group){return [...doc.querySelectorAll("#project-groups button[data-group]")].find(n=>n.dataset.group===group);}
-const stepButton=(doc,n)=>doc.querySelector(`#steps button[data-step="${n}"]`);
+async function showSelection(doc){if(!doc.querySelector("#source-step").hidden)await doc.querySelector("#back-source").onclick();assert(!doc.querySelector("#selection-step").hidden);}
+async function mappingsVisible(doc){await until(()=>!doc.querySelector("#target-step").hidden&&!doc.querySelector("#target-mode").disabled);}
+function mapDefault(doc){const n=doc.querySelector("#target-mappings select");if(n?.value==="unset"){n.value="";n.dispatchEvent(new doc.defaultView.Event("change"));}}
+
 function checkRow(doc,index=0){doc.querySelectorAll("#source-rows input")[index].click();}
 test("late names patch the same checkbox/page/filter/scroll and selected Reader destination, without a plan mutation",async()=>{
   const web=webSource(undefined,{groups:{},namesRevision:0,evidence:{"project:p1":{source:"missing"}}});
@@ -644,7 +637,7 @@ test("late names patch the same checkbox/page/filter/scroll and selected Reader 
     callbacks.pop()();await until(()=>label.textContent==="Discovered");
     assert.equal(doc.activeElement,check);assert.equal(check.checked,true);assert.equal(check.isConnected,true);assert.equal(list.scrollTop,37);
     assert.equal(doc.querySelector("#source-page-status").textContent,page);assert.equal(doc.querySelector("#source-group").value,"project:p1");
-    await stepButton(doc,2).onclick();const select=doc.querySelector("#target-mappings select");select.value=projectA;select.onchange();
+    await mappingsVisible(doc);const select=doc.querySelector("#target-mappings select");select.value=projectA;select.onchange();
     const kept=doc.querySelector("#target-mappings select");kept.focus();wanted="Renamed";callbacks.pop()();
     await until(()=>doc.querySelector("#target-mappings .mapping-row label").textContent==="Renamed");
     assert.equal(kept.value,projectA);assert.equal(kept.isConnected,true);assert.equal(doc.activeElement,kept);assert.equal(f.state.batchPlan,null);
@@ -677,7 +670,7 @@ test("a background rename out of a compact project search keeps the active accor
 test("a missing name has a scoped, reversible alias; the alias is not a destination or a server rename",async()=>{
   const f=await fixture({plan:null,rows:[{id:"a",title:"A",group:"project:p"},{id:"b",title:"B",group:"unclassified"},{id:"c",title:"C",group:"unknown"}]});
   try{
-    await f.choose([0]);const d=f.w.document;await stepButton(d,1).onclick();
+    await f.choose([0]);const d=f.w.document;await showSelection(d);
     const button=groupButton(d,"project:p"),alias=button.parentElement.querySelector(".edit-alias"),dialog=d.querySelector("#project-alias");
     dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
     alias.click();const field=d.querySelector("#alias-name");field.value="g-p-internal";d.querySelector("#alias-form").dispatchEvent(new f.w.Event("submit",{cancelable:true}));
@@ -686,9 +679,9 @@ test("a missing name has a scoped, reversible alias; the alias is not a destinat
     await until(()=>button.textContent.includes("Reading notes"));assert.equal(d.querySelector("#source-rows input").checked,true);
     assert.equal(f.state["reader-project-alias:archive:same-source"]["project:p"],"Reading notes");
     assert.notEqual(groupButton(d,"unclassified").querySelector(".project-name").textContent,groupButton(d,"unknown").querySelector(".project-name").textContent);
-    await stepButton(d,2).onclick();assert.equal(d.querySelector(".mapping-row label").textContent,"Reading notes");
-    assert.equal(d.querySelector(".mapping-row select").value,"");assert.equal(f.state.batchPlan,null);
-    await stepButton(d,1).onclick();alias.click();field.value="";d.querySelector("#alias-form").dispatchEvent(new f.w.Event("submit",{cancelable:true}));
+    await mappingsVisible(d);assert.equal(d.querySelector(".mapping-row label").textContent,"Reading notes");
+    assert.equal(d.querySelector(".mapping-row select").value,"unset");assert.equal(f.state.batchPlan,null);
+    await showSelection(d);alias.click();field.value="";d.querySelector("#alias-form").dispatchEvent(new f.w.Event("submit",{cancelable:true}));
     await until(()=>!button.textContent.includes("Reading notes"));assert.equal(f.state["reader-project-alias:archive:same-source"]["project:p"],undefined);
   }finally{f.close();}
 });
@@ -704,7 +697,7 @@ test("compact projects collapse separately from selection; expanding to a wide p
     assert.equal(groupButton(doc,"project:p1").getAttribute("aria-current"),"true");
     f.resize(false);assert.equal(pane.closest("li").dataset.group,"project:p1");
     assert.equal(doc.querySelectorAll("#conversation-pane").length,1);assert.equal(doc.querySelector("#source-rows input").checked,true);
-    assert.deepEqual(f.requests,[]);assert.equal(f.messages.some(m=>m.kind==="batch-capture"),false);
+    assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);assert.equal(f.messages.some(m=>m.kind==="batch-capture"),false);
   }finally{f.close();}
 });
 test("current discovered range is tri-state and fixed across pages, same-title groups and review-selected removal",async()=>{
@@ -732,7 +725,7 @@ test("project checkboxes select only discovered members even for a fabricated co
     assert.equal(doc.querySelector("#select-project"),null,"no control may claim complete web-project selection");
     assert.match(doc.querySelector("#group-label").textContent,/partial directory/);
     assert.equal(f.w.ReaderCenterSelection.create({source:f.w.JSON.parse(JSON.stringify({...webSource(webRows(),{complete:true}),kind:"web"}))}).project("project:p0").allowed,false);
-    assert.deepEqual(f.requests,[]);assert.equal(f.messages.some(m=>m.kind==="batch-capture"),false);
+    assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);assert.equal(f.messages.some(m=>m.kind==="batch-capture"),false);
   }finally{f.close();}
 });
 test("web refresh retains surviving selections but reports missing or reassigned rows without selecting newly discovered ones",async()=>{
@@ -745,20 +738,20 @@ test("web refresh retains surviving selections but reports missing or reassigned
     assert.match(doc.querySelector("#refresh-status").textContent,/2.*removed/);
     doc.querySelector("#selected-count").click();assert.equal(doc.querySelectorAll("#source-rows li").length,1);
     assert.match(doc.querySelector("#source-rows").textContent,/Synthetic 055/);
-    assert.deepEqual(f.requests,[]);assert.equal(f.state.batchPlan,null);
+    assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);assert.equal(f.state.batchPlan,null);
   }finally{f.close();}
 });
 test("a changed or unknown workspace refresh preserves the old draft but blocks confirmation; a failed refresh does not become an empty catalogue",async()=>{
   const f=await fixture({plan:null,web:webSource(),tabs:[{id:17,title:"Synthetic source"}]});try{
-    const doc=await openWeb(f);checkRow(doc);const before=doc.querySelector("#source-rows").textContent;
+    const doc=await openWeb(f);checkRow(doc);await mappingsVisible(doc);mapDefault(doc);const before=doc.querySelector("#source-rows").textContent;
     f.backend.discover=async()=>webSource([],{scope:"other"});
     await doc.querySelector("#refresh-source").onclick();
     assert.equal(doc.querySelector("#source-rows").textContent,before);
     assert.match(doc.querySelector("#selected-count").textContent,/1 selected/);
-    assert.equal(doc.querySelector("#to-target").disabled,true);
+    assert.equal(doc.querySelector("#confirm-import").disabled,true);
     assert.match(doc.querySelector("#error").textContent,/changed/);
     f.backend.discover=async()=>webSource();
-    await doc.querySelector("#refresh-source").onclick();assert.equal(doc.querySelector("#to-target").disabled,false);
+    await doc.querySelector("#refresh-source").onclick();assert.equal(doc.querySelector("#confirm-import").disabled,false);
     f.backend.discover=async()=>({error:"source-unavailable"});
     await doc.querySelector("#refresh-source").onclick();
     assert.equal(doc.querySelector("#source-rows").textContent,before);assert.match(doc.querySelector("#selected-count").textContent,/1 selected/);
@@ -767,12 +760,12 @@ test("a changed or unknown workspace refresh preserves the old draft but blocks 
 test("changing source offers return to the unmodified draft; a late discovery after return cannot replace it",async()=>{
   const f=await fixture({plan:null,web:webSource(),tabs:[{id:17,title:"Synthetic source"}]});let pending;
   const release=deferred();try{
-    const doc=await openWeb(f);checkRow(doc);
+    const doc=await openWeb(f);checkRow(doc);await mappingsVisible(doc);mapDefault(doc);
     await doc.querySelector("#back-source").onclick();assert.equal(doc.querySelector("#source-step").hidden,false);
-    assert.equal(stepButton(doc,1).disabled,false);
+    assert.equal(doc.querySelector("#back-source").disabled,false);
     f.backend.discover=()=>release.promise;
     await doc.querySelector("#web-source").onclick();pending=doc.querySelector("#web-tabs button").onclick();
-    await stepButton(doc,1).onclick();release.resolve(webSource([],{scope:"other"}));await pending;
+    await showSelection(doc);release.resolve(webSource([],{scope:"other"}));await pending;
     assert.equal(doc.querySelector("#selection-step").hidden,false);assert.match(doc.querySelector("#selected-count").textContent,/1 selected/);
     assert.equal(doc.querySelectorAll("#source-rows li").length,50);
   }finally{release.resolve({error:"source-unavailable"});await pending;f.close();}
@@ -800,11 +793,11 @@ test("local export project proof remains explicit and target mappings keep both 
     await groupButton(doc,"project:a").onclick();
     const proof=f.w.ReaderCenterSelection.create({source:f.w.JSON.parse(JSON.stringify({kind:"archive",rows,scope:"b".repeat(64),digest:"b".repeat(64),complete:true}))}).project("project:a");
     assert.equal(proof.allowed,true);doc.querySelector('li[data-group="project:a"] input').click();
-    await groupButton(doc,"project:b").onclick();checkRow(doc);await doc.querySelector("#to-target").onclick();
+    await groupButton(doc,"project:b").onclick();checkRow(doc);await mappingsVisible(doc);
     selectValue(f.w,"mapping-0",projectA);selectValue(f.w,"mapping-1",projectB);
     doc.querySelector("#include-files").checked=false;
-    await stepButton(doc,1).onclick();f.resize(true);
-    assert.match(doc.querySelector("#selected-count").textContent,/2 selected/);await doc.querySelector("#to-target").onclick();
+    await showSelection(doc);f.resize(true);
+    assert.match(doc.querySelector("#selected-count").textContent,/2 selected/);await mappingsVisible(doc);
     assert.equal(doc.querySelector("#mapping-0").value,projectA);assert.equal(doc.querySelector("#mapping-1").value,projectB);
     assert.equal(doc.querySelector("#include-files").checked,false);assert.equal(f.state.batchPlan,null);
   }finally{f.close();}
@@ -819,9 +812,9 @@ test("same-name project buttons filter by stable identity; unknown membership is
     await groupButton(doc,"project:p1").onclick();assert.match(doc.querySelector("#source-rows").textContent,/Second/);
     await groupButton(doc,"unknown").onclick();assert.match(doc.querySelector("#source-rows").textContent,/Unknown row/);
     assert.doesNotMatch(doc.querySelector("#source-rows").textContent,/Unclassified row/);
-    checkRow(doc);assert.equal(doc.querySelector("#to-target").disabled,true);
-    await doc.querySelector("#to-target").onclick();assert.equal(doc.querySelector("#target-step").hidden,true);
-    assert.deepEqual(f.requests,[]);
+    checkRow(doc);assert.equal(doc.querySelector("#confirm-import").disabled,true);
+    assert.equal(doc.querySelector("#target-step").hidden,true);
+    assert.deepEqual(f.requests.filter(r=>r.method!=="GET"),[]);
   }finally{f.close();}
 });
 test("the last explicitly chosen source wins when two discoveries finish out of order",async()=>{
@@ -840,14 +833,14 @@ test("the last explicitly chosen source wins when two discoveries finish out of 
 test("Reader account changes invalidate a held source refresh without replacing the draft or issuing any import",async()=>{
   const f=await fixture({plan:null,web:webSource(),tabs:[{id:17,title:"Synthetic source"}]}),release=deferred();let pending;
   try{
-    const doc=await openWeb(f);checkRow(doc);f.backend.discover=()=>release.promise;
-    pending=doc.querySelector("#refresh-source").onclick();assert.equal(doc.querySelector("#to-target").disabled,true);
+    const doc=await openWeb(f);checkRow(doc);await mappingsVisible(doc);mapDefault(doc);f.backend.discover=()=>release.promise;
+    pending=doc.querySelector("#refresh-source").onclick();assert.equal(doc.querySelector("#confirm-import").disabled,true);
     await f.storage.set({device:{...device,id:"other-device",user:"other-user"}});
     release.resolve(webSource([]));await pending;
-    assert.match(doc.querySelector("#selected-count").textContent,/1 selected/);
+    assert.match(doc.querySelector("#selected-count").textContent,/0 selected/);
     assert.equal(doc.querySelectorAll("#source-rows li").length,50);
     assert.equal(doc.querySelector("#refresh-source").disabled,false);assert.equal(f.state.batchPlan,null);
-    assert.equal(doc.querySelector("#to-target").disabled,true,"cancelled verification must not permit a stale draft to continue");
+    assert.equal(doc.querySelector("#confirm-import").disabled,true,"cancelled verification must not permit a stale draft to continue");
     assert.match(doc.querySelector("#refresh-status").textContent,/cancelled/i);
     assert.doesNotMatch(doc.querySelector("#refresh-status").textContent,/Rechecking/);
     assert.equal(f.messages.some(m=>["batch-capture","panel-host"].includes(m.kind)),false);
@@ -856,16 +849,16 @@ test("Reader account changes invalidate a held source refresh without replacing 
 test("returning to a draft after cancelling its refresh keeps selections but requires source verification again",async()=>{
   const f=await fixture({plan:null,web:webSource(),tabs:[{id:17,title:"Synthetic source"}]}),release=deferred();let pending;
   try{
-    const doc=await openWeb(f);checkRow(doc);f.backend.discover=()=>release.promise;
+    const doc=await openWeb(f);checkRow(doc);await mappingsVisible(doc);mapDefault(doc);f.backend.discover=()=>release.promise;
     pending=doc.querySelector("#refresh-source").onclick();
-    await doc.querySelector("#back-source").onclick();await stepButton(doc,1).onclick();
+    await doc.querySelector("#back-source").onclick();await showSelection(doc);
     release.resolve(webSource([]));await pending;
     assert.match(doc.querySelector("#selected-count").textContent,/1 selected/);
     assert.equal(doc.querySelectorAll("#source-rows li").length,50);
-    assert.equal(doc.querySelector("#to-target").disabled,true);
+    assert.equal(doc.querySelector("#confirm-import").disabled,true);
     assert.match(doc.querySelector("#refresh-status").textContent,/cancelled/i);
     f.backend.discover=async()=>webSource();await doc.querySelector("#refresh-source").onclick();
-    assert.equal(doc.querySelector("#to-target").disabled,false);
+    assert.equal(doc.querySelector("#confirm-import").disabled,false);
     assert.match(doc.querySelector("#selected-count").textContent,/1 selected/);
     assert.equal(f.state.batchPlan,null);
   }finally{release.resolve({error:"source-unavailable"});await pending;f.close();}
@@ -883,25 +876,14 @@ test("resizing the selection keeps focused checkbox and changing pages leaves a 
     assert.equal(doc.querySelector("#source-rows input").checked,true);
   }finally{f.close();}
 });
-test("clickable steps gate prerequisites, retain the draft and never submit an import",async()=>{
-  const f=await fixture({plan:null,web:webSource(),tabs:[{id:17,title:"Synthetic source"}]});try{
-    const doc=f.w.document;
-    assert.equal(stepButton(doc,0).getAttribute("aria-current"),"step");
-    for(const n of [1,2,3])assert.equal(stepButton(doc,n).disabled,true);
-    await openWeb(f);assert.equal(stepButton(doc,2).disabled,true);
-    checkRow(doc);assert.equal(stepButton(doc,2).disabled,false);
-    await stepButton(doc,2).onclick();
-    assert.equal(doc.querySelector("#target-step").hidden,false);
-    assert.equal(doc.querySelector("#target-mode").closest("#step-tools")?.id,"step-tools");
-    assert.equal(doc.querySelector("#confirm-import").closest(".target-actions")?.className,"target-actions");
-    assert.equal(doc.querySelector("#back-selection"),null);assert.equal(doc.querySelector("#return-selection"),null);
-    await stepButton(doc,0).onclick();await stepButton(doc,1).onclick();
-    assert.equal(doc.querySelector("#source-rows input").checked,true);
-    assert.equal(doc.activeElement,stepButton(doc,1));
-    assert.equal(f.state.batchPlan,null);assert.deepEqual(f.state.jobs,[]);
-    assert.equal(f.calls.some(p=>p==="build"||p==="batch-capture"||p==="panel-host"),false);
-  }finally{f.close();}
-});
+test("single workspace gates first destination, keeps selection/focus and never submits on disclosure",async()=>{
+ const f=await fixture({plan:null,web:webSource(),tabs:[{id:17,title:"Source"}]});try{const doc=await openWeb(f);
+ assert(!doc.querySelector("#steps"));assert(!doc.querySelector("#to-target"));assert(doc.querySelector("#target-step").hidden);
+ const check=doc.querySelector("#source-rows input");check.focus();check.click();await mappingsVisible(doc);
+ assert.equal(doc.activeElement,check);assert(doc.querySelector("#confirm-import").disabled);mapDefault(doc);assert(!doc.querySelector("#confirm-import").disabled);
+ await doc.querySelector("#back-source").onclick();await showSelection(doc);assert(check.isConnected&&check.checked);assert(!doc.querySelector("#selection-step").hidden);
+ assert.equal(f.state.batchPlan,null);assert.deepEqual(f.state.jobs,[]);assert(!f.calls.some(p=>["build","batch-capture","panel-host"].includes(p)));
+ }finally{f.close();}});
 test("compact import header removes the marked block and puts scoped selection on the project right",async()=>{
   const f=await fixture({plan:null,frame:{view:"import",tab:17},web:webSource(),tabs:[{id:17,title:"Synthetic source"}]});try{
     const doc=await openWeb(f);
@@ -926,9 +908,9 @@ test("a late lookup after step navigation cannot update the previous target or c
   const f=await fixture({plan:null,rows:sourceRows(),sourceLookup:true}),reply=deferred(),entered=deferred();let pending;
   try{
     await f.choose([0]);await until(()=>!f.w.document.querySelector("#check-bindings").disabled);
-    const doc=f.w.document;await stepButton(doc,1).onclick();
+    const doc=f.w.document;await showSelection(doc);
     f.backend.status=async()=>{entered.resolve();return reply.promise;};
-    pending=stepButton(doc,2).onclick();await entered.promise;await stepButton(doc,1).onclick();
+    pending=doc.querySelector("#confirm-import").onclick();await entered.promise;await doc.querySelector("#back-source").onclick();await showSelection(doc);
     reply.resolve({conversation_id:iid});await pending;
     assert.equal(doc.querySelector("#selection-step").hidden,false);assert.equal(doc.querySelector("#source-rows input").checked,true);
     assert.doesNotMatch(doc.querySelector("#source-rows .meta").textContent,/Update existing/);
@@ -941,7 +923,7 @@ test("updates retain the original project without requiring a stale new-import d
     const doc=f.w.document;
     await f.storage.set({batchMappings:[{origin:device.origin,user:device.user,source:"same-source",targets:{unknown:projectA}}]});
     f.backend.status=async()=>({conversation_id:iid});
-    await f.choose([0]);await until(()=>!doc.querySelector("#check-bindings").disabled);
+    await f.choose([0]);await until(()=>!doc.querySelector("#check-bindings").disabled);await doc.querySelector("#check-bindings").onclick();
     assert.equal(doc.querySelectorAll("#target-mappings .mapping-row").length,0);
     assert.match(doc.querySelector("#confirm-import").textContent,/Update 1/);
     f.backend.projects=[];await doc.querySelector("#reload-projects").onclick();
@@ -962,13 +944,13 @@ test("opening task step is read-only; draft navigation during a running queue ne
   const job={device:device.id,key,active:true,phase:"reading",local:true,batch:old.id},f=await fixture({jobs:[job]});let run;
   try{
     await f.choose();const doc=f.w.document;f.calls.length=0;
-    await stepButton(doc,3).onclick();
+    await doc.querySelector("#tasks-toggle").onclick();
     assert.equal(f.calls.includes("wake"),false,"opening task results is not resuming a queue");
     run=doc.querySelector("#continue-queue").onclick();await until(()=>f.calls.includes("wake"));await sleep(30);
-    for(const n of [0,1,2]){assert.equal(stepButton(doc,n).disabled,false);await stepButton(doc,n).onclick();}
+    await doc.querySelector("#back-source").onclick();await showSelection(doc);await mappingsVisible(doc);
     assert.equal(doc.querySelector("#target-step").hidden,false);assert.equal(f.state.batchPlan.id,old.id);
     await f.storage.set({jobs:[{...job,iid,active:false,phase:"done"}]});await run;
-    assert.equal(stepButton(doc,0).disabled,false);assert.equal(stepButton(doc,1).disabled,false);
+    assert.equal(doc.querySelector("#tasks-toggle").disabled,false);assert.equal(doc.querySelector("#back-source").disabled,false);
     assert.equal(f.calls.includes("build"),false);
   }finally{if(run){await f.storage.set({jobs:[{...job,iid,active:false,phase:"done"}]});await run;}f.close();}
 });
@@ -976,10 +958,10 @@ test("a memory-write failure after accepting a plan leaves the task recoverable,
   const f=await fixture({plan:null});try{
     await f.choose();f.w.ReaderClient.rememberSources=async()=>{throw Error("storage-full");};
     await f.w.document.querySelector("#confirm-import").onclick();
-    assert.equal(f.w.document.querySelector("#selection-step").hidden,false);assert.equal(f.w.document.querySelector("#target-step").hidden,true);
+    assert.equal(f.w.document.querySelector("#selection-step").hidden,false);assert.equal(f.w.document.querySelector("#confirm-import").disabled,true);
     assert.equal(f.state.batchPlan.items.length,1);assert.equal(f.state.batchPlan.items[0].id,"one");
     assert.equal(f.calls.includes("build"),false);assert.match(f.w.document.querySelector("#error").textContent,/temporary storage/);
-    await stepButton(f.w.document,3).onclick();assert.equal(f.w.document.querySelector("#continue-queue").disabled,false);
+    await f.w.document.querySelector("#tasks-toggle").onclick();assert.equal(f.w.document.querySelector("#continue-queue").disabled,false);
   }finally{f.close();}
 });
 
@@ -1003,6 +985,15 @@ test("an accepted job is observed across confirmations, and an ambiguous receipt
 });
 test("the second confirmed batch waits behind the upload without switching or rebuilding the first source",async()=>{
  const rows=['a','b'].map(id=>({id,title:id,group:'unknown'})),gate=deferred(),built=[];const f=await fixture({plan:null,rows,archive:{build:async id=>{built.push(id);if(id==='a')await gate.promise;return {file:{size:12},sha256:'a'.repeat(64),partial:false,losses:{}};}}});const doc=f.w.document;let first,second;
- try{await f.choose([0]);first=doc.querySelector('#confirm-import').onclick();await until(()=>built.includes('a'));const checks=doc.querySelectorAll('#source-rows input');checks[0].click();checks[1].click();checks[1].focus();const node=checks[1];doc.querySelector('#source-rows').scrollTop=17;await stepButton(doc,2).onclick();second=doc.querySelector('#confirm-import').onclick();await until(()=>f.state.batchPlan.items[0].id==='b');assert.equal(doc.querySelector('#selection-step').hidden,false);assert.deepEqual(built,['a']);assert.equal(doc.activeElement,node);assert.equal(doc.querySelector('#source-rows').scrollTop,17);gate.resolve();await Promise.all([first,second]);assert.deepEqual(built,['a','b']);assert.equal(f.state.jobs.length,2);assert.equal(new Set(f.state.jobs.map(j=>j.batch)).size,2);
+ try{await f.choose([0]);first=doc.querySelector('#confirm-import').onclick();await until(()=>built.includes('a'));const checks=doc.querySelectorAll('#source-rows input');checks[0].click();checks[1].click();checks[1].focus();const node=checks[1];doc.querySelector('#source-rows').scrollTop=17;await mappingsVisible(doc);second=doc.querySelector('#confirm-import').onclick();await until(()=>f.state.batchPlan.items[0].id==='b');assert.equal(doc.querySelector('#selection-step').hidden,false);assert.deepEqual(built,['a']);assert.equal(doc.activeElement,node);assert.equal(doc.querySelector('#source-rows').scrollTop,17);gate.resolve();await Promise.all([first,second]);assert.deepEqual(built,['a','b']);assert.equal(f.state.jobs.length,2);assert.equal(new Set(f.state.jobs.map(j=>j.batch)).size,2);
  }finally{gate.resolve();await Promise.all([first,second]);f.close();}
 });
+
+test('one click submits only explicitly mapped and proven existing groups; unresolved selection and search survive',async()=>{
+ const rows=['new','waiting','bound'].map(id=>({id,title:'Synthetic '+id,group:'project:'+id}));const f=await fixture({plan:null,sourceLookup:true,rows,projects:projectRows()});try{
+ const doc=f.w.document;f.backend.status=async(_d,p)=>({conversation_id:p.source_id==='bound'?iid:null});await f.choose([0,1,2]);assert.equal(f.requests.filter(x=>x.path==='sources/status').length,0);
+ selectValue(f.w,'mapping-0',projectA);const filter=doc.querySelector('#chat-query');filter.value='waiting';filter.dispatchEvent(new f.w.Event('input'));
+ const action=doc.querySelector('#confirm-import');await Promise.all([action.onclick(),action.onclick()]);
+ assert.deepEqual(f.state.batchPlan.items.map(i=>[i.id,i.project,i.existing||null]),[['new',projectA,null],['bound',null,iid]]);assert.equal(f.requests.filter(x=>x.path==='sources/status').length,3);assert.equal(f.state.batchMappings[0].targets['project:new'],projectA);assert(!Object.hasOwn(f.state.batchMappings[0].targets,'project:waiting'));
+ assert.equal(filter.value,'waiting');assert.equal(doc.querySelector('#source-rows input').checked,true);assert(doc.querySelector('#tasks-step').hidden);assert.equal(doc.querySelector('#target-mappings [data-group="project:waiting"] select').value,'unset');
+ }finally{f.close();}});

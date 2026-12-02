@@ -44,15 +44,28 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       });
     })().catch(()=>{});return;
   }
-  if(!["batch-tabs","batch-discover","batch-project-names","batch-capture"].includes(m?.kind))return;
+  if(!["batch-recent-source","batch-tabs","batch-discover","batch-project-names","batch-capture"].includes(m?.kind))return;
   (async()=>{
     await ReaderClient.trust;
     if(!await centerPage(s))return {};
+    if(m.kind==="batch-recent-source"){
+      // A source that is not the active tab is safe to choose automatically only
+      // if every candidate in this window attests the same account and workspace.
+      const win=s.tab?.windowId??(await chrome.windows?.getCurrent?.())?.id;
+      if(!Number.isSafeInteger(win))return {};
+      const tabs=(await chrome.tabs.query({windowId:win,url:"https://chatgpt.com/*"})).filter(t=>{try{return ReaderRoutes.eligible(new URL(t.url).pathname);}catch{return false;}});
+      if(!tabs.length||tabs.length>12||!Array.isArray(m.tabs)||m.tabs.length!==tabs.length||tabs.some(t=>!m.tabs.includes(t.id)))return {};
+      const scopes=await Promise.all(tabs.map(t=>chrome.tabs.sendMessage(t.id,{kind:"reader-batch-scope"},{frameId:0}).then(r=>r?.scope,()=>null)));
+      if(scopes.some(v=>typeof v!=="string"||!/^[a-f0-9]{64}$/.test(v))||new Set(scopes).size!==1||!await centerPage(s))return {};
+      return {tab:tabs.sort((a,b)=>(b.lastAccessed||0)-(a.lastAccessed||0))[0].id};
+    }
     if(m.kind==="batch-tabs"){
       const tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
       if(!await centerPage(s))return {};
-      return {tabs:tabs.filter(t=>{try{const u=new URL(t.url);return u.origin==="https://chatgpt.com"&&ReaderRoutes.eligible(u.pathname);}catch{return false;}})
-        .map(t=>({id:t.id,title:String(t.title||"ChatGPT").slice(0,160)}))};
+      const list=tabs.filter(t=>{try{const u=new URL(t.url);return u.origin==="https://chatgpt.com"&&ReaderRoutes.eligible(u.pathname);}catch{return false;}});
+      const win=s.tab?.windowId??(await chrome.windows?.getCurrent?.())?.id;
+      const key="launch-tab:"+win, hint=(await chrome.storage.session.get(key))[key];
+      return {tabs:list.map(t=>({id:t.id,title:String(t.title||"ChatGPT").slice(0,160),sameWindow:t.windowId===win,active:t.active===true,preferred:t.id===hint,lastAccessed:t.lastAccessed||0}))};
     }
     if(m.kind==="batch-discover"){
       if(!Number.isSafeInteger(m.tab))throw Error("source-changed");

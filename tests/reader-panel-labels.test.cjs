@@ -69,3 +69,10 @@ test("failed and cancelled imports go to history without a permanent diagnostic 
     assert.doesNotMatch(w.eval('problem(Error("PRIVATE_CONNECTION_STRING"))'),/PRIVATE/);
   }finally{f.close();}
 });
+
+test('only the newest actionable state appears; polling does not reorder history and resolution removes its notice',async()=>{
+ const f=await fixture();try{const {w,saved}=f,d=w.document;const a={key:'a',device:'device',phase:'reconnect',active:false,changedAt:90},b={key:'b',device:'device',phase:'reconnect',active:false,changedAt:40};saved.jobs=[a,b];
+ await w.eval('renderJobs(true)');assert.equal(d.querySelector('#jobs details').dataset.key,'a');assert.deepEqual([...d.querySelectorAll('#past details')].map(x=>x.dataset.key),['a','b']);
+ assert.equal(w.ReaderProgress.stateTime(a,{percent:99,nextCheckAt:12345},200),90);assert.equal(w.ReaderProgress.stateTime(a,{phase:'done'},200),200);
+ a.phase='done';a.changedAt=200;await w.eval('renderJobs(true)');assert.equal(d.querySelector('#jobs details').dataset.key,'b');b.phase='cancelled';await w.eval('renderJobs(true)');assert.equal(d.querySelector('#jobs').children.length,0);
+ }finally{f.close();}});

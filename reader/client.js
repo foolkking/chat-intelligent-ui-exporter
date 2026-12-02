@@ -42,11 +42,12 @@ globalThis.ReaderClient=(()=>{
   async function pair(action){
     await trust;
     return navigator.locks.request("reader-device",async()=>{
-      if((await storage.get("device")).device)return {connected:true};
       const session=chrome.storage.session, client=chrome.runtime.id;
       let p=(await session.get("pairing")).pairing;
       if(p&&(p.origin!==READER_ORIGIN||Date.now()>=p.until)){await session.remove("pairing");p=null;}
-      if(action==="start"&&!p){
+      const {device}=await storage.get("device");
+      if(device&&action!=="reconnect"&&!p)return {connected:true};
+      if((action==="start"||action==="reconnect")&&!p){
         const label=/Edg\//.test(navigator.userAgent)?"Edge":/Chrome\//.test(navigator.userAgent)?"Chrome":"Chromium";
         const r=await (await call("pair/start",json("POST",{client,device_name:"Chat Reader · "+label}))).json();
         p={origin:READER_ORIGIN,secret:r.device_code,code:r.code,until:Date.now()+r.expires_in*1000,after:Date.now()+5000};
@@ -60,7 +61,13 @@ globalThis.ReaderClient=(()=>{
         await session.set({pairing:{...p,after:Date.now()+5100}});
         let r;try{r=await (await call("pair/poll",json("POST",input))).json();}
         catch(e){if(e.status===410){await session.remove("pairing");return null;}if(e.status!==429)throw e;}
-        if(r?.device_id){await remember(r);await session.remove("pairing");return {connected:true};}
+        if(r?.device_id){
+          if(device&&(device.user!==r.user_id||device.origin!==READER_ORIGIN)){
+            await storage.remove(scopedKeys.filter(k=>k!=="device"));
+          }
+          // Old device-bound receipts keep their original owner. Never replay them
+          // with a new grant; same-account project mappings are account scoped.
+          await remember(r);await session.remove("pairing");return {connected:true};}
       }
       return {code:p.code,until:p.until};
     });

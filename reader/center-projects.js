@@ -14,17 +14,18 @@ globalThis.ReaderProjectRow = function({id,label,name,sample,projects,value,draf
   const to=node("div",null,"mapping-target"),select=node("select");select.id=id;
   const uniqueSame=value=>{const matches=value?projects.filter(p=>p.name===value):[];return matches.length===1?matches[0]:null;};
   let same=uniqueSame(name);
+  if(value===undefined){const first=new Option(L("选择保存位置…","Choose destination…"),"unset");first.disabled=true;select.add(first);}
   select.add(new Option(L("Reader · 未分类","Reader · Unclassified"),""));
   const options=new Map();
   const add=p=>{const option=new Option("",p.id);options.set(p.id,option);select.add(option);};
   if(same)add(same);
   for(const p of projects)if(p!==same)add(p);
-  const available=!value||projects.some(p=>p.id===value);
-  if(!available){
+  const available=value===""||projects.some(p=>p.id===value);
+  if(!available&&value!==undefined){
     const option=new Option(L("项目不可用，请重新选择","Project unavailable — choose again"),"unavailable");
     option.disabled=true;select.add(option);
   }
-  select.value=available?value:"unavailable";
+  select.value=available?value:value===undefined?"unset":"unavailable";
   select.onchange=()=>selectValue(select.value);
   to.append(select);line.dataset.ready=String(available&&!draft);
   let suggestion;

@@ -203,7 +203,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   shadow.addEventListener("pointerdown",e=>e.stopPropagation());
   document.addEventListener("pointerdown",e=>{if(e.target!==host){note.hidden=true;closeMenu();}},{passive:true});
   function mount(){
-    const path=pathId()||projectHome()?location.pathname:"",changed=path!==route;
+    const path=pathId()?location.pathname:"",changed=path!==route;
     if(changed){cancel();revision++;route=path;attempt="";attemptSample=null;busy=false;hint=name="";state="checking";hidden="";closeMenu();note.hidden=true;
       if(watch){watch.disconnect();watch=null;}resetProgress();progressKey=null;redraw="";}
     if(!route||hidden===route){if(host.isConnected)host.remove();surface?.update({hasControl:false});return;}

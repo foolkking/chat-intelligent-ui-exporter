@@ -110,8 +110,8 @@ test("non-ChatGPT toolbar opens native sidePanel synchronously, with fixed cente
   f.sideError();await f.action(2);assert.deepEqual(json(f.created),[{url:base+"center.html"}]);
   const missing=fixture({sidePanel:false});await missing.action(2);assert.deepEqual(json(missing.created),[{url:base+"center.html"}]);
 });
-test("ChatGPT toolbar stays on its source and closing a private frame replies with no private data",async()=>{
-  const f=fixture();await f.action(1);assert.deepEqual(f.created,[]);assert.deepEqual(f.opened,[]);
+test("ChatGPT toolbar opens without relying on an injected source script and closing a private frame replies with no private data",async()=>{
+  const f=fixture();await f.action(1);assert.deepEqual(f.created,[]);assert.deepEqual(json(f.opened),[{windowId:8}]);assert.equal(f.sent.length,0);
   const g=await f.grant();assert.deepEqual(json(await f.send({kind:"frame-close"},g.sender)),{});
   assert.deepEqual(json(f.sent.at(-1)),{tab:1,message:{kind:"reader-collapse"},options:{documentId:"source-doc"}});
 });
@@ -171,7 +171,7 @@ test("batch center rejects foreign/topology forgeries and lists only eligible Ch
     assert.ok(!r?.tabs);assert.equal(f.calls.includes("query"),false);
   }
   const r=await f.send({kind:"batch-tabs"},{id,url:base+"center.html"});
-  assert.deepEqual(json(r),{tabs:[{id:1,title:"ChatGPT"}]});
+  assert.deepEqual(json(r.tabs.map(t=>[t.id,t.title,t.active,t.preferred,t.lastAccessed]).flat()),[1,"ChatGPT",true,false,0]);
 });
 function planFor(f){
   const device={id:"current-device",user:"current-user",origin:"https://reader.example.test"};

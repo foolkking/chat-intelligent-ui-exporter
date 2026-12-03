@@ -58,6 +58,7 @@
   $("source-rows").setAttribute("aria-label",L("来源对话","Source conversations"));
   $("task-filter").setAttribute("aria-label",L("任务状态","Task state"));
   text("tasks-toggle","查看任务","Tasks");text("clear-map","忘记此来源的项目对应关系","Forget this source’s saved destinations");
+  text("destination-options-label","项目管理","Manage projects");
   $("chat-query").placeholder=L("搜索对话…","Find conversations…");$("chat-query").setAttribute("aria-label",$("chat-query").placeholder);
   $("project-query").placeholder=L("查找来源项目…","Find source project…");
   $("pair-reader").href=READER_ORIGIN+"/extension/devices";$("new-project").href=READER_ORIGIN+"/";

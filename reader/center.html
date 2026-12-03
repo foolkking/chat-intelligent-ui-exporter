@@ -14,7 +14,6 @@
     <div id="step-tools">
       <div id="source-tools" hidden><button id="refresh-source" type="button"></button><button id="back-source" type="button"></button></div>
       <button id="selected-count" type="button" aria-pressed="false" hidden></button>
-      <div id="mapping-tools" hidden><label for="target-mode" id="mode-label" class="sr"></label><select id="target-mode"></select></div>
     </div>
   </div>
   <p id="error" role="alert"></p><p id="activity" role="status" aria-live="polite"></p>
@@ -47,13 +46,18 @@
     <h2 id="target-heading" class="sr"></h2>
 
     <section id="targets" hidden>
-      <div id="target-mappings"></div><div class="target-tools"><a id="new-project" target="_blank" rel="noopener noreferrer"></a><button id="reload-projects"></button></div>
+      <div class="target-options">
+      <div id="mapping-tools" hidden><label for="target-mode" id="mode-label" class="sr"></label><select id="target-mode"></select></div>
+      <div id="target-mappings"></div>
+      <details id="destination-options"><summary id="destination-options-label"></summary><div class="target-tools"><a id="new-project" target="_blank" rel="noopener noreferrer"></a><button id="reload-projects"></button><button id="clear-map" type="button"></button></div></details>
+      <button id="check-bindings" type="button"></button><p id="bindings-status" role="status"></p>
+      <p id="append-policy"></p>
+      </div>
       <div class="target-actions">
         <label class="check"><input type="checkbox" id="include-files" checked><span id="include-files-label"></span></label>
         <button id="confirm-import" class="primary" disabled></button>
       </div>
-      <button id="clear-map" type="button"></button><button id="check-bindings" type="button"></button><p id="bindings-status" role="status"></p>
-      <p id="append-policy"></p><p id="confirm-summary"></p>
+      <p id="confirm-summary" role="status"></p>
     </section>
   </section>
   <section id="tasks-step" hidden aria-labelledby="tasks-heading">

@@ -113,3 +113,23 @@ aside label,#mode-label{display:block;font-size:13px;font-weight:600;margin-bott
 #connection:has(>#pair-start[hidden]):has(>#pair-info[hidden]),#saved-state-note:empty,#bindings-status:empty,#confirm-summary:empty{display:none}
 #chat-query{width:100%;margin-block-end:.4rem}#conversation-pane{min-height:0}#clear-map{font-size:.8rem;color:var(--soft-ink)}
 @media(max-height:540px){.center-main{overflow:auto;display:block}.center-main>#selection-step{min-height:11rem;max-height:60dvh}.center-main>#target-step{max-height:none}}
+/* The catalogue keeps the working space. Only mappings scroll; the import
+   action stays reachable, even with many selected source projects. */
+.center-head{padding-block:8px}
+.center-main{padding-block:8px}
+.center-main>#target-step{display:flex;flex-direction:column;overflow:hidden;padding-block:4px;max-height:32dvh}
+#targets{display:flex;flex-direction:column;min-height:0}
+.target-options{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#mapping-tools{display:flex;justify-content:flex-end}
+#target-mappings{margin-top:4px;max-width:none}
+.mapping-row{padding:4px 0;gap:4px 8px}
+.target-actions{flex-shrink:0;max-width:none;margin-top:4px;border-top:1px solid var(--rule);padding-top:4px}
+#targets .target-actions .check{font-size:12px}
+#confirm-summary{flex-shrink:0;margin:2px 0;font-size:12px;font-weight:400}
+#destination-options{font-size:12px}
+#destination-options>summary{min-height:44px;align-content:center;color:var(--accent);width:fit-content}
+#destination-options .target-tools{gap:0 8px}
+#destination-options .target-tools a{display:inline-flex;align-items:center}
+#chat-query{min-height:44px;flex-shrink:0;border:1px solid var(--rule);border-radius:7px;background:var(--inset);padding:6px 10px}
+@media(max-width:660px){.mapping-row{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}.mapping-row>span{display:none}.mapping-row .mapping-target{grid-column:2}.mapping-row:has(.mapping-editor){grid-template-columns:minmax(0,1fr)}.mapping-row:has(.mapping-editor) .mapping-target{grid-column:1}}
+@media(max-height:540px){.center-main>#target-step{overflow:visible;max-height:none}.target-options{overflow:visible;flex-shrink:0}}

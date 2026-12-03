@@ -9,6 +9,11 @@ async function fixture(pairOwner){
 }
 test('two stale reads share one token rotation, preserve device, and both recover',async()=>{const f=await fixture();const replies=await Promise.all([f.client.request('dev','projects'),f.client.request('dev','capabilities')]);assert.deepEqual(replies.map(r=>r.status),[204,204]);assert.equal(f.calls.filter(x=>x.command==='token').length,1);assert.equal(f.local.device.refresh,'new-refresh');});
 test('after renewing access an uncertain write is not sent twice; next independent request works',async()=>{const f=await fixture();await assert.rejects(f.client.request('dev','imports',{method:'POST'}),e=>e.code==='ACCESS_RENEWED');assert.equal(f.calls.filter(x=>x.command==='imports').length,1);assert.equal((await f.client.request('dev','projects')).status,204);});
+test('refreshing against an older Reader clears a prior email instead of inventing one from a display name',async()=>{
+ const f=await fixture();f.local.device.email='prior@example.test';f.local.device.name='display@example.test';
+ await f.client.request('dev','projects');
+ assert.equal(f.local.device.email,null);assert.equal(f.local.device.id,'dev');
+});
 
 test('reconnecting does not revoke an old grant or transfer pending requests across users',async()=>{
  for(const who of ['user','different']){const f=await fixture(who);f.local.jobs=[{device:'dev',key:'pending'}];f.local.batchMappings=[{user:'user',source:'scope'}];

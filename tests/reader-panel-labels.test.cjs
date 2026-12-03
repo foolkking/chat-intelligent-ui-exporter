@@ -3,9 +3,9 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {JSDOM}=require("jsdom");
 const dir=path.join(__dirname,"../reader"),pid="00000000-0000-4000-8000-000000000001";
 async function settle(check){for(let i=0;i<80;i++){if(check())return;await new Promise(r=>setTimeout(r,5));}assert.ok(check());}
-async function fixture(){
+async function fixture(account={}){
   const dom=new JSDOM(fs.readFileSync(path.join(dir,"panel.html"),"utf8"),{url:"https://extension.example.test/panel.html",runScripts:"outside-only",pretendToBeVisual:true}),w=dom.window;
-  const device={id:"device",name:"Test",origin:"https://reader.example.test"};
+  const device={id:"device",user:"synthetic-user",name:"Test",origin:"https://reader.example.test",...account};
   const saved={device,destination:{device:"device",project:null}};
   const items=[{id:"00000000-0000-4000-8000-000000000002",title:"Example",project_id:pid,project_name:pid}];
   const storage={async get(keys){return Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,saved[k]]));},async set(p){Object.assign(saved,p);},async remove(k){delete saved[k];}};
@@ -20,14 +20,31 @@ async function fixture(){
     return {json:async()=>p==="capabilities"?{capture:true,catalog_names:true,context_settings:true}:
       p==="projects"?[{id:pid,name:pid}]:p==="context/options"?{attachments:"include",continuation:"auto"}:{items,has_more:false}};
   }};
+  let onChanged;
   w.chrome={runtime:{getURL:f=>"chrome-extension://test/"+f,sendMessage:async()=>({ok:true})},
-    storage:{local:storage,onChanged:{addListener(){}}}};
+    storage:{local:storage,onChanged:{addListener(listener){onChanged=listener;}}}};
   w.eval(["routes.js","glyphs.js","progress.js","panel-export.js","panel-jobs.js","panel.js"]
     .map(n=>fs.readFileSync(path.join(dir,n),"utf8")).join("\n"));
   try{await settle(()=>w.document.querySelector("#rows").children.length===1);}
   catch(e){const message=w.document.querySelector("#boot-status").textContent+" "+w.document.querySelector("#status").textContent;w.close();throw Error(message,{cause:e});}
-  return {w,items,saved,requests,close:()=>w.close()};
+  return {w,items,saved,requests,changed:(...args)=>onChanged(...args),close:()=>w.close()};
 }
+test("settings show only the verified email; same-device grant refresh updates it without losing the current form",async()=>{
+  const f=await fixture({name:"Administrator",email:"reader@example.test"});try{
+    const d=f.w.document;assert.equal(d.querySelector("#identity").textContent,"reader@example.test");
+    assert.equal(d.querySelector("#settings-instance").textContent,"reader.example.test");
+    d.querySelector("#text-only").checked=true;
+    f.changed({device:{newValue:{...f.saved.device,email:"renamed@example.test"}}},"local");
+    assert.equal(d.querySelector("#identity").textContent,"renamed@example.test");
+    assert.equal(d.querySelector("#text-only").checked,true);
+    assert.ok(d.querySelector("#auth-action").closest(".settings-group").contains(d.querySelector("#disconnect")));
+  }finally{f.close();}
+});
+test("an old server without email does not present an email-shaped display name as verified identity",async()=>{
+  const f=await fixture({name:"arbitrary@example.test"});try{
+    assert.equal(f.w.document.querySelector("#identity").textContent,"Connected");
+  }finally{f.close();}
+});
 test("library and settings display a missing project name without treating it as unclassified or exposing its ID",async()=>{
   const f=await fixture();try{
     const d=f.w.document;

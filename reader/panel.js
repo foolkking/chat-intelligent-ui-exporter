@@ -27,6 +27,7 @@ setText("disconnect","断开此设备","Disconnect this device");setText("target
 setText("share-label-copy","在 ChatGPT 页内显示此项目名称","Show this project name on the ChatGPT page");
 setText("source-lookup-copy","也自动查找其他对话的已存版本（向 Reader 发送对话标识）","Also check other chats for saved versions (send their IDs to Reader)");
 setText("choose","确认","Confirm");setText("destination-needed","选择新对话的保存位置","Choose where new conversations are saved");
+$("settings-instance").textContent=new URL(READER_ORIGIN).host;
 setText("boot-retry","重新读取资料","Retry loading library");
 setText("more","加载更多","Load more");$("instance").textContent=READER_ORIGIN;
 $("q").placeholder=L("搜索对话标题或项目名…","Search titles or projects…");$("q").setAttribute("aria-label",$("q").placeholder);
@@ -201,6 +202,11 @@ function restoreDialogOwner(dialog,opener){
 }
 $("settings").onclose=()=>restoreDialogOwner($("settings"),settingsOwner?.hidden?$("settings-label"):settingsOwner);
 const observeTasks=()=>chrome.runtime.sendMessage({kind:"observe-tasks"}).catch(()=>{});
+function renderIdentity(){
+  // Display names (even email-shaped ones) are not verified email addresses.
+  const email=typeof device?.email==="string"?device.email.trim():"";
+  $("identity").textContent=device?(email||L("已连接","Connected")):L("未连接","Not connected");
+}
 $("history-link").onclick=async()=>{historyOwner=$("history-link");await renderJobs(true);$("history").showModal();void observeTasks();};
 $("history").onclose=()=>restoreDialogOwner($("history"),historyOwner?.isConnected?historyOwner:$("settings-label"));
 async function init(retry=false){
@@ -209,7 +215,7 @@ async function init(retry=false){
   const retryButton=$("boot-retry");
   try{
   await ReaderClient.trust;({device}=await storage.get("device"));$("pair").hidden=!!device;$("settings-label").hidden=false;
-  $("identity").textContent=(device?device.name:L("未连接","Not connected"))+" · "+READER_ORIGIN;
+  renderIdentity();$("auth-status").textContent="";
   $("auth-action").textContent=device?L("重新连接","Reconnect"):L("连接 Reader","Connect to Reader");
   $("disconnect").hidden=$("history-link").hidden=$("mapping-settings").hidden=!device;
   $("boot").hidden=!device;$("library").hidden=$("dest").hidden=$("choose").disabled=true;if(!device){await showPair("status");return;}
@@ -234,7 +240,7 @@ async function init(retry=false){
     $("boot").hidden=retryButton.hidden=false;$("boot-status").textContent=e.status===404?
       L("此 Reader 未提供插件资料接口。请核对服务器版本和实例策略。","The extension catalog is unavailable on this Reader. Check the server version and its policy."):problem(e);
     $("pair").hidden=!!device&&e.status!==401;$("settings-label").hidden=false;
-    if(e.status===401){$("identity").textContent=L("授权已失效","Authorization expired")+" · "+READER_ORIGIN;$("connect").hidden=false;}
+    if(e.status===401){$("auth-status").textContent=L("授权已失效，请重新连接。","Authorization expired. Reconnect to continue.");$("connect").hidden=false;}
   }
 }
 $("boot-retry").onclick=()=>run($("boot-retry"),()=>init(true));
@@ -289,6 +295,7 @@ $("q").oncompositionstart=()=>{composing=true;clearTimeout(timer);epoch++;catalo
 function schedule(){if(composing)return;clearTimeout(timer);epoch++;catalogController?.abort();timer=setTimeout(()=>load(true),180);}
 $("q").oninput=schedule;$("search").onsubmit=e=>{e.preventDefault();if(!composing)load(true);};
 $("filter").onchange=$("view").onchange=()=>load(true);$("more").onclick=()=>run($("more"),()=>load(false));
-chrome.storage.onChanged.addListener((c,area)=>{if(area!=="local")return;if(c.device&&c.device.newValue?.id!==device?.id){catalogController?.abort();epoch++;projects=[];caps={};$("mapping-editor").replaceChildren();$("jobs").replaceChildren();$("past").replaceChildren();void init().catch(showError);return;}
+chrome.storage.onChanged.addListener((c,area)=>{if(area!=="local")return;if(c.device&&(c.device.newValue?.id!==device?.id||c.device.newValue?.user!==device?.user||c.device.newValue?.origin!==device?.origin)){catalogController?.abort();epoch++;projects=[];caps={};$("mapping-editor").replaceChildren();$("jobs").replaceChildren();$("past").replaceChildren();void init().catch(showError);return;}
+  if(c.device){device=c.device.newValue;renderIdentity();}
   if(c.jobs||c.exportJob||c.seenWarnings)renderJobs().catch(showError);});
 init().catch(showError);setInterval(pollExport,1600);

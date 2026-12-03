@@ -61,7 +61,7 @@ dialog{background:var(--raised);color:var(--ink);border:1px solid var(--rule);pa
 dialog::backdrop{background:rgb(20 25 20/.27)}dialog h2{margin:0;font-size:16px}dialog header .icon{margin-right:-6px}
 dialog form{border-block:1px solid var(--rule);padding:12px 0 7px}#target-label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:12px;color:var(--soft-ink)}.check input{accent-color:var(--accent)}
-#history-link,#disconnect{justify-content:start;width:100%;text-align:start}#disconnect{color:var(--soft-ink)}
+#history-link{justify-content:start;width:100%;text-align:start}#disconnect{color:var(--soft-ink)}
 #error:not(:empty),.dialog-error:not(:empty){border-inline-start:2px solid var(--error);padding:4px 8px;color:var(--error);overflow-wrap:anywhere}
 .sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 [hidden]{display:none!important}
@@ -69,3 +69,20 @@ dialog form{border-block:1px solid var(--rule);padding:12px 0 7px}#target-label{
 dialog h3{margin:14px 0 4px;font-size:14px}#manage-devices,#pair-reader{display:inline-flex;align-items:center;min-height:44px}
 #ai-status{font-size:12px;color:var(--soft-ink)}.mast>div{display:flex;align-items:center}
 @media(forced-colors:active){.icon,button,select,#q{outline-color:Highlight}.job,.notice,#row-menu{border:1px solid CanvasText}}
+/* Settings follow the job: account + recovery, then saving preferences. */
+#settings{width:min(420px,calc(100% - 20px))}
+#settings>header{position:sticky;top:-12px;z-index:1;background:var(--raised);padding-block:4px;border-bottom:1px solid var(--rule)}
+.settings-group{padding-block:8px;border-bottom:1px solid var(--rule)}
+.settings-group h3{font-size:13px;color:var(--soft-ink);margin:4px 0}
+#identity{font-size:14px;font-weight:600;color:var(--ink);margin:8px 0 0}
+#settings-instance{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:2px 0 4px}
+#auth-status{font-size:13px;color:var(--warn);margin:4px 0}#auth-status:empty{display:none}
+.settings-actions{display:flex;flex-wrap:wrap;gap:0 4px;align-items:center}
+.settings-actions :is(button,a){font-size:12px;min-height:44px;padding:4px 8px;text-align:start}
+#settings form{border:0;padding:4px 0}
+#settings .check{align-items:flex-start;padding-block:10px;min-height:44px}
+#settings .check input{flex:none;margin-top:3px}
+#settings #ai-options{padding-block:8px;border-bottom:1px solid var(--rule)}
+#settings #ai-options>summary{min-height:44px;align-content:center;font-size:13px}
+#settings #mapping-editor>.line{padding-block:6px;border-top:1px solid var(--rule)}
+#settings #mapping-editor label{flex-basis:100%;font-size:12px;overflow-wrap:anywhere}

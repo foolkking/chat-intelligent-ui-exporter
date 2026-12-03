@@ -23,7 +23,8 @@ globalThis.ReaderClient=(()=>{
   }
   const json=(method,data)=>({method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
   async function remember(body){
-    await storage.set({device:{origin:READER_ORIGIN,id:body.device_id,user:body.user_id,name:body.account,refresh:body.refresh_token}});
+    await storage.set({device:{origin:READER_ORIGIN,id:body.device_id,user:body.user_id,name:body.account,
+      email:typeof body.email==="string"?body.email:null,refresh:body.refresh_token}});
     await chrome.storage.session.set({access:{origin:READER_ORIGIN,token:body.access_token,device:body.device_id,until:Date.now()+body.expires_in*1000-15000}});
   }
   async function connect(){

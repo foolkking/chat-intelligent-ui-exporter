@@ -21,19 +21,22 @@
 </main>
 <dialog id="settings" aria-labelledby="settings-heading">
   <header><h2 id="settings-heading"></h2><button class="icon dismiss"></button></header>
-  <h3 id="auth-heading"></h3><p id="identity"></p><a id="manage-devices" target="_blank" rel="noopener noreferrer"></a>
-  <h3 id="import-heading"></h3>
+  <section class="settings-group" aria-labelledby="auth-heading">
+  <h3 id="auth-heading"></h3><p id="identity"></p><p id="settings-instance"></p><p id="auth-status" role="status"></p>
+  <div class="settings-actions"><button id="auth-action" class="text-action"></button><a id="manage-devices" target="_blank" rel="noopener noreferrer"></a><button id="disconnect" class="text-action"></button></div>
+  </section>
+  <section class="settings-group" aria-labelledby="import-heading"><h3 id="import-heading"></h3>
   <form id="dest" hidden><label for="target" id="target-label"></label><div class="line"><select id="target"></select><button id="choose" class="primary" disabled></button></div>
     <label class="check"><input type="checkbox" id="share-label"><span id="share-label-copy"></span></label>
     <label class="check"><input type="checkbox" id="text-only"><span id="text-only-copy"></span></label></form>
   <label class="check" id="source-lookup-setting" hidden><input type="checkbox" id="source-lookup"><span id="source-lookup-copy"></span></label>
+  <button id="mapping-settings" class="text-action"></button>
+  <div id="mapping-editor" hidden aria-live="polite"></div></section>
   <details id="ai-options" hidden><summary id="ai-heading"></summary>
     <label class="check"><input type="checkbox" id="ai-files"><span id="ai-files-copy"></span></label>
     <label class="check"><input type="checkbox" id="ai-handoff"><span id="ai-handoff-copy"></span></label>
     <button id="ai-save" class="text-action"></button><span id="ai-status" role="status"></span></details>
-  <button id="auth-action" class="text-action"></button><button id="mapping-settings" class="text-action"></button>
-  <div id="mapping-editor" hidden aria-live="polite"></div>
-  <button id="history-link" class="text-action"></button><button id="disconnect" class="text-action"></button>
+  <button id="history-link" class="text-action"></button>
 </dialog>
 <dialog id="history" aria-labelledby="history-heading"><header><h2 id="history-heading"></h2><button class="icon dismiss"></button></header><div id="past"></div></dialog>
 <div id="row-menu" popover="auto" aria-label="Conversation actions"></div>

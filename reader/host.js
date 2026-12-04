@@ -384,9 +384,12 @@ chrome.runtime.onConnect.addListener(port=>{
   const sender=port.sender,u=new URL(sender.url);
   if(!sender.tab||sender.frameId!==0||u.origin!=="https://chatgpt.com")return;
   let key=crypto.randomUUID(),t,dir,archive,current,assetPath,meta,count=0,finished=false,working=false,closed=false,report,writing=false,assetIndex=0;
+  let staticAbort,pendingStatic=null,staticInput=null;
   captures.set(port,()=>t?.device);
   const assets=new Map(),usedAssets=new Set();let lastSelectedUser=null,delivered=false,noticed=false,sourceStop,stopped;
   async function clean(reason,error){
+    staticAbort?.abort();
+    staticInput=null;
     try{await report?.close();}catch(problem){error||=problem;}
     await Promise.allSettled([archive,current].filter(Boolean).map(w=>w.abort()));
     if(!delivered||t&&await rpc("device")!==t.device)await erase(key);live.delete(key);
@@ -399,19 +402,21 @@ chrome.runtime.onConnect.addListener(port=>{
     }
   }
   const finishStop=()=>stopped||=(async()=>{finished=true;await clean();try{port.postMessage({op:"source-stopped"});}catch{}})();
-  port.onDisconnect.addListener(()=>{closed=true;captures.delete(port);if(!working&&!finished)void (sourceStop?finishStop():clean()).catch(()=>{});});
+  port.onDisconnect.addListener(()=>{closed=true;staticAbort?.abort();captures.delete(port);if(!working&&!finished)void (sourceStop?finishStop():clean()).catch(()=>{});});
   port.onMessage.addListener(async m=>{
     if(m.op==="observe"){if(report&&!delivered&&!closed)report.update(m.step);return;}
     if(m.op==="source-stop"){
       if(closed&&!sourceStop)return; // Do not replace a host-originated terminal failure.
       if(finished||delivered){try{port.postMessage({op:"source-stopped"});}catch{}return;}
       if(!t&&!working)return;
-      sourceStop??=ReaderProgress.sourceDiagnostic(m.diagnostic,report?.stage||"source");closed=true;
+      sourceStop??=ReaderProgress.sourceDiagnostic(m.diagnostic,report?.stage||"source");closed=true;staticAbort?.abort();
       if(!working)await finishStop();return;
     }
     if(closed)return;
     if(working||finished){port.disconnect();return;}working=true;
+    let response;
     try{
+      if(staticInput&&!["static-data","static"].includes(m.op))throw Error("Incomplete static input");
       if(!t){
         if(m.op!=="hello")throw Error("Capture not authorized.");
         t=await rpc("ticket",{ticket:port.name.slice(7),tab:sender.tab.id,doc:sender.documentId});
@@ -434,6 +439,33 @@ chrome.runtime.onConnect.addListener(port=>{
         }
         meta={id:m.id,title:String(m.title).slice(0,512),lineage:m.lineage,excerpt:t.mode==="append"};
         archive=await ReaderArchive.writer(dir,meta);
+      }else if(m.op==="static-open"&&meta&&!current&&!writing&&!pendingStatic&&!staticInput&&typeof m.id==="string"&&/^[\w-]{1,128}$/.test(m.id)){
+        staticInput={id:m.id,parts:[]};
+      }else if(m.op==="static-data"&&staticInput&&typeof m.value==="string"&&m.value.length<=65536){
+        staticInput.parts.push(m.value);
+      }else if(m.op==="static"&&staticInput){
+        // This capability is available only on the already authorized source
+        // port, after a verified header. There is no web-page render RPC.
+        // Input stays in memory only and is never an archive/OPFS member.
+        const id=staticInput.id,input=JSON.parse(staticInput.parts.join(""));staticInput=null;
+        if(!input.dil||typeof input.dil!=="object")throw Error("Invalid static input");
+        staticAbort??=new AbortController();
+        const value=await ReaderStatic.capture({id,dil:input.dil,contentReferences:input.contentReferences},{
+          textOnly:t.textOnly===true,signal:staticAbort.signal,store:async(path,bytes)=>{
+            if(assets.has(path))throw Error("Duplicate static asset");
+            const handle=await dir.getFileHandle("asset-"+assetIndex++,{create:true}),w=await handle.createWritable();
+            try{await w.write(bytes);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}
+            assets.set(path,handle);
+          }});
+        staticAbort.signal.throwIfAborted();pendingStatic={id,assets:value.assets};
+        // Recovered prose can be longer than the fallback or compiled program.
+        // Keep the return direction bounded too, without truncating the text.
+        for(let pos=0;pos<value.body.length;){
+          staticAbort.signal.throwIfAborted();let end=Math.min(value.body.length,pos+65536);
+          if(end<value.body.length&&/[\ud800-\udbff]/.test(value.body[end-1]))end--;
+          port.postMessage({op:"static-text",value:value.body.slice(pos,end)});pos=end;
+        }
+        const {body,...metadata}=value;response={static:metadata};
       }else if(m.op==="asset"&&meta&&!current&&!writing&&typeof m.path==="string"&&/^assets\/[\p{L}\p{N}_.-]{1,200}$/u.test(m.path)&&!assets.has(m.path)){
         assetPath=m.path;const handle=await dir.getFileHandle("asset-"+assetIndex++,{create:true});assets.set(assetPath,handle);current=await handle.createWritable();
       }else if(m.op==="chunk"&&current&&typeof m.data==="string"&&m.data.length<=262144){
@@ -444,6 +476,7 @@ chrome.runtime.onConnect.addListener(port=>{
       }else if(m.op==="endAsset"&&current){await current.close();current=null;
       }else if(m.op==="message-start"&&meta&&!current&&!writing){
         const row=m.row;if(!row||!Array.isArray(row.assets)||row.assets.some(p=>!assets.has(p)))throw Error("Invalid source message");
+        if(pendingStatic&&(pendingStatic.id!==row.id||pendingStatic.assets.some(p=>!row.assets.includes(p))))throw Error("Unbound static preview");
         // Only the worker's one-use capability-bound ticket enables the range
         // contract. Never accept this permission from a source-page message.
         if(t.mode==="append"&&t.extendedSelection!==true&&count>=250)throw Error("Select up to 250 messages for one reviewed append.");
@@ -453,10 +486,10 @@ chrome.runtime.onConnect.addListener(port=>{
           if(row.role==="user")lastSelectedUser=row.id;
           for(const path of row.assets)usedAssets.add(path);
         }
-        await archive.begin(row);writing=true;
+        await archive.begin(row);writing=true;pendingStatic=null;
       }else if(m.op==="text"&&writing&&typeof m.value==="string"&&m.value.length<=65536){await archive.text(m.value);
       }else if(m.op==="message-end"&&writing){await archive.end();writing=false;count++;
-      }else if(m.op==="finish"&&meta&&count&&!current&&!writing){
+      }else if(m.op==="finish"&&meta&&count&&!current&&!writing&&!pendingStatic){
         if(!Array.isArray(m.images)||m.images.some(p=>!assets.has(p)))throw Error("Invalid image reference");
         if(t.mode==="append"&&usedAssets.size!==assets.size)throw Error("Only selected resources can be sent");
         meta.partial=!!m.partial;meta.images=m.images;report.update({stage:"package",done:0});
@@ -476,7 +509,7 @@ chrome.runtime.onConnect.addListener(port=>{
         finally{live.delete(key);}
         finished=true;await report.close();
       }else throw Error("Invalid transfer sequence");
-      if(!closed)port.postMessage({ok:true});
+      if(!closed)port.postMessage({ok:true,...response});
     }catch(e){const quota=e.name==="QuotaExceededError";if(!closed)port.postMessage({error:quota?(navigator.language.startsWith("zh")?"浏览器临时空间不足。":"Browser temporary storage is full."):e.message});closed=true;await clean(quota?"quota":null,e);port.disconnect();}
     finally{working=false;if(sourceStop)await finishStop();else if(closed&&!finished)await clean();}
   });

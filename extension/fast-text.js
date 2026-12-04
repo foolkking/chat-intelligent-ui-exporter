@@ -133,6 +133,10 @@
     const url = u => String(u).replace(/[()\s<>]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
     const link = (label, u) => `[${String(label).replace(/([[\]])/g, '\\$1')}](${url(u)})`;
     const render = r => {
+      if(r?.category==='learning_block'&&(typeof r.data?.matched_type==='string'||r.data?.content_is_placeholder===true||r.data?.widget_type==='learning_viz')){
+        const formula=r.data.content_type==='canonical_formula'&&typeof r.data.content==='string'?`\n\n$$\n${r.data.content}\n$$`:'';
+        return `[Interactive visualization${typeof r.data.matched_type==='string'?': '+r.data.matched_type.replace(/[\r\n\[\]]/g,' '):''}]${formula}`;
+      }
       const items = Array.isArray(r.items) ? r.items.filter(i => typeof i?.url === 'string') : [];
       if (items.length) return t('md.cite', items.map(i => link(i.attribution || i.title || i.url, i.url)).join(t('list.sep')));
       if (typeof r.alt === 'string' && r.alt.trim()) return r.alt;
@@ -220,6 +224,10 @@
       const text = textOf(message, warnings,()=>{imageWarnings++;});
       const source = message.metadata?.model_dil_v2 ? text : applyReferences(text, message.metadata?.content_references);
       const normalized = normalizeText(source);
+      const nativeWidgets=(Array.isArray(message.metadata?.content_references)?message.metadata.content_references:[]).flatMap((r,index)=>
+        r?.category==='learning_block'&&(typeof r.data?.matched_type==='string'||r.data?.content_is_placeholder===true||r.data?.widget_type==='learning_viz')?
+          [{index,kind:typeof r.data.matched_type==='string'?r.data.matched_type:''}]:[]);
+      if(nativeWidgets.length)normalized.nativeWidgets=nativeWidgets;
       // The same text with prose HTML escaped, for the generic Markdown profile (the panel picks one).
       normalized.mdEscaped = source.includes('<') ? normalizeText(source, {escapeHtml:true}).md : normalized.md;
       if (message.metadata?.model_dil_v2) {
@@ -251,6 +259,11 @@
       if (!normalized.md.trim() && needsAssets) {
         normalized.md = `> ${t('md.needsImages')}`;
         normalized.mdEscaped = normalized.md;
+      }
+      // Some compiled-only cards have no prose at all. Preserve their verified
+      // message identity so the save-only renderer can recover their image/text.
+      if (!normalized.md.trim() && normalized.dil) {
+        normalized.md = '[Interactive content unavailable]';normalized.mdEscaped = normalized.md;
       }
       const md = normalized.md;
       // The time and model are shown in the sidebar and, when asked, written into the Markdown.

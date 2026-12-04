@@ -3,7 +3,7 @@ const HOST="host.html";
 async function host(){
   return navigator.locks.request("reader-host",async()=>{
     if(!(await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[chrome.runtime.getURL(HOST)]})).length)
-      await chrome.offscreen.createDocument({url:HOST,reasons:["BLOBS"],justification:"Bounded temporary ZIP transfer for an explicitly selected conversation and private Context downloads."});
+      await chrome.offscreen.createDocument({url:HOST,reasons:["BLOBS","IFRAME_SCRIPTING","WORKERS"],justification:"Selected conversation ZIP transfer and isolated static card rendering; no background page capture."});
   });
 }
 async function observeReceipts(device,key,force=false){

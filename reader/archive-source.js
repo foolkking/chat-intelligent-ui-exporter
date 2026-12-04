@@ -86,7 +86,26 @@ globalThis.ReaderLocalArchive=(()=>{
       const losses={files:0,interactions:0,links:0},writer=await ReaderArchive.writer(output,meta),missing=new Set();let count=0,fileCount=0,unidentified=false;
       try{
         for await(const m of data.rows()){
-          guard();const visible=ReaderVisible(m,FastTextExporter),paths=new Set();let body=visible.body;
+          guard();let visible=ReaderVisible(m,FastTextExporter);const paths=new Set();
+          if(m.dil){
+            if(!globalThis.ReaderStatic)visible={...visible,missing:true};
+            else{
+              const value=await ReaderStatic.capture(m,{textOnly:!attachments,check:guard,store:async(path,bytes)=>{
+                const handle=await output.getFileHandle("static-"+(++fileCount),{create:true}),w=await handle.createWritable();
+                try{await w.write(bytes);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}
+                assets.set(path,handle);
+                progress({stage:"asset",files:fileCount,done:bytes.length,total:bytes.length});
+              }});
+              guard();visible={body:FastTextExporter.normalizeText(value.body,{escapeHtml:true}).md,missing:value.missing};
+              for(const path of value.assets){paths.add(path);images.add(path);}
+            }
+          }
+          let body=visible.body;
+          if(attachments&&m.nativeWidgets?.length){
+            // An official data export names these demos but carries no rendered
+            // frames. A local build must not pretend it recovered their image.
+            visible.missing=true;body+="\n\n[Interactive visualization unavailable]";
+          }
           const refs=new Map();
           for(const a of m.images||[])refs.set("asset:"+a.fileId,{ref:a.fileId,image:true});
           for(const a of m.attachments||[])refs.set("attachment:"+a.fileId,{ref:a.fileId,name:a.name});

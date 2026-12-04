@@ -378,7 +378,7 @@
   const CARD_CSS = `.dil-root{display:block;width:700px;padding:10px;box-sizing:border-box;font:16px/26px -apple-system,"Segoe UI",__CJK__,system-ui,sans-serif;color:#0d0d0d;background:#fff}
 .dil-root *{box-sizing:border-box;overflow-wrap:anywhere}.dil-root p{margin:0}
 .card{display:flex;flex-direction:column;gap:12px;border:1px solid rgba(13,13,13,.1);border-radius:16px;padding:12px;background:#fff}
-.box{display:flex;flex-direction:column;min-width:0}.box.dir-row{flex-direction:row}.row{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0}
+.box{display:flex;flex-direction:column;min-width:0}.box.dir-row{flex-direction:row}.row{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0}.row.dir-col{flex-direction:column;align-items:stretch}
 .grid{display:grid;gap:8px}[data-fill]{align-self:stretch}.grid-item{display:flex;flex-direction:column;min-width:0}.grid-item>*{flex:1 1 auto}
 .fs-2xs{font-size:11px;line-height:14px}.fs-xs{font-size:12px;line-height:16px}.fs-sm{font-size:14px;line-height:20px}.fs-md{font-size:16px;line-height:26px}.fs-lg{font-size:18px;line-height:28px}.fs-xl{font-size:20px;line-height:28px}
 .fw-regular{font-weight:400}.fw-medium{font-weight:500}.fw-semibold{font-weight:600}.fw-bold{font-weight:700}
@@ -578,7 +578,9 @@ code{font-family:ui-monospace,Consolas,monospace;background:#f3f3f3;border-radiu
         case 'box': case 'row': case 'grid': case 'grid-item': {
           // An empty box is a bar segment or swatch: fill the row's height.
           const fill = !(node.children || []).some(c => c != null && c !== false && c !== '') && p.height == null ? ' data-fill="1"' : '';
-          return `<div class="${node.type}"${fill}${boxStyle(p)}>${kids({...ctx, inline:false})}</div>`;
+          // Upstream 9c1a0aa: honor horizontal boxes / vertical rows in PNGs.
+          const dir = String(p.direction ?? '').toLowerCase(), turn = node.type === 'row' ? (/^(col|column|vertical)$/.test(dir) ? ' dir-col' : '') : node.type === 'box' && /^(row|horizontal)$/.test(dir) ? ' dir-row' : '';
+          return `<div class="${node.type}${turn}"${fill}${boxStyle(p)}>${kids({...ctx, inline:false})}</div>`;
         }
         case 'table': return `<table class="tbl"><tbody>${kids()}</tbody></table>`;
         case 'table-row': return `<tr>${kids()}</tr>`;
@@ -1125,7 +1127,7 @@ a.link{color:#2964aa}a.img-link{display:contents}.cite a{color:inherit;text-deco
   }
   // Browser only (sandbox page): lays the card out offscreen and rasterizes it
   // through an SVG foreignObject. The ChatGPT page is never scrolled or captured.
-  async function snapshotPng(tree, doc, {scale = 2, waitFonts = true} = {}) {
+  async function snapshotPng(tree, doc, {scale = 2, waitFonts = true, maxPixels = Infinity} = {}) {
     const now = () => doc.defaultView.performance.now(), started = now();
     const html = `<div class="dil-root">${toHtml(tree)}</div>`;
     const host = doc.createElement('div');
@@ -1143,6 +1145,9 @@ a.link{color:#2964aa}a.img-link{display:contents}.cite a{color:inherit;text-deco
       // A background tab may not lay the frame out at all; never emit a blank image.
       if (!(rect.width > 0 && rect.height > 0)) throw Error(t('dil.e.layout'));
       const width = Math.min(Math.ceil(rect.width), Math.ceil(right) + 10), height = Math.ceil(rect.height);
+      // Callers with a bounded capture budget keep text and report a missing
+      // preview rather than allocating an enormous canvas or cropping silently.
+      if (width * height * scale * scale > maxPixels) throw Error(t('dil.e.image'));
       const laidOut = now();
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject x="0" y="0" width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml"><style>${cardCss()}</style>${html}</div></foreignObject></svg>`;
       // onload rather than image.decode(): decode() waits for a rendering
@@ -1220,6 +1225,9 @@ a.link{color:#2964aa}a.img-link{display:contents}.cite a{color:inherit;text-deco
   // WebGL keeps its frames readable; after a short wait the page is drawn into a
   // PNG (canvases swapped for their pixels) and posted to the parent with a nonce.
   const APPBLOCK_CAPTURE = String(function capture(nonce, wait, maxWidth, maxHeight) {
+    let incomplete = false;
+    addEventListener('securitypolicyviolation', () => {incomplete = true;});
+    addEventListener('error', () => {incomplete = true;}, true);
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, options) {
       return getContext.call(this, type, /webgl/i.test(String(type)) ? Object.assign({}, options, {preserveDrawingBuffer:true}) : options);
@@ -1247,18 +1255,21 @@ a.link{color:#2964aa}a.img-link{display:contents}.cite a{color:inherit;text-deco
         await new Promise((ok, no) => {image.onload = ok;image.onerror = () => no(Error(t('dil.e.previewSvg')));image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;});
         const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
         canvas.width = width * 2;canvas.height = height * 2;ctx.scale(2, 2);ctx.fillStyle = bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#fff';ctx.fillRect(0, 0, width, height);ctx.drawImage(image, 0, 0);
-        send({png:canvas.toDataURL('image/png'), width, height});
+        send({png:canvas.toDataURL('image/png'), width, height, text:document.body.innerText, cropped:bottom + 8 > maxHeight || doc.scrollWidth > maxWidth, incomplete});
       } catch (e) {send({error:String(e && e.message || e)});}
     }, wait));
   });
   // The AppBlock page with the capture script placed before any of its own scripts.
-  function appBlockCaptureHtml(block, nonce, {wait = 900, maxWidth = 700, maxHeight = 1400} = {}) {
-    const script = `<script>(${APPBLOCK_CAPTURE})(${JSON.stringify(nonce)},${Number(wait)},${Number(maxWidth)},${Number(maxHeight)});</script>`;
+  function appBlockCaptureHtml(block, nonce, {wait = 900, maxWidth = 700, maxHeight = 1400, staticOnly = false} = {}) {
+    // Reader's static-only caller additionally supplies script-free HTML. Its
+    // nested policy allows just this capture harness, never source-authored JS.
+    const policy = staticOnly ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${escapeHtml(nonce)}'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">` : '';
+    const script = `${policy}<script${staticOnly ? ` nonce="${escapeHtml(nonce)}"` : ''}>(${APPBLOCK_CAPTURE})(${JSON.stringify(nonce)},${Number(wait)},${Number(maxWidth)},${Number(maxHeight)});</script>`;
     const html = standaloneHtml(block);
     return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + script) : script + html;
   }
   // Sandbox side: renders the AppBlock in a nested sandboxed frame and returns its PNG.
-  function appBlockPreview(block, doc, {timeout = 5000, wait = 900, frameHeight = 480} = {}) {
+  function appBlockPreview(block, doc, {timeout = 5000, wait = 900, frameHeight = 480, staticOnly = false} = {}) {
     const view = doc.defaultView, nonce = `ab-${Math.random().toString(36).slice(2)}`;
     const frame = doc.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
@@ -1268,13 +1279,13 @@ a.link{color:#2964aa}a.img-link{display:contents}.cite a{color:inherit;text-deco
       const onMessage = event => {if (event.source !== frame.contentWindow || event.data?.nonce !== nonce) return;event.data.error ? finish(reject, Error(event.data.error)) : finish(resolve, event.data);};
       const timer = setTimeout(() => finish(reject, Error(t('dil.e.previewTimeout'))), timeout);
       view.addEventListener('message', onMessage);
-      frame.srcdoc = appBlockCaptureHtml(block, nonce, {wait});
+      frame.srcdoc = appBlockCaptureHtml(block, nonce, {wait,staticOnly});
       doc.body.append(frame);
-    }).then(({png, width, height}) => {
+    }).then(({png, width, height, text, cropped, incomplete}) => {
       const binary = view.atob(String(png).split(',')[1] || ''), bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       if (!bytes.length) throw Error(t('dil.e.previewEmpty'));
-      return {png:bytes.buffer, width, height};
+      return {png:bytes.buffer, width, height, text, cropped, incomplete};
     });
   }
   // Content-script side: evaluates through the sandbox page over a private port.

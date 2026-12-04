@@ -15,9 +15,15 @@
     const interrupted=()=>problem("CAPTURE_INTERRUPTED","Reader connection closed");
     port.onDisconnect.addListener(()=>{dead=true;ack?.();onDisconnect();pending?.reject(interrupted());});
     port.onMessage.addListener(m=>{if(m.op==="source-stopped"){ack?.();return;}if(m.op==="progress"){onProgress(m.step);return;}
-      if(pending){const p=pending;pending=null;m.error?p.reject(Error(m.error)):p.resolve(m);}});
+      if(m.op==="static-text"){
+        if(pending?.op!=="static"||typeof m.value!=="string"||m.value.length>65536){port.disconnect();return;}
+        pending.parts.push(m.value);return;
+      }
+      if(pending){const p=pending;pending=null;
+        if(p.op==="static"&&m.static)m.static.body=p.parts.join("");
+        m.error?p.reject(Error(m.error)):p.resolve(m);}});
     return {observe:step=>{if(!dead&&!stopping)try{port.postMessage({op:"observe",step});}catch{/* Disconnected host retains its last delivered sample. */}},
-      send:m=>new Promise((resolve,reject)=>{if(dead||pending||stopping)return reject(interrupted());pending={resolve,reject};port.postMessage(m)}),
+      send:m=>new Promise((resolve,reject)=>{if(dead||pending||stopping)return reject(interrupted());pending={resolve,reject,op:m.op,parts:[]};port.postMessage(m)}),
       stop:diagnostic=>{if(dead)return Promise.resolve();if(!stopping){
         // Independent acknowledgement: a stop may race an ordinary write. Never mistake its ACK for a row/finish ACK.
         stopping=new Promise(resolve=>{const timer=setTimeout(resolve,2500);ack=()=>{clearTimeout(timer);resolve();};
@@ -173,7 +179,42 @@
         const m=items?entry.row:entry;
         source.remember(m);
         check();if(!idOK(m.id))throw Error("Invalid message identity");
-        const visible=globalThis.ReaderVisible(m,api);let body=visible.body;const assets=new Set(), jobs=new Map();
+        let visible=globalThis.ReaderVisible(m,api);const assets=new Set(), jobs=new Map();
+        if(m.dil){
+          observe({stage:"asset",files:fileCount,done:0});
+          // Chrome's runtime transport is not an unbounded structured-clone
+          // channel. Compiled-only messages must not acquire a new per-row cap.
+          const input=JSON.stringify({dil:m.dil,contentReferences:m.contentReferences||[]});
+          await port.send({op:"static-open",id:m.id});
+          for(let pos=0;pos<input.length;){
+            check();let end=Math.min(input.length,pos+65536);
+            if(end<input.length&&/[\ud800-\udbff]/.test(input[end-1]))end--;
+            await port.send({op:"static-data",value:input.slice(pos,end)});pos=end;
+          }
+          const value=(await port.send({op:"static"})).static;check();
+          if(!value||typeof value.body!=="string"||!Array.isArray(value.assets))throw problem("SOURCE_ATTACHMENT_FAILED","Static capture unavailable");
+          visible={body:api.normalizeText(value.body,{escapeHtml:true}).md,missing:!!value.missing};
+          for(const path of value.assets){assets.add(path);images.add(path);discovered.add(path);}
+          assetBytes+=value.bytes;filesStarted+=value.assets.length;filesSucceeded+=value.assets.length;fileCount+=value.assets.length;
+          observe({stage:"asset",files:fileCount,done:value.bytes,total:value.bytes});
+        }
+        let body=visible.body;
+        if(m.nativeWidgets?.length&&!textOnly){
+          const shots=pathId()===id?await ReaderStaticDOM.capture(m,source,{signal:controller.signal,check}):
+            m.nativeWidgets.map(ref=>({index:ref.index,missing:true}));
+          for(const shot of shots){
+            if(shot.missing)visible.missing=true;
+            if(!shot.blob){body+="\n\n[Interactive visualization unavailable]";continue;}
+            const identity=`native:${m.id}:${shot.index}`;
+            discovered.add(identity);filesStarted++;
+            const digest=await crypto.subtle.digest("SHA-256",encoder.encode(identity));
+            const prefix=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("").slice(0,20);
+            const target=await writeResource({identity,prefix,file:{fileId:"native-interaction",ext:"png",stream:shot.blob.stream(),
+              headers:new Headers({"Content-Length":String(shot.blob.size)})}},{image:true});
+            if(target){assets.add(target);body+=`\n\n![Native interactive visualization](${target})`;}
+            if(shot.text?.trim())body+="\n\n"+api.normalizeText(shot.text,{escapeHtml:true}).md;
+          }
+        }
         if(visible.missing)partial=true;
         for(const a of m.images||[])jobs.set("asset:"+a.fileId,{ref:a.fileId,image:true});
         for(const a of m.attachments||[])jobs.set("attachment:"+a.fileId,{ref:a.fileId,name:a.name});

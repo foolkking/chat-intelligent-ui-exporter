@@ -31,7 +31,7 @@ function locks(){
     tails.set(name,next);return next.finally(()=>{if(tails.get(name)===next)tails.delete(name);});
   }};
 }
-async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExtended=false,packageDir=null}={}){
+async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExtended=false,packageDir=null,card=null,renderStatic,textOnly=false,cancelDuringStatic=false}={}){
   // Only execute reviewed, locally built packages. The caller pins the complete ZIP first.
   const modules={};
   const resolveProduct=file=>packageDir?path.join(packageDir,file.replace(/^(?:reader|extension)\//,"")):path.join(root,file);
@@ -51,6 +51,7 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
     n1:{parent:"n0",children:[],message:{id:"a",author:{role:"assistant"},create_time:1700000001,
       content:{content_type:"text",parts:["Synthetic answer 🪐 must survive."]}}}
   }};
+  if(card)source.mapping.n1.message.metadata={model_dil_v2:card.dil||card,content_references:card.contentReferences||[]};
   for(let i=2;i<excerptCount;i++){
     const parent=source.current_node,id="n"+i;
     source.mapping[parent].children.push(id);
@@ -60,7 +61,8 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
   }
   const opfs=directory(),requests=[],sourceRequests=[],trace=[],pending=new Set();
   let connectHost,control,jobs=[],binding,bytes=Buffer.alloc(0),accepted,finish;
-  const host=vm.createContext({console,URL,Blob,Response,Headers,FormData,TextEncoder,TextDecoder,performance,fflate:archiveLibrary,crypto:crypto.webcrypto,
+  const host=vm.createContext({console,URL,Blob,Response,Headers,FormData,TextEncoder,TextDecoder,performance,AbortController,fflate:archiveLibrary,crypto:crypto.webcrypto,
+    ...(renderStatic?{ReaderStatic:{capture:renderStatic}}:{}),
     setTimeout,clearTimeout,setInterval(){return 1;},clearInterval(){},
     atob:value=>Buffer.from(value,"base64").toString("latin1"),READER_ORIGIN:"https://reader.example.test",
     navigator:{language:"en",storage:{getDirectory:async()=>opfs},locks:locks()},
@@ -87,7 +89,7 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
       async sendMessage(m){
         if(m.op==="device")return {value:device};
         if(m.op==="ticket")return {value:{attempt:key,device,sourceId,sourceKey:"synthetic-only",
-          path:"/c/"+sourceId,mode:excerptCount?"append":"save",extendedSelection:hostExtended,tab:1,doc:"synthetic-document"}};
+          path:"/c/"+sourceId,mode:excerptCount?"append":"save",extendedSelection:hostExtended,textOnly,tab:1,doc:"synthetic-document"}};
         if(m.op==="source-current")return {value:true};
         if(m.op==="jobs")return {value:structuredClone(jobs)};
         if(m.op==="saveJobs"){jobs=structuredClone(m.jobs);return {};}
@@ -104,10 +106,14 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
     const disconnect=()=>{if(closed)return;closed=true;disconnectContent?.();disconnectHost?.();};
     connectHost({name:"reader:"+ticket,sender:{tab:{id:1},frameId:0,documentId:"synthetic-document",url:"https://chatgpt.com/c/"+sourceId},
       onMessage:{addListener(fn){receiveHost=fn;}},onDisconnect:{addListener(fn){disconnectHost=fn;}},
-      postMessage(m){queueMicrotask(()=>receiveContent(structuredClone(m)));},disconnect});
+      postMessage(m){
+        if(m.op==="static-text")assert(m.value.length<=65536,"large recovered prose uses bounded runtime messages");
+        queueMicrotask(()=>receiveContent(structuredClone(m)));
+      },disconnect});
     return {onMessage:{addListener(fn){receiveContent=fn;}},onDisconnect:{addListener(fn){disconnectContent=fn;}},
       postMessage(m){
         trace.push(m.op);if(m.op==="finish")finish=structuredClone(m);
+        if(cancelDuringStatic&&m.op==="static")setTimeout(()=>control.cancel(),5);
         queueMicrotask(()=>{
           const operation=Promise.resolve(receiveHost(structuredClone(m)));pending.add(operation);
           void operation.finally(()=>pending.delete(operation));
@@ -121,7 +127,7 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
   const w=dom.window;
   Object.assign(w,{TextEncoder,TextDecoder,Blob,Response,Headers,ReadableStream,TransformStream,AbortController,
     ReaderOverlay(){},ReaderSourceControl(value){control=value;},
-    chrome:{runtime:{connect,sendMessage:async m=>m.kind==="open-append"?{ok:true}:{ticket,attempt:key,extendedSelection:true}}},
+    chrome:{runtime:{connect,sendMessage:async m=>m.kind==="open-append"?{ok:true}:{ticket,attempt:key,extendedSelection:true,textOnly}}},
     async fetch(input){
       const url=new URL(input,"https://chatgpt.com");sourceRequests.push(url.pathname);
       if(url.pathname==="/api/auth/session")return Response.json({accessToken:"synthetic-only-no-credential"});

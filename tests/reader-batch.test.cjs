@@ -51,6 +51,15 @@ test("coverage counts distinct known missing assets, and text-only omits images 
   c.mapping.n2.message.content.parts.push({content_type:"unknown_body_kind"});
   const ambiguous=await (await open()).build(c.id,folder(),{attachments:false});assert(ambiguous.partial);assert.equal(ambiguous.losses.interactions,1);
 });
+test("official exports cannot invent a native demo screenshot; its named text survives and picture absence is explicit",async()=>{
+ const marker="\uE200demo\uE201",c=chat("native-local",marker,{metadata:{content_references:[
+   {category:"learning_block",matched_text:marker,data:{matched_type:"TIDE",content_type:"placeholder",content_is_placeholder:true}}
+ ]}});
+ const source=await ReaderLocalArchive.open(new Blob([JSON.stringify([c])]),folder());
+ const built=await source.build(c.id,folder()),files=fflate.unzipSync(new Uint8Array(await built.file.arrayBuffer()));
+ assert(built.partial);assert.equal(built.losses.interactions,1);assert.match(Buffer.from(files["conversation.md"]).toString(),/TIDE/);
+ assert.equal((await source.build(c.id,folder(),{attachments:false})).partial,false);
+});
 test("only explicit names for proven archive project IDs are offered; optional names never confer membership",async()=>{
   const rows=[
     {...chat("one"),project_id:"a",project_name:"潮汐研究"}, {...chat("two"),project_id:"a",project_title:"潮汐研究"},

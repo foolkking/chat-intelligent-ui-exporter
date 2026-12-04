@@ -1,5 +1,5 @@
-// Only a static representation leaves the source tab. Do not use a DIL program or
-// a raw code block as a fallback for a missing static representation.
+// Lightweight reading/navigation fallback. Save-only static-capture.js renders in
+// an isolated extension sandbox; no DIL program/raw code is sent to Reader.
 globalThis.ReaderVisible = (row, parser) => {
   if (!row.dil) return {body:row.mdEscaped ?? row.md, missing:false};
   const fallback=row.dil.fallbackMarkdown;

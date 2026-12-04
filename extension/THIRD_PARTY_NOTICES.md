@@ -10,4 +10,14 @@ Card icons are the shapes of Lucide icons (lucide-static 1.48.0, 211 icons, embe
 
 No remote scripts are loaded. An exported HTML page loads only map tiles from tile.openstreetmap.org when the reader is online and the map option was on.
 
+Reader static-capture integration (2026-12-04): reuses this repository's MIT DIL renderer and
+AppBlock raster capture harness; the independent private extension previously omitted them.
+Native learning-widget DOM/style rasterization is adapted from
+letheli710/chat-intelligent-ui-exporter, reviewed at 0a37146972131288645f2a4638fb0af5c2472bac.
+The box/row direction correction is from 9c1a0aa at that upstream.
+Copyright (c) 2026 letheli710; see the root LICENSE. Reader does not use the upstream
+automatic scrolling, shared-link creation or executable HTML export. It strips
+source-authored AppBlock scripts and adds a no-network, opaque sandbox and
+terminable DIL compiler Worker. Only static PNG/text are sent to Reader.
+
 The exporter implementation is a new prototype. The previously installed proprietary ChatGPT Exporter has not been copied.

@@ -100,7 +100,7 @@ function displayProgress(key,device,port,initial){
     stage=step.stage;
     if(step.stage==="package"&&Number.isSafeInteger(step.done))step.packageBytes=step.done;
     stats=ReaderProgress.accumulate(stats,step);ui.update({...step,...stats});
-  },get stage(){return stage;},flush(){ui.flush();store.flush();return drain();},
+  },get stage(){return stage;},get assetBytes(){return stats.assetBytes||0;},flush(){ui.flush();store.flush();return drain();},
   close(){if(!closed){ui.flush();store.flush();ui.close();store.close();closed=true;}return drain();}};
 }
 async function deliver(job,file,report){
@@ -386,7 +386,7 @@ chrome.runtime.onConnect.addListener(port=>{
   let key=crypto.randomUUID(),t,dir,archive,current,assetPath,meta,count=0,finished=false,working=false,closed=false,report,writing=false,assetIndex=0;
   let staticAbort,pendingStatic=null,staticInput=null;
   captures.set(port,()=>t?.device);
-  const assets=new Map(),usedAssets=new Set();let lastSelectedUser=null,delivered=false,noticed=false,sourceStop,stopped;
+  const assets=new Map(),assetOwners=new Map(),usedAssets=new Set();let lastSelectedUser=null,delivered=false,noticed=false,sourceStop,stopped;
   async function clean(reason,error){
     staticAbort?.abort();
     staticInput=null;
@@ -439,6 +439,40 @@ chrome.runtime.onConnect.addListener(port=>{
         }
         meta={id:m.id,title:String(m.title).slice(0,512),lineage:m.lineage,excerpt:t.mode==="append"};
         archive=await ReaderArchive.writer(dir,meta);
+      }else if(m.op==="card-image"&&meta&&!current&&!writing&&!pendingStatic&&!staticInput&&t.textOnly!==true&&typeof m.id==="string"&&/^[\w-]{1,128}$/.test(m.id)){
+        // The original ZIP uses its background context for this CORS-only image
+        // host. Restrict it to an authorized capture, no credentials/redirects,
+        // and stream into this attempt's OPFS rather than a generic fetch RPC.
+        const url=new URL(m.url);
+        if(url.origin!=="https://images.openai.com"||url.username||url.password||url.hash)throw Error("Unsupported card image");
+        staticAbort??=new AbortController();staticAbort.signal.throwIfAborted();
+        const net=new AbortController(),cancel=()=>net.abort();let timer;
+        const deadline=()=>{clearTimeout(timer);timer=setTimeout(()=>net.abort(),15000);};
+        staticAbort.signal.addEventListener("abort",cancel,{once:true});deadline();
+        try{let file;
+        try{file=await fetch(url.href,{credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:net.signal});}
+        catch{staticAbort.signal.throwIfAborted();}
+        if(!file?.ok||!file.body){await file?.body?.cancel().catch(()=>{});response={image:{missing:true}};}
+        else{
+          const digest=new ReaderSHA256();digest.update(new TextEncoder().encode(m.id+":"+url.href));
+          const ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/gif":"gif"})[file.headers.get("Content-Type")?.split(";")[0]]||"bin";
+          const path="assets/"+digest.hex().slice(0,20)+"-ui-image."+ext;
+          if(assets.has(path)){await file.body.cancel();throw Error("Duplicate card image");}
+          const handle=await dir.getFileHandle("asset-"+assetIndex++,{create:true}),w=await handle.createWritable(),reader=file.body.getReader(),before=report.assetBytes;let bytes=0,failed=false;
+          try{
+            for(;;){let chunk;
+              try{chunk=await reader.read();}catch{staticAbort.signal.throwIfAborted();failed=true;break;}
+              if(chunk.done)break;deadline();await w.write(chunk.value);bytes+=chunk.value.length;
+              report.update({stage:"asset",done:bytes,assetBytes:before+bytes});staticAbort.signal.throwIfAborted();
+            }
+            const size=file.headers.get("Content-Encoding")?null:file.headers.get("Content-Length");
+            if(size!==null&&Number(size)!==bytes)failed=true;
+            if(failed){await w.abort();await dir.removeEntry(handle.name);response={image:{missing:true,bytes}};}
+            else{await w.close();assets.set(path,handle);assetOwners.set(path,m.id);response={image:{path,bytes}};}
+          }catch(e){await w.abort().catch(()=>{});throw e;}
+          finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+        }
+        }finally{clearTimeout(timer);staticAbort.signal.removeEventListener("abort",cancel);}
       }else if(m.op==="static-open"&&meta&&!current&&!writing&&!pendingStatic&&!staticInput&&typeof m.id==="string"&&/^[\w-]{1,128}$/.test(m.id)){
         staticInput={id:m.id,parts:[]};
       }else if(m.op==="static-data"&&staticInput&&typeof m.value==="string"&&m.value.length<=65536){
@@ -449,15 +483,17 @@ chrome.runtime.onConnect.addListener(port=>{
         // Input stays in memory only and is never an archive/OPFS member.
         const id=staticInput.id,input=JSON.parse(staticInput.parts.join(""));staticInput=null;
         if(!input.dil||typeof input.dil!=="object")throw Error("Invalid static input");
+        const pictures=input.pictures||[];
+        if(!Array.isArray(pictures)||pictures.some(p=>!Array.isArray(p)||p.length!==2||typeof p[0]!=="string"||!assets.has(p[1])||assetOwners.get(p[1])!==id))throw Error("Unbound card image");
         staticAbort??=new AbortController();
         const value=await ReaderStatic.capture({id,dil:input.dil,contentReferences:input.contentReferences},{
-          textOnly:t.textOnly===true,signal:staticAbort.signal,store:async(path,bytes)=>{
+          textOnly:t.textOnly===true,signal:staticAbort.signal,progress:report.update,pictures,readImage:path=>assets.get(path).getFile(),store:async(path,bytes)=>{
             if(assets.has(path))throw Error("Duplicate static asset");
             const handle=await dir.getFileHandle("asset-"+assetIndex++,{create:true}),w=await handle.createWritable();
             try{await w.write(bytes);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}
             assets.set(path,handle);
           }});
-        staticAbort.signal.throwIfAborted();pendingStatic={id,assets:value.assets};
+        staticAbort.signal.throwIfAborted();pendingStatic={id,assets:[...value.assets,...pictures.map(p=>p[1])]};
         // Recovered prose can be longer than the fallback or compiled program.
         // Keep the return direction bounded too, without truncating the text.
         for(let pos=0;pos<value.body.length;){
@@ -468,6 +504,7 @@ chrome.runtime.onConnect.addListener(port=>{
         const {body,...metadata}=value;response={static:metadata};
       }else if(m.op==="asset"&&meta&&!current&&!writing&&typeof m.path==="string"&&/^assets\/[\p{L}\p{N}_.-]{1,200}$/u.test(m.path)&&!assets.has(m.path)){
         assetPath=m.path;const handle=await dir.getFileHandle("asset-"+assetIndex++,{create:true});assets.set(assetPath,handle);current=await handle.createWritable();
+        if(typeof m.id==="string")assetOwners.set(assetPath,m.id);
       }else if(m.op==="chunk"&&current&&typeof m.data==="string"&&m.data.length<=262144){
         const data=Uint8Array.from(atob(m.data),x=>x.charCodeAt(0));
         await current.write(data);

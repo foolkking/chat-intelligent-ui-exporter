@@ -5,7 +5,7 @@ const {zipSync,unzipSync}=require("../reader/vendor/fflate-0.8.3.js");
 const neutral="https://reader.example.test", source="https://chatgpt.com/*",maxZip=4*1024**2;
 const sha=b=>crypto.createHash("sha256").update(b).digest("hex");
 const config=origin=>`globalThis.READER_ORIGIN=${JSON.stringify(origin)};\n`;
-const csp=origin=>"script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' "+origin;
+const csp=origin=>"script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' "+origin+" https://images.openai.com";
 const serial=m=>Buffer.from(JSON.stringify(m,null,2));
 const encode=files=>Buffer.from(zipSync(files,{level:6,mtime:new Date(2000,0,1)}));
 const requireMatch=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -31,7 +31,7 @@ function verify(zip,receipt,origin,testOnly=false){
   requireMatch(files["config.js"]&&Buffer.from(files["config.js"]).equals(Buffer.from(config(origin))),"Wrong instance binding");
   let m;try{m=JSON.parse(Buffer.from(files["manifest.json"]));}catch{throw Error("Invalid packaged manifest");}
   requireMatch(m?.version===pin[2]&&serial(m).equals(Buffer.from(files["manifest.json"]))
-    &&JSON.stringify(m.host_permissions)===JSON.stringify([origin+"/*",source])
+    &&JSON.stringify(m.host_permissions)===JSON.stringify([origin+"/*",source,"https://images.openai.com/*"])
     &&m.content_security_policy?.extension_pages===csp(origin),"Unexpected manifest or binding");
   // Change only the three origin occurrences written by the packager. Re-encode the entire
   // ZIP: other permissions, code, assets, license bytes, names and ordering must all match.

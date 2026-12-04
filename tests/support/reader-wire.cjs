@@ -32,7 +32,7 @@ function locks(){
   }};
 }
 async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExtended=false,packageDir=null,card=null,renderStatic,textOnly=false,cancelDuringStatic=false,
-  nativeRefs=[],nativeCapture,answerText,batch=false}={}){
+  nativeRefs=[],nativeCapture,answerText,batch=false,media}={}){
   // Only execute reviewed, locally built packages. The caller pins the complete ZIP first.
   const modules={};
   const resolveProduct=file=>packageDir?path.join(packageDir,file.replace(/^(?:reader|extension)\//,"")):path.join(root,file);
@@ -62,7 +62,7 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
       create_time:1700000000+i,content:{content_type:"text",parts:["Synthetic message "+i]}}};
     source.current_node=id;
   }
-  const opfs=directory(),requests=[],sourceRequests=[],trace=[],pending=new Set();
+  const opfs=directory(),requests=[],sourceRequests=[],trace=[],steps=[],journals=[],pending=new Set();
   let connectHost,control,jobs=[],binding,bytes=Buffer.alloc(0),accepted,finish;
   const host=vm.createContext({console,URL,Blob,Response,Headers,FormData,TextEncoder,TextDecoder,performance,AbortController,fflate:archiveLibrary,crypto:crypto.webcrypto,
     ...(renderStatic?{ReaderStatic:{capture:renderStatic}}:{}),
@@ -70,6 +70,7 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
     atob:value=>Buffer.from(value,"base64").toString("latin1"),READER_ORIGIN:"https://reader.example.test",
     navigator:{language:"en",storage:{getDirectory:async()=>opfs},locks:locks()},
     async fetch(url,opts={}){
+      const custom=await media?.(String(url),opts,"host");if(custom)return custom;
       const route=new URL(url).pathname.replace("/api/extension/v1/","");
       requests.push({route,method:opts.method||"GET"});
       if(route==="requests/"+key)return Response.json({id:null});
@@ -95,7 +96,7 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
           path:"/c/"+sourceId,mode:excerptCount?"append":"save",extendedSelection:hostExtended,textOnly,tab:1,doc:"synthetic-document"}};
         if(m.op==="source-current")return {value:true};
         if(m.op==="jobs")return {value:structuredClone(jobs)};
-        if(m.op==="saveJobs"){jobs=structuredClone(m.jobs);return {};}
+        if(m.op==="saveJobs"){jobs=structuredClone(m.jobs);journals.push(structuredClone(jobs));return {};}
         if(m.op==="batch")return {value:null};
         if(m.op==="access")return {value:"synthetic-only-no-credential"};
         throw Error("Unexpected synthetic host RPC "+m.op);
@@ -133,7 +134,8 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
       capture:async row=>{opts.check();trace.push("native-capture");return nativeCapture(row);},close:async()=>{trace.push("native-restore");}};}}}:{}),
     ReaderOverlay(){},ReaderSourceControl(value){control=value;},
     chrome:{runtime:{connect,sendMessage:async m=>m.kind==="open-append"?{ok:true}:{ticket,attempt:key,extendedSelection:true,textOnly}}},
-    async fetch(input){
+    async fetch(input,opts){
+      const custom=await media?.(String(input),opts,"source");if(custom)return custom;
       const url=new URL(input,"https://chatgpt.com");sourceRequests.push(url.pathname);
       if(url.pathname==="/api/auth/session")return Response.json({accessToken:"synthetic-only-no-credential"});
       if(url.pathname==="/backend-api/conversation/"+sourceId)return Response.json(source);
@@ -148,9 +150,9 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
       w.eval(product(file).toString("utf8"));
     const expectedFallback="> "+w.ChatExportI18n.t("md.needsImages");
     if(excerptCount)w.ReaderExcerpt.choose=async messages=>w.ReaderExcerpt.model(messages).picks;
-    await control.capture(()=>{},excerptCount>0,batch?{id:sourceId,ticket,attempt:key,textOnly,assert:async()=>{},check(){},validate:async()=>{}}:null,()=>{});
+    await control.capture(()=>{},excerptCount>0,batch?{id:sourceId,ticket,attempt:key,textOnly,assert:async()=>{},check(){},validate:async()=>{}}:null,p=>steps.push(structuredClone(p)));
     await Promise.all([...pending]);
-    return {modules,bytes:accepted,binding,jobs,finish,trace,requests,sourceRequests,opfs,expectedFallback};
+    return {modules,bytes:accepted,binding,jobs,finish,trace,steps,journals,requests,sourceRequests,opfs,expectedFallback};
   }finally{await Promise.allSettled([...pending]);w.close();}
 }
 function unpack(run){

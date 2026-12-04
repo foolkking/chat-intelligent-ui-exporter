@@ -5,6 +5,25 @@ const Render=require("../extension/dil-render.js");
 const pixel=()=>Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPdsAAAAASUVORK5CYII=","base64")).buffer;
 const row={id:"synthetic-card",dil:{code:"secret-program",fallbackMarkdown:"Safe fallback",constants:{value:17},privateUnknown:"not-an-input"},contentReferences:[]};
 const render=async()=>({parts:[{kind:"card",md:"Value **17**",png:pixel()}],missing:false});
+test("card progress is observable before rendering finishes and persists through the real save wire",async()=>{
+ const {capture}=require("./support/reader-wire.cjs");
+ for(const options of [{},{batch:true},{excerptCount:2,hostExtended:true}]){
+   const run=await capture({image:false,text:"Question",card:row.dil,...options,
+     renderStatic:(m,opts)=>ReaderStatic.capture(m,{...opts,render:async(_,r)=>{
+       r.progress({stage:"card-render",done:0,total:2,code:"private",title:"private"});
+       r.progress({stage:"card-render",done:1,total:2});
+       r.progress({stage:"card-states"});r.progress({stage:"done",done:1});
+       await new Promise(resolve=>setImmediate(resolve));return render();
+     }})});
+   for(const stage of ["card-text","card-render","card-states","package","upload"]){
+     assert(run.steps.some(p=>p.stage===stage),stage+" must reach the source UI");
+     assert(run.journals.some(jobs=>jobs.some(j=>j.step?.stage===stage)),stage+" must reach batch/library rows");
+   }
+   assert(run.steps.some(p=>p.stage==="card-render"&&p.done===1&&p.total===2));
+   assert(!run.steps.some(p=>p.stage==="done"||Object.hasOwn(p,"title")||Object.hasOwn(p,"code")));
+   assert.equal(run.jobs[0].phase,options.excerptCount?"append-ready":"received","raster/ZIP/upload is not committed");
+ }
+});
 test("static save retains PNG and searchable text, not compiled input; stable paths do not depend on canvas bytes",async()=>{
  const saved=[];const result=await ReaderStatic.capture(row,{store:async(p,b)=>saved.push([p,b]),render:async(input,options)=>{
    assert(!("privateUnknown" in input));assert(!("fallbackMarkdown" in input));assert.equal(options.textOnly,false);return render();}});
@@ -46,7 +65,7 @@ test("compiler-only messages remain in the full and lightweight source indexes",
  assert.equal(parsed.messages[0].dil.code,message.metadata.model_dil_v2.code);
  assert.equal(Fast.navigationHint(message),undefined); // ambiguous falls back to the canonical converter
 });
-test("private package includes a non-web-accessible, no-network opaque sandbox, without broadening privileges",()=>{
+test("private package includes a non-web-accessible, no-network opaque sandbox, without generic host privileges",()=>{
  const out=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"reader-static-contract-")),"extension");
  const p=cp.spawnSync(process.execPath,[path.join(__dirname,"../scripts/package-reader.cjs"),"https://reader.example.test",out],{encoding:"utf8"});
  assert.equal(p.status,0,p.stderr);
@@ -57,8 +76,71 @@ test("private package includes a non-web-accessible, no-network opaque sandbox, 
  assert(!m.content_security_policy.sandbox.includes("allow-same-origin"));
  assert(!m.content_security_policy.extension_pages.includes("unsafe-eval"));
  assert.deepEqual(m.web_accessible_resources[0].resources,["frame.html"]);
+ assert.deepEqual(m.host_permissions,["https://reader.example.test/*","https://chatgpt.com/*","https://images.openai.com/*"]);
+ assert.match(m.content_security_policy.extension_pages,/https:\/\/images\.openai\.com$/);
  assert(!m.content_scripts.flatMap(s=>s.js).some(s=>/static-capture|static-sandbox|dil-render/.test(s)));
  for(const file of ["static-capture.js","static-sandbox.html","static-sandbox.js","dil-render.js"])assert(fs.existsSync(path.join(out,file)));
+});
+test("original ZIP component text, recovered words and alternate block structure are preserved",()=>{
+ const {cases}=require("./support/reader-card-cases.cjs"),exec=(code,scope)=>require("node:vm").runInNewContext(code,scope,{timeout:1000});
+ for(const item of cases.filter(c=>!c.image)){
+   let md;
+   try{const tree=Render.evaluate(item.dil,exec);md=Render.toMarkdown(tree)+"\n"+Render.stateVariants(item.dil,exec).map(v=>v.md).join("\n");}
+   catch{const r=Render.rescued(item.dil);assert(r,item.name);md=Render.toMarkdown(r.tree)+"\n"+r.words.join("\n");}
+   const plain=s=>s.replace(/\\([*_\[\]$#])/g,'$1').replace(/[·\s]+/g,' ');
+   for(const word of item.words)assert(plain(md).includes(plain(word)),item.name+": "+word);
+   if(item.name==="alternate-structure")assert.equal((md.match(/^\$\$/gm)||[]).length,4,"two complete formulas, not line-based deduplication");
+ }
+});
+test("ZIP card resources include original charts/files, quoted spaces and parentheses, never template guesses",()=>{
+ const out=Fast.cardResources({dil:{constants:{chart:"sandbox:/mnt/data/chart%20(1).png",data:"sandbox:/mnt/data/data.csv",image_url:"https://images.openai.com/example"},
+   code:'const invented="sandbox:/mnt/data/${i}.png";'}});
+ assert.deepEqual(out,[{src:"https://images.openai.com/example",ref:"https://images.openai.com/example",url:true,image:true},
+   {src:"sandbox:/mnt/data/chart%20(1).png",ref:"/mnt/data/chart (1).png",sandbox:true,name:"chart (1).png",image:true},
+   {src:"sandbox:/mnt/data/data.csv",ref:"/mnt/data/data.csv",sandbox:true,name:"data.csv",image:false}]);
+});
+test("single/append/batch image preparation binds originals before drawing, counts once and keeps credentials private",async()=>{
+ const {capture}=require("./support/reader-wire.cjs"),{unzipSync}=require("../reader/vendor/fflate-0.8.3.js");
+ const image=Buffer.from(pixel()),url="https://images.openai.com/synthetic-card";
+ const card={code:"DIL.render('Synthetic card')",constants:{image_url:url,chart:"sandbox:/mnt/data/plot.png"},fallbackMarkdown:`![Search](${url})`};
+ for(const options of [{},{excerptCount:2,hostExtended:true},{batch:true},{textOnly:true}]){
+   const downloads=[];
+   const run=await capture({image:false,text:"Question",card,...options,media:async(input,opts,side)=>{
+     if(input===url){assert.equal(side,"host");assert.equal(opts.credentials,"omit");assert.equal(opts.redirect,"error");assert.equal(opts.referrerPolicy,"no-referrer");assert(!opts.headers);downloads.push(input);return new Response(image,{headers:{"Content-Type":"image/png","Content-Length":String(image.length)}});}
+     if(input.startsWith("https://chatgpt.com/backend-api/conversation/")&&input.includes("/interpreter/download"))return Response.json({download_url:"https://files.oaiusercontent.com/synthetic-plot"});
+     if(input==="https://files.oaiusercontent.com/synthetic-plot"){assert.equal(side,"source");assert.equal(opts.credentials,"omit");assert.deepEqual(Object.keys(opts.headers),[]);downloads.push(input);return new Response(image,{headers:{"Content-Type":"image/png","Content-Length":String(image.length)}});}
+   },renderStatic:async(m,opts)=>{
+     assert.equal(opts.pictures.length,options.textOnly?0:2);
+     for(const [,path] of opts.pictures)assert.deepEqual(Buffer.from(await (await opts.readImage(path)).arrayBuffer()),image);
+     return ReaderStatic.capture(m,{...opts,pictures:[],render:async()=>({parts:[{kind:"card",png:pixel(),md:`Original picture ![Search](${url})\n\n![Chart](sandbox:/mnt/data/plot.png)`}]})});
+   }});
+   const files=unzipSync(run.bytes),md=Buffer.from(files["conversation.md"]).toString(),manifest=JSON.parse(Buffer.from(files["manifest.json"]));
+   assert.equal(manifest.partial,false);assert(!md.includes("https://images.openai.com"));assert(!md.includes("sandbox:"));
+   assert.equal(downloads.length,options.textOnly?0:2);assert.equal(manifest.assets.length,options.textOnly?0:3);
+   assert.equal(run.jobs[0].stats.filesSucceeded,options.textOnly?0:3);assert.equal(run.jobs[0].stats.assetBytes,options.textOnly?0:image.length*3);
+   const rows=Buffer.from(files["reader/source.jsonl"]).toString().trim().split("\n").map(JSON.parse);
+   assert.deepEqual(rows[0].assets,[]);assert.equal(rows[1].assets.length,options.textOnly?0:3);
+ }
+});
+test("unavailable original card image marks this package partial without discarding recovered text",async()=>{
+ const {capture}=require("./support/reader-wire.cjs");let fetched=0;
+ const run=await capture({image:false,card:{...row.dil,constants:{image_url:"https://images.openai.com/gone"}},
+   media:async(url,opts,side)=>{if(url==="https://images.openai.com/gone"){fetched++;assert.equal(side,"host");return new Response(null,{status:404});}},
+   renderStatic:(m,opts)=>ReaderStatic.capture(m,{...opts,render})});
+ assert.equal(fetched,1);assert.equal(run.finish.partial,true);assert.equal(run.finish.losses.files,1);
+ assert.equal(run.jobs[0].stats.filesFailed,1);assert.equal(run.jobs[0].stats.filesSucceeded,1);
+});
+test("a truncated card-image stream retains measured bytes but never archives the incomplete original",async()=>{
+ const {capture}=require("./support/reader-wire.cjs"),image=Buffer.from(pixel());
+ const run=await capture({image:false,card:{...row.dil,constants:{image_url:"https://images.openai.com/truncated"}},
+   media:async url=>url==="https://images.openai.com/truncated"?new Response(image,{headers:{"Content-Length":String(image.length+1)}}):null,
+   renderStatic:(m,opts)=>ReaderStatic.capture(m,{...opts,render})});
+ assert(run.finish.partial);assert.equal(run.finish.losses.files,1);assert.equal(run.jobs[0].stats.assetBytes,image.length*2);
+ assert.equal(run.jobs[0].stats.filesFailed,1);assert.equal(run.jobs[0].stats.filesSucceeded,1);
+ const files=require("../reader/vendor/fflate-0.8.3.js").unzipSync(run.bytes);
+ assert.equal(JSON.parse(Buffer.from(files["manifest.json"])).assets.length,1);
+ assert(!Object.keys(files).some(p=>p.includes("ui-image")));
+ assert(run.steps.some(p=>p.stage==="asset"&&p.assetBytes===image.length));
 });
 test("real live-save/append wire stages the selected PNG, binds it to its message and measures bytes once",async()=>{
  const {capture}=require("./support/reader-wire.cjs"),fflate=require("../reader/vendor/fflate-0.8.3.js");

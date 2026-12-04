@@ -1,0 +1,348 @@
+{
+  "at": "2026-12-04T17:06:48.254Z",
+  "checks": [
+    {
+      "name": "choice-props",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [],
+      "upstreamPng": 1,
+      "readerPng": 1,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "cardProgress": [
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-render",
+          "done": 0,
+          "total": 1
+        },
+        {
+          "stage": "card-render",
+          "done": 1,
+          "total": 1
+        },
+        {
+          "stage": "card-states"
+        }
+      ],
+      "raster": {
+        "sameDimensions": true,
+        "width": 1400,
+        "height": 364,
+        "changedPixels": 0
+      },
+      "pass": true
+    },
+    {
+      "name": "failed-quiz",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [],
+      "upstreamPng": 0,
+      "readerPng": 0,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "cardProgress": [
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-text"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "name": "literal-rescue",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [],
+      "upstreamPng": 0,
+      "readerPng": 0,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "cardProgress": [
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-text"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "name": "alternate-structure",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [],
+      "upstreamPng": 1,
+      "readerPng": 1,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "cardProgress": [
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-render",
+          "done": 0,
+          "total": 1
+        },
+        {
+          "stage": "card-render",
+          "done": 1,
+          "total": 1
+        },
+        {
+          "stage": "card-states"
+        }
+      ],
+      "mathDelimiters": 4,
+      "raster": {
+        "sameDimensions": true,
+        "width": 1400,
+        "height": 144,
+        "changedPixels": 0
+      },
+      "pass": true
+    },
+    {
+      "name": "new-controls",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [],
+      "upstreamPng": 1,
+      "readerPng": 1,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "cardProgress": [
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-render",
+          "done": 0,
+          "total": 1
+        },
+        {
+          "stage": "card-render",
+          "done": 1,
+          "total": 1
+        },
+        {
+          "stage": "card-states"
+        }
+      ],
+      "raster": {
+        "sameDimensions": true,
+        "width": 1400,
+        "height": 338,
+        "changedPixels": 0
+      },
+      "pass": true
+    },
+    {
+      "name": "sandbox-picture",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [],
+      "upstreamPng": 2,
+      "readerPng": 2,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "cardProgress": [
+        {
+          "stage": "card-images",
+          "done": 0,
+          "total": 1
+        },
+        {
+          "stage": "card-images",
+          "done": 1,
+          "total": 1
+        },
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-text"
+        },
+        {
+          "stage": "card-render",
+          "done": 0,
+          "total": 1
+        },
+        {
+          "stage": "card-render",
+          "done": 1,
+          "total": 1
+        },
+        {
+          "stage": "card-states"
+        }
+      ],
+      "originalRetained": true,
+      "csvRetained": true,
+      "raster": {
+        "sameDimensions": true,
+        "width": 1400,
+        "height": 718,
+        "changedPixels": 0
+      },
+      "pass": true
+    }
+  ],
+  "boundary": "Synthetic cards: actual upstream ZIP assembly (stub raster) plus independent real Chromium upstream/Reader pixel comparison. Actual Reader capture/host/upload wire with synthetic HTTP, not real ChatGPT or production committed.",
+  "browser": "Edg/158.0.4370.45",
+  "wires": [
+    {
+      "mode": "single",
+      "pass": true,
+      "assets": 3,
+      "downloads": 2,
+      "receipt": "received",
+      "stages": [
+        "source",
+        "index",
+        "messages",
+        "asset",
+        "card-text",
+        "card-images",
+        "card-render",
+        "card-states",
+        "package",
+        "upload"
+      ],
+      "caveat": "Actual package/capture/host/uploader with synthetic HTTP receipts; actual Chromium renderer, not production committed"
+    },
+    {
+      "mode": "append",
+      "pass": true,
+      "assets": 3,
+      "downloads": 2,
+      "receipt": "append-ready",
+      "stages": [
+        "source",
+        "index",
+        "messages",
+        "asset",
+        "card-text",
+        "card-images",
+        "card-render",
+        "card-states",
+        "package",
+        "upload"
+      ],
+      "caveat": "Actual package/capture/host/uploader with synthetic HTTP receipts; actual Chromium renderer, not production committed"
+    },
+    {
+      "mode": "batch",
+      "pass": true,
+      "assets": 3,
+      "downloads": 2,
+      "receipt": "received",
+      "stages": [
+        "source",
+        "index",
+        "messages",
+        "asset",
+        "card-text",
+        "card-images",
+        "card-render",
+        "card-states",
+        "package",
+        "upload"
+      ],
+      "caveat": "Actual package/capture/host/uploader with synthetic HTTP receipts; actual Chromium renderer, not production committed"
+    },
+    {
+      "mode": "text-only",
+      "pass": true,
+      "assets": 0,
+      "downloads": 0,
+      "receipt": "received",
+      "stages": [
+        "source",
+        "index",
+        "messages",
+        "card-text",
+        "card-states",
+        "asset",
+        "package",
+        "upload"
+      ],
+      "caveat": "Actual package/capture/host/uploader with synthetic HTTP receipts; actual Chromium renderer, not production committed"
+    }
+  ],
+  "progressViews": [
+    {
+      "theme": "light",
+      "viewport": 375,
+      "text": "渲染本条回答的卡片 · 1 / 3 · 累计读取 1.0 MiB",
+      "visible": true,
+      "width": 349,
+      "overflow": false
+    },
+    {
+      "theme": "light",
+      "viewport": 900,
+      "text": "渲染本条回答的卡片 · 1 / 3 · 累计读取 1.0 MiB",
+      "visible": true,
+      "width": 352,
+      "overflow": false
+    },
+    {
+      "theme": "dark",
+      "viewport": 375,
+      "text": "渲染本条回答的卡片 · 1 / 3 · 累计读取 1.0 MiB",
+      "visible": true,
+      "width": 349,
+      "overflow": false
+    },
+    {
+      "theme": "dark",
+      "viewport": 900,
+      "text": "渲染本条回答的卡片 · 1 / 3 · 累计读取 1.0 MiB",
+      "visible": true,
+      "width": 352,
+      "overflow": false
+    }
+  ]
+}

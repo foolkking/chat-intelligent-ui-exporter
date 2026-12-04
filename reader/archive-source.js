@@ -71,6 +71,9 @@ globalThis.ReaderLocalArchive=(()=>{
     function memberFor(ref,filename){
       if(!zip)return null;
       const exact=zip.members.get(ref);if(exact&&!exact.name.endsWith("/"))return exact;
+      // A ZIP cannot have absolute members. This is the exact interpreter
+      // namespace, not a guess from the display name or a matching basename.
+      if(ref.startsWith("/mnt/data/")){const entry=zip.members.get(ref.slice(1));return entry&&!entry.name.endsWith("/")?entry:null;}
       // Never resolve by display name alone or guess a sandbox file's basename.
       const matches=[...zip.members.values()].filter(m=>{
         const b=m.name.split("/").at(-1);
@@ -84,13 +87,32 @@ globalThis.ReaderLocalArchive=(()=>{
       const data=await ReaderSourceFile.tree(piece,h,null,guard,progress),assets=new Map(),images=new Set(),seen=new Map();
       const meta={id,title:row.title,lineage:"tree",images:[],partial:false};
       const losses={files:0,interactions:0,links:0},writer=await ReaderArchive.writer(output,meta),missing=new Set();let count=0,fileCount=0,unidentified=false;
+      async function stage(a){
+        const member=memberFor(a.ref,a.name);let path=member&&seen.get(member.name);
+        if(member&&!path){
+          path="assets/"+(++fileCount)+"-"+member.name.split("/").at(-1).replace(/[^\p{L}\p{N}_.-]/gu,"_").slice(-100);
+          const handle=await output.getFileHandle("asset-"+fileCount,{create:true});
+          try{await zip.extract(member,handle,p=>progress({stage:"asset",files:fileCount,done:p.done,total:p.total}));}
+          catch(e){
+            if(e.message==="archive-format")throw Object.assign(Error("Archive attachment failed integrity checks"),{code:"SOURCE_ATTACHMENT_FAILED"});
+            throw e;
+          }
+          seen.set(member.name,path);assets.set(path,handle);
+        }
+        return path;
+      }
       try{
         for await(const m of data.rows()){
           guard();let visible=ReaderVisible(m,FastTextExporter);const paths=new Set();
+          const cards=m.dil?FastTextExporter.cardResources(m):[],pictures=[];
+          if(attachments)for(const info of cards){
+            if(!info.image)continue;const path=await stage(info);guard();
+            if(path){pictures.push([info.src,path]);paths.add(path);images.add(path);}
+          }
           if(m.dil){
             if(!globalThis.ReaderStatic)visible={...visible,missing:true};
             else{
-              const value=await ReaderStatic.capture(m,{textOnly:!attachments,check:guard,store:async(path,bytes)=>{
+              const value=await ReaderStatic.capture(m,{textOnly:!attachments,check:guard,progress,pictures,readImage:path=>assets.get(path).getFile(),store:async(path,bytes)=>{
                 const handle=await output.getFileHandle("static-"+(++fileCount),{create:true}),w=await handle.createWritable();
                 try{await w.write(bytes);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}
                 assets.set(path,handle);
@@ -107,24 +129,14 @@ globalThis.ReaderLocalArchive=(()=>{
             if(attachments)visible.missing=true;
             for(const ref of m.nativeWidgets)body=FastTextExporter.nativePicture(body,ref.index,attachments?"[Interactive visualization unavailable]":"");
           }
-          const refs=new Map();
+          const refs=new Map(cards.map(info=>[info.src,info]));
           for(const a of m.images||[])refs.set("asset:"+a.fileId,{ref:a.fileId,image:true});
           for(const a of m.attachments||[])refs.set("attachment:"+a.fileId,{ref:a.fileId,name:a.name});
           for(const a of m.tables||[])refs.set("datatable:"+a.fileId,{ref:a.fileId,name:(a.title||"table")+".csv"});
-          for(const a of body.matchAll(/\]\(sandbox:(\/mnt\/data\/[^()\s]+)\)/g))refs.set("sandbox:"+a[1],{ref:a[1]});
+          for(const a of body.matchAll(/\]\(sandbox:(\/mnt\/data\/[^()\s]+)\)/g))if(!refs.has("sandbox:"+a[1]))refs.set("sandbox:"+a[1],{ref:a[1]});
           for(const [link,a] of refs){
             if(!attachments){body=body.split("]("+link+")").join("] [text only]");continue;}
-            const member=memberFor(a.ref,a.name);let path=member&&seen.get(member.name);
-            if(member&&!path){
-              path="assets/"+(++fileCount)+"-"+member.name.split("/").at(-1).replace(/[^\p{L}\p{N}_.-]/gu,"_").slice(-100);
-              const handle=await output.getFileHandle("asset-"+fileCount,{create:true});
-              try{await zip.extract(member,handle,p=>progress({stage:"asset",files:fileCount,done:p.done,total:p.total}));}
-              catch(e){
-                if(e.message==="archive-format")throw Object.assign(Error("Archive attachment failed integrity checks"),{code:"SOURCE_ATTACHMENT_FAILED"});
-                throw e;
-              }
-              seen.set(member.name,path);assets.set(path,handle);
-            }
+            const path=await stage(a);
             if(path){
               if(!body.includes("]("+link+")"))body+="\n\n["+(a.image?"Image":"File")+"]("+link+")";
               body=body.split("]("+link+")").join("]("+path+")");paths.add(path);if(a.image)images.add(path);
@@ -132,7 +144,7 @@ globalThis.ReaderLocalArchive=(()=>{
               if(!missing.has(key)){missing.add(key);losses.files++;}body=body.split("]("+link+")").join("] [unavailable]");}
           }
           if(visible.missing||m.needsUI&&!m.dil)losses.interactions++;
-          if(m.needsAssets&&attachments&&m.unidentifiedAsset!==false){losses.files++;unidentified=true;}
+          if(m.needsAssets&&attachments&&(m.dil?FastTextExporter.unidentifiedAssets(m,cards):m.unidentifiedAsset!==false)){losses.files++;unidentified=true;}
           body=body.replace(/!\[([^\]]*)\]\(https?:\/\/[^)\s]+\)/gi,(_,alt)=>{if(!attachments)return `[${alt||"Image"}: text only]`;losses.links++;return `[${alt||"Image"} unavailable]`;})
             .replace(/https?:\/\/[^\s)<>]*(?:[?&](?:x-amz-signature|x-goog-signature|sig|access_token)=)[^\s)<>]*/gi,()=>{losses.links++;return "[temporary link omitted]";});
           await writer.begin({id:m.id,role:m.role,sourcePath:m.sourcePath,assets:[...paths],

@@ -538,4 +538,8 @@
   'kind.html.side': 'HTML 網頁',
   'kind.pdf.side': 'PDF（列印）',
   'kind.obsidian.side': 'Obsidian',
+  "dil.date": "［日期：{0}］",
+  "dil.learningViz": "ChatGPT 原生演示：{0}",
+  "dil.learningVizOpen": "在 ChatGPT 中單獨開啟這個原生演示",
+  "dil.learningVizUnnamed": "未命名",
 };

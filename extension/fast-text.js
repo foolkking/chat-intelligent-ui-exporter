@@ -147,8 +147,12 @@
   }
   function nativePicture(body,index,replacement){
     let found=false;
-    const next=body.replace(/!\[[^\]]*\]\(learning:(\d+)\)/g,(whole,n)=>{
-      if(Number(n)!==index)return whole;found=true;return replacement;
+    const next=body.replace(/!\[[^\]]*\]\(learning:(\d+)\)/g,(whole,n,offset)=>{
+      if(Number(n)!==index)return whole;found=true;
+      // Native images can sit inside the upstream card's folded text. Keep its
+      // quote depth on every inserted line, including the description/formula.
+      const line=body.slice(body.lastIndexOf("\n",offset)+1,offset),quote=/^((?:> ?)+)/.exec(line)?.[1]||"";
+      return replacement.replace(/\n/g,"\n"+quote);
     });
     return found?next:replacement?next+'\n\n'+replacement:next;
   }
@@ -280,7 +284,7 @@
       const {images,attachments} = assetsOf(message);
       const unknownPointer=(message.content?.parts || []).some(p=>p && typeof p==='object' && (p.content_type==='image_asset_pointer' || p.asset_pointer) && !fileIdOf(p.asset_pointer));
       const needsAssets = unknownPointer || /!\[[^\]]*\]\((?!asset:|learning:\d+\))/.test(normalized.md);
-      if(needsAssets)normalized.unidentifiedAsset=unknownPointer||/!\[[^\]]*\]\((?!asset:|learning:\d+\)|sandbox:\/mnt\/data\/[^()\s]+\))/.test(normalized.md);
+      if(needsAssets){normalized.unidentifiedPointer=unknownPointer;normalized.unidentifiedAsset=unknownPointer||/!\[[^\]]*\]\((?!asset:|learning:\d+\)|sandbox:\/mnt\/data\/[^()\s]+\))/.test(normalized.md);}
       normalized.needsAssets = needsAssets;normalized.images = images;
       // Files the user attached (a PDF, a CSV…) show as chips above the prompt and are not in
       // the parts; they download by id like images and are linked first.
@@ -498,6 +502,28 @@
     walk(appData, '');walk(dil?.constants, '');
     return [...urls];
   }
+  // The ZIP exporter discovers interpreter files in UI source/constants, not
+  // just in the fallback Markdown. Keep paired parentheses and URL spelling.
+  // Adapted from letheli710 fast-content.js cardSandboxPaths (MIT, 0a371469).
+  function cardResources(m) {
+    if (!m.dil) return [];
+    const source = `${m.dilSource || m.dil.code || ''}\n${JSON.stringify(m.dil.constants || {})}`;
+    const paths = [...new Set([...source.matchAll(/sandbox:(\/mnt\/data\/(?:[^"'`\n\\()\]<>]|\([^()"'`\n\\]*\))+)/g)].map(x => x[1].trim()))].filter(p => !p.includes('${'));
+    return [
+      ...dilImageUrls(m.dil).map(url => ({src:url, ref:url, url:true, image:true})),
+      ...paths.map(path => {
+        let ref = path;try {ref = decodeURIComponent(path);} catch {}
+        return {src:'sandbox:' + path, ref, sandbox:true, name:ref.split('/').pop(), image:/\.(?:png|jpe?g|gif|webp)$/i.test(ref)};
+      })
+    ];
+  }
+  function unidentifiedAssets(m,resources=[]) {
+    if(!m.needsAssets||m.unidentifiedAsset===false)return false;
+    if(m.unidentifiedPointer!==false||!resources.length)return true;
+    let body=m.md||'';
+    for(const {src} of resources)body=body.split(']('+src+')').join('](asset:verified)');
+    return /!\[[^\]]*\]\((?!asset:|learning:\d+\)|sandbox:\/mnt\/data\/[^()\s]+\))/.test(body);
+  }
   // The first rows of a CSV as a Markdown table (a DataFrame preview); rows counts all data rows.
   function csvTable(text, limit = 10) {
     const rows = [];let row = [], value = '', quoted = false;
@@ -624,7 +650,7 @@
     const title = `# ${conversation.title.replace(/\s+/g,' ').trim()}`;
     return `${yaml ? `${properties(conversation, selected, url, options)}\n\n${title}` : `${title}\n\n${t('md.source', url)}`}\n\n${body}\n${note}`;
   }
-  const api = {fileIdOf,textOf,normalizeText,applyReferences,nativePicture,toolImages,assetsOf,navigationHint,records,samePageRecord,parseTree,loadConversation,downloadFiles,downloadSandboxFiles,sniffImage,dilImageUrls,downloadUrls,csvTable,markdown};
+  const api = {fileIdOf,textOf,normalizeText,applyReferences,nativePicture,toolImages,assetsOf,navigationHint,records,samePageRecord,parseTree,loadConversation,downloadFiles,downloadSandboxFiles,sniffImage,dilImageUrls,cardResources,unidentifiedAssets,downloadUrls,csvTable,markdown};
   root.FastTextExporter = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

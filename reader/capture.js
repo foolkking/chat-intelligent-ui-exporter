@@ -41,8 +41,8 @@
     if(!start?.ticket){const e=Error(text("未开始保存。请在侧栏核对目标、连接和实例是否支持网页保存。","Save did not start. Check destination, connection and capture support in the panel."));
       e.displayState=start?.state||(["reconnect","unavailable"].includes(start?.error)?start.error:null);throw e;}
     onStart(start.attempt);
-    const port=wire(start.ticket,onProgress,()=>controller.abort(problem("CAPTURE_INTERRUPTED","Reader connection closed")));
     let stage="source",transferred=false;
+    const port=wire(start.ticket,p=>{stage=p.stage;onProgress(p);},()=>controller.abort(problem("CAPTURE_INTERRUPTED","Reader connection closed")));
     const reporter=ReaderProgress.throttle(step=>{stage=step.stage;port.observe(step);onProgress(step);});
     const stop=e=>{reporter.flush();return port.stop(ReaderProgress.sourceDiagnostic(e,stage));};
     cancelCapture=(reason=new DOMException("Capture cancelled","AbortError"))=>{controller.abort(reason);if(!transferred)void stop(reason);};
@@ -134,12 +134,23 @@
       const counters=()=>({messageCount,textBytes,assetBytes,filesStarted,filesSucceeded,filesFailed,filesDiscovered:discovered.size});
       const observe=value=>reporter.update({...counters(),...value});
       async function prepareResource(ref,info,m){
-        const identity=info.sandbox?m.id+":"+ref:ref;
+        const identity=info.sandbox||info.url?m.id+":"+ref:ref;
         if(paths.has(identity))return {identity};
         if(!discovered.has(identity)){discovered.add(identity);filesStarted++;}
         observe({stage:"asset",files:filesStarted,done:0});
+        if(info.url&&new URL(ref).origin==="https://images.openai.com"){
+          const value=(await port.send({op:"card-image",id:m.id,url:ref})).image;check();
+          assetBytes+=value?.bytes||0;
+          if(value?.path){paths.set(identity,value.path);images.add(value.path);filesSucceeded++;fileCount++;
+            observe({stage:"asset",files:fileCount,done:value.bytes,total:value.bytes});}
+          return {identity};
+        }
         const options={conversationId:id,fetch:request,signal:controller.signal,concurrency:1,streamMedia:true};
-        const file=info.sandbox?(await api.downloadSandboxFiles({...options,items:[{messageId:m.id,path:ref}]}))[0]:
+        let file;
+        if(info.url){
+          try{const response=await request(ref,{credentials:"omit"});if(response.ok)file={fileId:"ui-image",ext:"bin",stream:response.body,headers:response.headers};}
+          catch(e){controller.signal.throwIfAborted();if(e.code==="NETWORK_UNAVAILABLE")throw e;}
+        }else file=info.sandbox?(await api.downloadSandboxFiles({...options,items:[{messageId:m.id,path:ref}]}))[0]:
           (await api.downloadFiles({...options,ids:[ref]}))[0];
         if(!file?.stream)return {identity};
         const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
@@ -161,7 +172,7 @@
           let ext=file.ext||"bin";
           if(!info.name&&ext==="bin")ext=await api.sniffImage(new Blob(first.map(x=>x.subarray(0,12))).slice(0,12));
           const rawname=(info.name||`${file.fileId}.${ext}`).replace(/[^\p{L}\p{N}_.-]/gu,"_").slice(-100);
-          const path="assets/"+prefix+"-"+rawname;await port.send({op:"asset",path});opened=true;
+          const path="assets/"+prefix+"-"+rawname;await port.send({op:"asset",path,...(info.owner?{id:info.owner}:{})});opened=true;
           async function write(chunk){for(let pos=0;pos<chunk.length;pos+=196608){
             check();const bytes=chunk.subarray(pos,pos+196608);
             let s="";for(let k=0;k<bytes.length;k+=8192)s+=String.fromCharCode(...bytes.subarray(k,k+8192));
@@ -181,11 +192,18 @@
         source.remember(m);
         check();if(!idOK(m.id))throw Error("Invalid message identity");
         let visible=globalThis.ReaderVisible(m,api);const assets=new Set(), jobs=new Map();
+        const cards=m.dil?api.cardResources(m):[],pictures=[];
+        for(const info of cards){
+          jobs.set(info.src,info);
+          if(textOnly||!info.image)continue;
+          const target=await writeResource(await prepareResource(info.ref,info,m),{...info,owner:m.id});check();
+          if(target){assets.add(target);images.add(target);pictures.push([info.src,target]);}
+        }
         if(m.dil){
-          observe({stage:"asset",files:fileCount,done:0});
+          observe({stage:"card-text"});reporter.flush();
           // Chrome's runtime transport is not an unbounded structured-clone
           // channel. Compiled-only messages must not acquire a new per-row cap.
-          const input=JSON.stringify({dil:m.dil,contentReferences:m.contentReferences||[]});
+          const input=JSON.stringify({dil:m.dil,contentReferences:m.contentReferences||[],pictures});
           await port.send({op:"static-open",id:m.id});
           for(let pos=0;pos<input.length;){
             check();let end=Math.min(input.length,pos+65536);
@@ -203,8 +221,9 @@
         if(m.nativeWidgets?.length){
           if(textOnly){for(const ref of m.nativeWidgets)body=api.nativePicture(body,ref.index,"");}
           else{
+          observe({stage:"native",done:0,total:m.nativeWidgets.length});reporter.flush();
           if(pathId()===id&&!native)native=ReaderStaticDOM.session(source,{signal:controller.signal,check,
-            order:()=>data.messageOrder?.()||new Map(),progress:()=>observe({stage:"asset",files:fileCount,done:0})});
+            order:()=>data.messageOrder?.()||new Map(),progress:p=>observe({stage:"native",done:p.captured,total:p.total})});
           const shots=native?await native.capture(m):
             m.nativeWidgets.map(ref=>({index:ref.index,missing:true}));
           for(const shot of shots){
@@ -227,12 +246,12 @@
         for(const a of m.images||[])jobs.set("asset:"+a.fileId,{ref:a.fileId,image:true});
         for(const a of m.attachments||[])jobs.set("attachment:"+a.fileId,{ref:a.fileId,name:a.name});
         for(const a of m.tables||[])jobs.set("datatable:"+a.fileId,{ref:a.fileId,name:(a.title||"table")+".csv"});
-        for(const link of body.matchAll(/\]\(sandbox:(\/mnt\/data\/[^()\s]+)\)/g))jobs.set("sandbox:"+link[1],{ref:link[1],name:link[1].split("/").pop(),sandbox:true});
+        for(const link of body.matchAll(/\]\(sandbox:(\/mnt\/data\/[^()\s]+)\)/g))if(!jobs.has("sandbox:"+link[1]))jobs.set("sandbox:"+link[1],{ref:link[1],name:link[1].split("/").pop(),sandbox:true});
         const entries=[...jobs];
         for(let i=0;i<entries.length;i+=slots){
           const group=entries.slice(i,i+slots);
           if(textOnly){for(const [src] of group)body=body.split("]("+src+")").join("] [text only]");continue;}
-          if(group.some(([,v])=>!paths.has(v.sandbox?m.id+":"+v.ref:v.ref)))
+          if(group.some(([,v])=>!paths.has(v.sandbox||v.url?m.id+":"+v.ref:v.ref)))
             observe({stage:"asset",files:fileCount+1,done:0});
           const files=await Promise.all(group.map(([,v])=>prepareResource(v.ref,v,m))).catch(e=>{
             controller.signal.throwIfAborted();if(e.code==="NETWORK_UNAVAILABLE")throw e;
@@ -244,7 +263,7 @@
             else body=body.split(link).join("] [unavailable]");
           }
         }
-        if(!textOnly&&m.needsAssets&&m.unidentifiedAsset!==false){partial=true;unidentified=true;losses.files++;}
+        if(!textOnly&&m.needsAssets&&(m.dil?api.unidentifiedAssets(m,cards):m.unidentifiedAsset!==false)){partial=true;unidentified=true;losses.files++;}
         if(visible.missing||m.needsUI&&!m.dil){partial=true;losses.interactions++;}
         // Do not persist expiring media links or cause Reader clients to load external pixels.
         body=body.replace(/!\[([^\]]*)\]\(https?:\/\/[^)\s]+\)/gi,(_,alt)=>{if(textOnly)return `[${alt||"Image"}: text only]`;partial=true;losses.links++;return `[${alt||"Image"} unavailable]`;})
@@ -265,7 +284,7 @@
           textBytes+=encoder.encode(body.slice(pos,end)).byteLength;pos=end;
         }
         observe({stage:"messages",done:messageCount,total:selectedCount});
-      }}finally{await native?.close();}
+      }}finally{if(native){if(!controller.signal.aborted){observe({stage:"restore"});reporter.flush();}await native.close();}}
       // A lazy provider discovers warnings while rows are consumed; a parsed
       // provider already supplied them above. Count both exactly once.
       losses.interactions+=Math.max(0,ReaderProgress.contentWarnings(data,textOnly)-sourceWarnings);

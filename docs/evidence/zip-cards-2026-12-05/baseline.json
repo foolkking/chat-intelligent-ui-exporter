@@ -1,0 +1,119 @@
+{
+  "at": "2026-12-04T16:34:18.841Z",
+  "checks": [
+    {
+      "name": "choice-props",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [
+        "A. 电能",
+        "B. 太阳能",
+        "产生电能 0.8 kWh"
+      ],
+      "upstreamPng": 1,
+      "readerPng": 1,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "pass": false
+    },
+    {
+      "name": "failed-quiz",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [
+        "400 W 运行 2 小时产生多少电能？",
+        "0.8 kWh",
+        "0.4 × 2 = 0.8 kWh。"
+      ],
+      "upstreamPng": 0,
+      "readerPng": 0,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "pass": false
+    },
+    {
+      "name": "literal-rescue",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [
+        "如果温度从 200 K 提高到 800 K，方均根速率如何变化？",
+        "1 倍",
+        "2 倍",
+        "速度与温度的平方根成正比。"
+      ],
+      "upstreamPng": 0,
+      "readerPng": 0,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "pass": false
+    },
+    {
+      "name": "alternate-structure",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [],
+      "upstreamPng": 1,
+      "readerPng": 1,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "mathDelimiters": 1,
+      "pass": false
+    },
+    {
+      "name": "new-controls",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [
+        "2026-12-05",
+        "低温",
+        "高温"
+      ],
+      "upstreamPng": 1,
+      "readerPng": 1,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "pass": false
+    },
+    {
+      "name": "sandbox-picture",
+      "upstreamErrors": [],
+      "upstreamMissing": [],
+      "readerMissing": [
+        "实测温度"
+      ],
+      "upstreamPng": 2,
+      "readerPng": 1,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "originalRetained": false,
+      "csvRetained": false,
+      "pass": false
+    }
+  ],
+  "boundary": "Synthetic cards; upstream actual ZIP assembly with raster stub, Reader actual Chromium PNG and ZIP",
+  "browser": "Edg/158.0.4370.45"
+}

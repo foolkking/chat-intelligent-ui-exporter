@@ -53,7 +53,7 @@ test("private package is origin-bound, has no generic tab/cookie permissions, an
   assert.notEqual(build("http://remote.example.test").status,0);
   assert.notEqual(build("https://*.example.test").status,0);
   assert.equal(build("https://reader.example.test").status,0);const m=JSON.parse(fs.readFileSync(path.join(out,"manifest.json")));
-  assert.deepEqual(m.host_permissions,["https://reader.example.test/*","https://chatgpt.com/*"]);assert.equal(m.incognito,"not_allowed");
+  assert.deepEqual(m.host_permissions,["https://reader.example.test/*","https://chatgpt.com/*","https://images.openai.com/*"]);assert.equal(m.incognito,"not_allowed");
   assert.ok(!m.permissions.some(x=>["cookies","tabs","debugger","webRequest","scripting","<all_urls>"].includes(x))&&!m.externally_connectable);
   const text=name=>fs.readFileSync(path.join(out,name),"utf8");
   // Revised G5 contract: ordinary webpages may explicitly open an extension-

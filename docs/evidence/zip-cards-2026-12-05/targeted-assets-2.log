@@ -1,0 +1,44 @@
+✔ static save retains PNG and searchable text, not compiled input; stable paths do not depend on canvas bytes (13.8531ms)
+✔ ordinary navigation/text rows do not invoke the static renderer (0.3099ms)
+✔ a failed renderer preserves fallback and signals an incomplete interaction (1.0978ms)
+✔ text-only captures keep recovered dynamic text without requiring a PNG (1.6444ms)
+✔ invalid/oversized PNG does not become an asset or a false success (1.2965ms)
+✔ failed OPFS writes and branch cancellation are not swallowed as render fallbacks (1.6091ms)
+✔ compiler-only messages remain in the full and lightweight source indexes (1.4078ms)
+✔ private package includes a non-web-accessible, no-network opaque sandbox, without generic host privileges (188.2905ms)
+✔ original ZIP component text, recovered words and alternate block structure are preserved (28.5342ms)
+✔ ZIP card resources include original charts/files, quoted spaces and parentheses, never template guesses (1.1594ms)
+✖ single/append/batch image preparation binds originals before drawing, counts once and keeps credentials private (841.284ms)
+✔ unavailable original card image marks this package partial without discarding recovered text (118.13ms)
+✔ real live-save/append wire stages the selected PNG, binds it to its message and measures bytes once (162.351ms)
+✔ live text-only and failed capture finish coherently without silent missing pictures (149.1825ms)
+✔ multi-megabyte card compiler input crosses the real runtime wire in bounded chunks, never as an archive member (532.8609ms)
+✔ native visualizations retain explicit identity and description rather than vanishing with a private marker (1.2326ms)
+✔ a visible reference-only native answer survives source reading even when the API supplies no text parts (0.615ms)
+✔ source cancellation interrupts the in-flight static host operation instead of waiting for its deadline (86.7992ms)
+✔ native images retain source positions, including equal descriptions, without fake attachment warnings (0.8494ms)
+✔ native widget inside DIL has the same reference slot, not a false formula or blank standalone card (2.7894ms)
+✔ legacy formula-only learning blocks keep their text and legacy Markdown never leaks native image slots (0.8643ms)
+✔ real single, selected append and current-page batch wires preserve PNG position, ownership and restore before finish (298.4844ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 21
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2569.8396
+
+✖ failing tests:
+
+test at tests\reader-static-capture.test.cjs:83:1
+✖ single/append/batch image preparation binds originals before drawing, counts once and keeps credentials private (841.284ms)
+  Error: Expected values to be strictly equal:
+  
+  1 !== 2
+  
+      at eval (eval at capture (E:\chat-reader-temp\card-export-zip-1205\plugin\tests\support\reader-wire.cjs:150:9), <anonymous>:24:26)
+      at E:\chat-reader-temp\card-export-zip-1205\plugin\tests\support\reader-wire.cjs:115:28
+      at node:internal/process/task_queues:151:7
+      at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+      at AsyncResource.runMicrotask (node:internal/process/task_queues:148:8)

@@ -77,6 +77,8 @@ let browser,probeServer,probeRequests=0;
    }
    await run("text-only",{code,fallbackMarkdown:"fallback"},{textOnly:true});
    await run("compiler-only",{code});
+   await run("unknown",{code:'DIL.render(__dil.jsx("FuturePanel",{label:"Recovered future words"}));'});
+   await run("svg-event",{code:'DIL.render(__dil.jsx("svg",{width:80,height:40,onload:"while(true){}"},__dil.jsx("text",{x:3,y:20},"Safe SVG")));'});
    await run("broken",{code:"throw Error('private-error-do-not-persist')",fallbackMarkdown:"Fallback retained"});
    await run("loop",{code:"while(true){}",fallbackMarkdown:"Loop fallback"});
    const app={widget_type:"app_block",app_block_id:"demo",title:"Canvas preview",content:
@@ -98,6 +100,8 @@ let browser,probeServer,probeRequests=0;
  const item=name=>cases.results.find(x=>x.name===name);
  check("text-only retains dynamic text without files",item("text-only").assets.length===0&&!item("text-only").missing&&item("text-only").body.includes("9.5"));
  check("compiled-only card recovers text and PNG",item("compiler-only").assets.length===1&&!item("compiler-only").missing);
+ check("unknown components preserve words without false complete content",item("unknown").missing&&item("unknown").body.includes("Recovered future words"));
+ check("literal SVG event code is removed before UI-thread rasterization",item("svg-event").missing&&item("svg-event").assets.length===1&&item("svg-event").ms<6000);
  check("compiler failure retains fallback as partial",item("broken").missing&&item("broken").body==="Fallback retained");
  check("infinite compiler loop is terminated, not a frozen page",item("loop").missing&&item("loop").ms<6000);
  check("script-free app preserves PNG and searchable text",item("app").assets.length===1&&item("app").body.includes("Static app")&&!item("app").missing);

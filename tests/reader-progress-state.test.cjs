@@ -4,6 +4,25 @@ require("../reader/progress.js");
 require("../reader/upload.js");
 require("../reader/transfer-state.js");
 
+test("card milestones use local item counts, not bytes or fabricated percentages, and cannot declare completion",()=>{
+  const names=["card-images","card-text","card-render","card-states","native","restore"];
+  for(const stage of names){
+    const step=ReaderProgress.snapshot({stage,done:1,total:3,title:"private",url:"private"});
+    assert.deepEqual(step,{stage,done:1,total:3});
+    assert.match(ReaderProgress.describe(step,true),/1 \/ 3/);
+    assert.doesNotMatch(ReaderProgress.describe(step,true),/ B|%|已保存|完成|private/);
+    assert.deepEqual(ReaderProgress.accumulate({},step),{});
+    assert.equal(ReaderProgress.sourceDiagnostic(new Error("private"),stage).stage,stage);
+  }
+  assert.equal(ReaderProgress.describe({stage:"card-text"},true),"恢复卡片文字");
+  assert.equal(ReaderProgress.currentText({phase:"received",step:{stage:"card-render",done:3,total:3}},true),"Reader 已接收");
+  const seen=[],report=ReaderProgress.throttle(p=>seen.push(p),60000);
+  report.update({stage:"card-render",done:0,total:3});report.update({stage:"card-render",done:2,total:3});
+  report.update({stage:"card-states"});report.flush();report.close();
+  assert.deepEqual(seen.map(p=>p.stage),["card-render","card-render","card-states"]);
+  assert.equal(seen[1].done,2,"last measured count survives the phase change");
+});
+
 test("progress retains the legacy step contract and allowlists explicit cumulative measurements",()=>{
   const old={stage:"asset",done:7,total:12,files:2};
   assert.deepEqual(ReaderProgress.snapshot({...old,title:"private",url:"https://private.invalid"}),old);

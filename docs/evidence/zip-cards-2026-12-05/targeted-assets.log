@@ -1,0 +1,56 @@
+✔ the existing selected-tree parser gives the Reader three visible IDs and their actual node chains (3.7117ms)
+✔ a model-authored program is never exported instead of the static card, including code-type messages (0.647ms)
+✔ Reader ZIP preserves UTF-8 message boundaries, hidden ancestry and multi-chunk attachment bytes (28.5683ms)
+✔ private package is origin-bound, has no generic tab/cookie permissions, and cannot overwrite a build (525.7542ms)
+✔ installable ZIP is reproducible and its root is the same allowlisted directory that was tested (781.7705ms)
+✔ a sparse ZIP contains only selected rows in source order, and never claims a missing parent or source asset (3.6975ms)
+✔ settlement and completeness are independent; a historical or unknown receipt is never proof of this page (2.9092ms)
+✔ without a retained local receipt, source status looks up only the open ChatGPT conversation (24.4394ms)
+✔ changing the configured Reader origin forgets only the old device data, without any network request (3.8364ms)
+✔ source task display is attempt/account scoped and an extended append ticket depends on Reader capability (19.1172ms)
+✔ the CI reference and private installer are independent of Git checkout line endings (1961.4574ms)
+✔ verify private binding against a pinned neutral ZIP checksum, not a self-declared program hash (1203.9425ms)
+✔ static save retains PNG and searchable text, not compiled input; stable paths do not depend on canvas bytes (13.43ms)
+✔ ordinary navigation/text rows do not invoke the static renderer (0.6092ms)
+✔ a failed renderer preserves fallback and signals an incomplete interaction (1.5818ms)
+✔ text-only captures keep recovered dynamic text without requiring a PNG (1.9554ms)
+✔ invalid/oversized PNG does not become an asset or a false success (1.9612ms)
+✔ failed OPFS writes and branch cancellation are not swallowed as render fallbacks (1.8239ms)
+✔ compiler-only messages remain in the full and lightweight source indexes (2.2196ms)
+✔ private package includes a non-web-accessible, no-network opaque sandbox, without generic host privileges (183.5648ms)
+✔ original ZIP component text, recovered words and alternate block structure are preserved (32.7ms)
+✔ ZIP card resources include original charts/files, quoted spaces and parentheses, never template guesses (1.1069ms)
+✖ single/append/batch image preparation binds originals before drawing, counts once and keeps credentials private (1258.6254ms)
+✔ unavailable original card image marks this package partial without discarding recovered text (143.1245ms)
+✔ real live-save/append wire stages the selected PNG, binds it to its message and measures bytes once (226.3158ms)
+✔ live text-only and failed capture finish coherently without silent missing pictures (217.6469ms)
+✔ multi-megabyte card compiler input crosses the real runtime wire in bounded chunks, never as an archive member (600.618ms)
+✔ native visualizations retain explicit identity and description rather than vanishing with a private marker (1.0782ms)
+✔ a visible reference-only native answer survives source reading even when the API supplies no text parts (0.993ms)
+✔ source cancellation interrupts the in-flight static host operation instead of waiting for its deadline (87.4837ms)
+✔ native images retain source positions, including equal descriptions, without fake attachment warnings (0.8541ms)
+✔ native widget inside DIL has the same reference slot, not a false formula or blank standalone card (1.9518ms)
+✔ legacy formula-only learning blocks keep their text and legacy Markdown never leaks native image slots (0.8435ms)
+✔ real single, selected append and current-page batch wires preserve PNG position, ownership and restore before finish (314.3838ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 33
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3264.902
+
+✖ failing tests:
+
+test at tests\reader-static-capture.test.cjs:83:1
+✖ single/append/batch image preparation binds originals before drawing, counts once and keeps credentials private (1258.6254ms)
+  Error: Expected values to be strictly equal:
+  
+  1 !== 2
+  
+      at eval (eval at capture (E:\chat-reader-temp\card-export-zip-1205\plugin\tests\support\reader-wire.cjs:150:9), <anonymous>:24:26)
+      at E:\chat-reader-temp\card-export-zip-1205\plugin\tests\support\reader-wire.cjs:115:28
+      at node:internal/process/task_queues:151:7
+      at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+      at AsyncResource.runMicrotask (node:internal/process/task_queues:148:8)

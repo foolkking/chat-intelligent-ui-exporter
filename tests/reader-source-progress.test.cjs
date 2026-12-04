@@ -33,6 +33,21 @@ test("a stopped full save exposes a fresh import and uses no diagnostic controls
     f.root.querySelector(".main").onclick({isTrusted:true});await f.settle();assert.equal(calls,1);
   }finally{f.close();}
 });
+test("card work uses the existing compact progress slot and clears only on the actual saved state",async()=>{
+ const f=await fixture({state:"saving",taskPhase:"reading",step:{stage:"card-text"},stats:{sourceBytes:100}});
+ try{
+   assert.match(f.root.querySelector(".read-progress>p").textContent,/恢复卡片文字/);
+   await f.update({state:"saving",taskPhase:"reading",step:{stage:"card-render",done:1,total:3},stats:{sourceBytes:100}});
+   assert.match(f.root.querySelector(".read-progress>p").textContent,/渲染本条回答的卡片.*1 \/ 3/);
+   assert.equal(f.root.querySelectorAll(".read-progress").length,1);
+   assert.equal(f.root.querySelector(".diagnostic,details"),null);
+   await f.update({state:"saving",taskPhase:"received",step:{stage:"upload",done:100,total:100}});
+   assert.match(f.root.querySelector(".read-progress>p").textContent,/Reader 已接收/);
+   assert.equal(f.root.querySelector(".read-progress").hidden,false);
+   await f.update({state:"saved",taskPhase:"done"});
+   assert.equal(f.root.querySelector(".read-progress").hidden,true);
+ }finally{f.close();}
+});
 test("resuming clears the stopped UI, retains measured bytes and does not show technical details or a meter on completion",async()=>{
   const f=await fixture({state:"paused",stats:{sourceBytes:100,uploadBytes:10},step:{stage:"upload",done:10,total:20},
     startedAt:1000,finishedAt:1500,diagnostic:{category:"network",stage:"upload",code:"NETWORK_UNAVAILABLE"}});

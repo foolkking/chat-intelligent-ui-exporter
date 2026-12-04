@@ -24,7 +24,13 @@
           const tree=evaluate(dil,(code,scope)=>{try{execute(code,scope);}catch{missing=true;}});
           send({tree,missing});
         }
-      }catch{send({failed:true});}
+      }catch{
+        // Same fallback as the original ZIP's renderStatic/rescueMd: recover
+        // resolved questions/options and authored words without running the
+        // failed program again. Keep this work inside the terminable Worker.
+        let rescued=null;try{rescued=ChatExportDilRender.rescued(dil);}catch{}
+        send({failed:true,rescued});
+      }
     };
   }
   function evaluate(dil,variants=false){
@@ -46,6 +52,13 @@
     const walk=node=>{
       if(!node||typeof node!=="object")return node;
       if(Array.isArray(node))return node.map(walk);
+      // Compiled functions are stripped by evaluate; literal SVG event strings
+      // also must never execute when toHtml lays out a card on this UI thread.
+      const props={...node.props};
+      for(const key of Object.keys(props))if(/^on/i.test(key)||["srcdoc","action","formaction"].includes(key)){
+        delete props[key];missing=true;
+      }
+      node={...node,props};
       if(node.type==="image"&&!/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(node.props?.data||node.props?.src||"")){
         missing=true;return {type:"text",props:{},children:["[Image unavailable]"]};
       }
@@ -78,18 +91,36 @@
     }
     return {block:{...block,content:doc.documentElement.outerHTML},missing};
   }
-  async function snapshot(dil,textOnly,publish){
+  async function snapshot(dil,textOnly,images,publish,progress){
     const blocks=render.appBlocks(dil,dil.contentReferences);
-    const evaluated=dil.code?await evaluate(dil):null;
-    let missing=!evaluated?.tree||!!evaluated.missing,cards=false;
+    progress({stage:"card-text"});
+    const evaluated=await evaluate(dil);
+    // Upstream warns on an unknown component even when its readable props can
+    // be recovered. Preserve those words, but do not certify its full content.
+    let missing=!evaluated?.tree||!!evaluated.missing||render.unknownComponents(evaluated?.tree).length>0,cards=false;
+    if(!evaluated?.tree){
+      if(dil.fallbackMarkdown?.trim())publish({kind:"md",md:dil.fallbackMarkdown,missing:true});
+      const rescued=evaluated?.rescued;
+      if(rescued){
+        const safe=prepareTree(render.withImages(rescued.tree,images)),words=Array.isArray(rescued.words)?rescued.words.filter(w=>typeof w==="string"):[];
+        // Run literals through upstream plain-text escaping rather than making
+        // executable Markdown/HTML out of strings recovered from source code.
+        const body=[safe.tree?render.toMarkdown(safe.tree):"",...words.map(w=>"- "+render.toMarkdown({type:"text",props:{},children:[w]}))].filter(Boolean).join("\n\n");
+        if(body)publish({kind:"md",md:"> [!note]- Recovered card content\n"+body.split("\n").map(l=>l?"> "+l:">").join("\n"),missing:true});
+      }
+    }
     // A widget's source is not prose; neither compiled JS nor AppBlock HTML is exported.
     const widget=id=>blocks.some(b=>b.invocationId===id)?"":"[Interactive widget unavailable]";
-    for(const segment of render.segments(evaluated?.tree)){
-      const safe=prepareTree(segment.tree),part={kind:safe.hasImages?"card":segment.kind,
+    const segments=render.segments(evaluated?.tree).map(segment=>({segment,safe:prepareTree(render.withImages(segment.tree,images))}));
+    const total=textOnly?0:segments.filter(({segment,safe})=>segment.kind==="card"||safe.hasImages).length+blocks.length;
+    let done=0;
+    for(const {segment,safe} of segments){
+      const part={kind:safe.hasImages?"card":segment.kind,
         md:render.toMarkdown(safe.tree,{widget}).replace(/!\[([^\]]*)\]\(data:image\/[^)]*\)/gi,"$1")};
       part.missing=!textOnly&&safe.missing;
       if(part.md.includes("[Interactive widget unavailable]"))part.missing=true;
       if(part.kind==="card"&&!textOnly){
+        progress({stage:"card-render",done,total});
         // As upstream redrawCards does, retry a transient drawing failure up to
         // three times. Reuse the same tree: never replace a good frame with one
         // from a different execution/state, and keep every finished segment.
@@ -99,27 +130,34 @@
         }
       }
       missing||=part.missing;cards||=part.kind==="card";publish(part);
+      if(part.kind==="card"&&!textOnly)progress({stage:"card-render",done:++done,total});
     }
     if(cards){
+      progress({stage:"card-states"});
       const extra=await evaluate(dil,true);
       if(Array.isArray(extra?.variants)){
         for(const item of extra.variants){
           if(typeof item.md!=="string"||!item.md.trim())continue;
-          const md=item.md.replace(/!\[[^\]]*\]\((?:https?:|data:)[^)]*\)/gi,()=>{
+          const md=item.md.replace(/!\[[^\]]*\]\(((?:https?:|data:)[^)]*)\)/gi,(whole,src)=>{
+            if(Object.hasOwn(images,src))return whole;
             missing||=!textOnly;return textOnly?"[Image: text only]":"[Image unavailable]";
           });
-          publish({kind:"md",md});
+          publish({kind:"md",md:"> [!note]- Card content in other states\n> **"+
+            render.toMarkdown({type:"text",props:{},children:[item.label||""]})+"**\n>\n"+
+            md.split("\n").map(l=>l?"> "+l:">").join("\n")});
         }
       }else missing=true;
     }
     for(const block of blocks){
       const part={kind:"app",md:""};
+      if(!textOnly)progress({stage:"card-render",done,total});
       if(textOnly){part.md="[Interactive app: "+String(block.title).replace(/[\r\n]/g," ")+"]";part.missing=true;}
       else try{
         const safe=staticApp(block),shot=await render.appBlockPreview(safe.block,document,{staticOnly:true});Object.assign(part,shot);
         part.md=shot.text||"";part.missing=!!(safe.missing||shot.cropped||shot.incomplete);
       }catch{part.missing=true;}
       missing||=part.missing;publish(part);
+      if(!textOnly)progress({stage:"card-render",done:++done,total});
     }
     return {missing};
   }
@@ -128,13 +166,13 @@
     if(used||e.source!==parent||e.data?.type!=="reader-static"||!e.ports?.[0])return;
     used=true;const port=e.ports[0];
     try{
-      const result=await snapshot(e.data.dil,!!e.data.textOnly,p=>{
+      const result=await snapshot({...e.data.dil,fallbackMarkdown:typeof e.data.fallbackMarkdown==="string"?e.data.fallbackMarkdown:""},!!e.data.textOnly,e.data.images||{},p=>{
         // Completed segments extend the wait budget; an unusually long answer
         // isn't rejected merely for containing many individually healthy cards.
         // Only static text/PNGs cross the private port, never trees or programs.
         const part={kind:p.kind,md:p.md,missing:!!p.missing,...(p.png?{png:p.png}:{})};
         port.postMessage({part},p.png?[p.png]:[]);
-      });
+      },progress=>port.postMessage({progress}));
       port.postMessage({done:true,missing:result.missing});
     }catch{port.postMessage({done:true,missing:true});}
     finally{port.close();}

@@ -552,4 +552,8 @@
   'kind.html.side': 'HTML page',
   'kind.pdf.side': 'PDF',
   'kind.obsidian.side': 'Obsidian',
+  "dil.date": "[Date: {0}]",
+  "dil.learningViz": "ChatGPT native demo: {0}",
+  "dil.learningVizOpen": "Open this native demo on its own in ChatGPT",
+  "dil.learningVizUnnamed": "unnamed",
 };

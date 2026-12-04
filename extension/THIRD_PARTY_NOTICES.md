@@ -16,8 +16,15 @@ Native learning-widget DOM/style rasterization is adapted from
 letheli710/chat-intelligent-ui-exporter, reviewed at 0a37146972131288645f2a4638fb0af5c2472bac.
 The box/row direction correction is from 9c1a0aa at that upstream.
 Copyright (c) 2026 letheli710; see the root LICENSE. Reader does not use the upstream
-automatic scrolling, shared-link creation or executable HTML export. It strips
+unbounded scrolling, shared-link creation or executable HTML export. It strips
 source-authored AppBlock scripts and adds a no-network, opaque sandbox and
 terminable DIL compiler Worker. Only static PNG/text are sent to Reader.
+
+Reader Markdown-ZIP alignment (2026-12-05): the DIL component/text renderer,
+resolved-data/literal recovery, alternate-state Markdown, and UI/interpreter
+image preparation are adapted from the same upstream MIT commit above.
+Save-only native viewport capture uses verified source identity and restores
+the reading anchor. PNG/text and original resource bytes use Reader's own
+streaming archive/upload/receipt contract; no source programs are sent to Reader.
 
 The exporter implementation is a new prototype. The previously installed proprietary ChatGPT Exporter has not been copied.

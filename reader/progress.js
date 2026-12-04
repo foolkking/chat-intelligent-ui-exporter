@@ -1,6 +1,7 @@
 // Only measured counters cross the source/extension boundary. Titles, file names and URLs stay private.
 globalThis.ReaderProgress = (() => {
-  const stages = new Set(["source", "index", "messages", "asset", "package", "upload"]);
+  const cardStages = new Set(["card-images", "card-text", "card-render", "card-states", "native", "restore"]);
+  const stages = new Set(["source", "index", "messages", "asset", "package", "upload", ...cardStages]);
   const numeric = ["done", "total", "pages", "messages", "files"];
   const cumulative = ["sourceBytes", "sourcePages", "indexedNodes", "messageCount", "textBytes",
     "assetBytes", "filesStarted", "filesSucceeded", "filesFailed", "filesDiscovered", "filesTotal",
@@ -103,7 +104,7 @@ globalThis.ReaderProgress = (() => {
   function sourceDiagnostic(error,stage="source"){
     const code=error?.name==="AbortError"?"CAPTURE_CANCELLED":sourceCodes.has(error?.code)?error.code:"SOURCE_READ_FAILED";
     const status=code==="SOURCE_HTTP_FAILED"?error?.status:undefined;
-    return diagnostic({code,stage:["source","index","messages","asset"].includes(stage)?stage:"source",status,
+    return diagnostic({code,stage:["source","index","messages","asset"].includes(stage)||cardStages.has(stage)?stage:"source",status,
       category:code==="CAPTURE_CANCELLED"?"cancelled":status===401?"auth":status===403?"permission":
         code==="NETWORK_UNAVAILABLE"||status===429||status>=500?"network":"source",
       recovery:code==="CAPTURE_CANCELLED"?undefined:"check_source"});
@@ -155,14 +156,20 @@ globalThis.ReaderProgress = (() => {
     const labels = {
       source: L("读取对话", "Reading conversation"), index: L("核对来源", "Indexing source"),
       messages: L("整理消息", "Preparing messages"), asset: L("接收附件", "Receiving file"),
-      package: L("生成导入包", "Preparing archive"), upload: L("上传到 Reader", "Uploading to Reader")
+      package: L("生成导入包", "Preparing archive"), upload: L("上传到 Reader", "Uploading to Reader"),
+      "card-images": L("准备本条回答的卡片图片", "Preparing this reply’s card images"),
+      "card-text": L("恢复卡片文字", "Recovering card text"),
+      "card-render": L("渲染本条回答的卡片", "Rendering this reply’s cards"),
+      "card-states": L("读取卡片其他状态", "Reading other card states"),
+      native: L("保存本条回答的交互画面", "Capturing this reply’s interactive views"),
+      restore: L("恢复阅读位置", "Restoring reading position")
     };
     const parts = [labels[step.stage]];
     if ((step.stage === "source" || step.checkedBytes!==undefined) && step.pages) parts.push(L(`第 ${step.pages} 页`, `page ${step.pages}`));
     if(step.checkedBytes!==undefined)parts.push(size(step.checkedBytes)+" / "+size(step.checkTotal));
     if (step.stage === "asset" && step.files) parts.push(L(`第 ${step.files} 个`, `file ${step.files}`));
     if (step.done !== undefined) {
-      const format = ["index","messages"].includes(step.stage) ? String : size;
+      const format = ["index","messages"].includes(step.stage)||cardStages.has(step.stage) ? String : size;
       parts.push(format(step.done) + (step.total ? " / " + format(step.total) : ""));
     }
     return parts.join(" · ");

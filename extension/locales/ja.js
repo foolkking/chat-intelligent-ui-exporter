@@ -538,4 +538,8 @@
   'kind.html.side': 'HTML ページ',
   'kind.pdf.side': 'PDF',
   'kind.obsidian.side': 'Obsidian',
+  "dil.date": "［日付：{0}］",
+  "dil.learningViz": "ChatGPT ネイティブデモ：{0}",
+  "dil.learningVizOpen": "このネイティブデモだけを ChatGPT で開く",
+  "dil.learningVizUnnamed": "名前なし",
 };

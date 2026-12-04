@@ -1,6 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os"),cp=require("node:child_process");
 require("../reader/static-capture.js");
 const Fast=require("../extension/fast-text.js");
+const Render=require("../extension/dil-render.js");
 const pixel=()=>Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPdsAAAAASUVORK5CYII=","base64")).buffer;
 const row={id:"synthetic-card",dil:{code:"secret-program",fallbackMarkdown:"Safe fallback",constants:{value:17},privateUnknown:"not-an-input"},contentReferences:[]};
 const render=async()=>({parts:[{kind:"card",md:"Value **17**",png:pixel()}],missing:false});
@@ -100,6 +101,20 @@ test("native visualizations retain explicit identity and description rather than
  const result=Fast.records([m]).messages[0];assert.match(result.md,/TIDE/);assert.match(result.md,/h=1/);
  assert.deepEqual(result.nativeWidgets,[{index:0,kind:"TIDE"}]);
 });
+test("a visible reference-only native answer survives source reading even when the API supplies no text parts",()=>{
+ const ref={category:"learning_block",data:{widget_type:"learning_viz",matched_type:"TIDE",content_type:"placeholder"},
+   matched_text:"Slide the tide gauge to compare water levels."};
+ const message={id:"native-only",author:{role:"assistant"},recipient:"all",content:{content_type:"text",parts:[]},metadata:{content_references:[ref]}};
+ const [row]=Fast.records([message],{allowEmpty:true}).messages;
+ assert.ok(row,"the capture loop must receive the answer to look for its mounted image");
+ assert.deepEqual(row.nativeWidgets,[{index:0,kind:"TIDE"}]);
+ assert.match(row.md,/Slide the tide gauge/);assert.equal(row.mdEscaped,row.md);
+ const inProse={...message,content:{content_type:"text",parts:[`Before\n\n${ref.matched_text}\n\nAfter`]}};
+ const body=Fast.records([inProse]).messages[0].md;
+ assert.equal(body.split(ref.matched_text).length,2,"keep the source's description once");
+ assert.match(body,/Before[\s\S]*tide gauge[\s\S]*After/);
+ assert.deepEqual(Fast.records([{...message,metadata:{...message.metadata,is_visually_hidden_from_conversation:true}}],{allowEmpty:true}).messages,[]);
+});
 test("source cancellation interrupts the in-flight static host operation instead of waiting for its deadline",async()=>{
  const {capture}=require("./support/reader-wire.cjs");let cancelled=false;
  await assert.rejects(capture({image:false,text:"Question",card:row.dil,cancelDuringStatic:true,
@@ -107,4 +122,48 @@ test("source cancellation interrupts the in-flight static host operation instead
      signal.addEventListener("abort",()=>{cancelled=true;reject(signal.reason);},{once:true});
    })}),/cancelled|closed|interrupted/i);
  assert(cancelled);
+});
+const nativeRef=kind=>({category:'learning_block',matched_text:'Native demonstration',data:{widget_type:'learning_viz',matched_type:kind,content_type:'placeholder',content:'Do not show this placeholder'}});
+test('native images retain source positions, including equal descriptions, without fake attachment warnings',()=>{
+  const refs=[nativeRef('TIDE'),nativeRef('WAVE')];
+  const out=Fast.records([{id:'a',author:{role:'assistant'},content:{content_type:'text',parts:['Before\n\nNative demonstration\n\nBetween\n\nNative demonstration\n\nAfter']},metadata:{content_references:refs}}]).messages[0];
+  assert.equal(out.needsAssets,false);assert.deepEqual(out.nativeWidgets,[{index:0,kind:'TIDE'},{index:1,kind:'WAVE'}]);
+  assert.match(out.md,/Before[\s\S]*learning:0[\s\S]*Between[\s\S]*learning:1[\s\S]*After/);
+  assert.equal((out.md.match(/learning:0/g)||[]).length,1);
+  const body=Fast.nativePicture(Fast.nativePicture(out.md,0,'![Frame](assets/first.png)'),1,'[Interactive visualization unavailable]');
+  assert.match(body,/Before[\s\S]*assets\/first.png[\s\S]*Between[\s\S]*unavailable[\s\S]*After/);
+  assert.doesNotMatch(body,/learning:/);
+});
+test('native widget inside DIL has the same reference slot, not a false formula or blank standalone card',()=>{
+  const dil={code:'DIL.render(__dil.jsx(__dil.Fragment,null,__dil.jsx("text",{},"Before"),__dil.jsx("__chatgptClientDefinedWidget",{invocationId:"v"}),__dil.jsx("text",{},"After")))',
+    clientDefinedWidgets:{v:{refIndex:0}},contentReferences:[nativeRef('TIDE')]};
+  const tree=Render.evaluate(dil,(code,scope)=>require('node:vm').runInNewContext(code,scope,{timeout:1000}));
+  const parts=Render.segments(tree);assert(parts.every(p=>p.kind==='md'));
+  const md=Render.toMarkdown(tree);assert.match(md,/Before[\s\S]*learning:0[\s\S]*After/);assert.doesNotMatch(md,/Do not show this placeholder|\$\$/);
+});
+test('legacy formula-only learning blocks keep their text and legacy Markdown never leaks native image slots',()=>{
+  const formula={category:'learning_block',matched_text:'Ohms law',data:{widget_type:'learning_viz',content_type:'canonical_formula',content:'I = V/R'}};
+  const message={id:'a',author:{role:'assistant'},content:{content_type:'text',parts:['Ohms law']},metadata:{content_references:[formula]}};
+  const plain=Fast.records([message]).messages[0];assert.match(plain.md,/I = V\/R[\s\S]*Ohms law/);assert(!plain.nativeWidgets);
+  const native=Fast.records([{...message,content:{content_type:'text',parts:['Native demonstration']},metadata:{content_references:[nativeRef('TIDE')]}}]);
+  const output=Fast.markdown({...native,title:'Synthetic'},['a'],'https://chatgpt.com/c/synthetic');
+  assert.doesNotMatch(output,/learning:/);assert.match(output,/Interactive visualization unavailable/);
+});
+test('real single, selected append and current-page batch wires preserve PNG position, ownership and restore before finish',async()=>{
+  const {capture}=require('./support/reader-wire.cjs'),{unzipSync}=require('../reader/vendor/fflate-0.8.3.js');
+  const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPdsAAAAASUVORK5CYII=','base64');
+  for(const options of [{},{excerptCount:2,hostExtended:true},{batch:true},{textOnly:true}]){
+    const run=await capture({image:false,text:'Question',answerText:'Before\n\nNative demonstration\n\nAfter',nativeRefs:[nativeRef('TIDE')],
+      nativeCapture:async row=>{assert.equal(row.id,'a');return [{index:0,blob:new Blob([bytes],{type:'image/png'}),text:'Current tide 19',missing:false}];},...options});
+    const files=unzipSync(run.bytes),md=Buffer.from(files['conversation.md']).toString(),manifest=JSON.parse(Buffer.from(files['manifest.json']));
+    const rows=Buffer.from(files['reader/source.jsonl']).toString().trim().split('\n').map(JSON.parse);
+    assert.equal(manifest.partial,false);assert.doesNotMatch(md,/learning:|unavailable/);
+    if(options.textOnly){assert.equal(manifest.assets.length,0);assert(!run.trace.includes('native-open'));}
+    else{
+      assert.equal(manifest.assets.length,1);assert.deepEqual(Buffer.from(files[rows[1].assets[0]]),bytes);
+      assert.deepEqual(rows[0].assets,[]);assert.match(md,/Before[\s\S]*!\[Native interactive visualization\]\(assets\/[\s\S]*Current tide 19[\s\S]*After/);
+      assert(run.trace.indexOf('native-restore')<run.trace.indexOf('finish'));
+      assert.equal(run.jobs[0].stats.filesSucceeded,1);assert.equal(run.jobs[0].stats.assetBytes,bytes.length);
+    }
+  }
 });

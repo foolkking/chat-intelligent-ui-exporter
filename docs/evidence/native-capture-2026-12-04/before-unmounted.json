@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-04T14:44:56.726Z",
+  "repo": "E:\\chat-reader-temp\\plugin-visual-capture-1204\\plugin",
+  "checks": [
+    {
+      "name": "unmounted remote answer loads only after scrolling, then its replaced placeholder yields a PNG",
+      "pass": false
+    }
+  ],
+  "boundary": "Real Chromium with synthetic virtualization; not ChatGPT account acceptance",
+  "browser": "Edg/158.0.4370.45",
+  "remote": {
+    "missing": true,
+    "bytes": 0,
+    "png": null,
+    "scrolls": 0,
+    "wheels": [],
+    "initial": 1756,
+    "final": 1756,
+    "beforeRestore": 1756,
+    "ms": 1.0999999642372131
+  },
+  "failure": "AssertionError [ERR_ASSERTION]: unmounted remote answer loads only after scrolling, then its replaced placeholder yields a PNG\n    at check (E:\\chat-reader-temp\\card-save-followup-1204\\plugin\\scripts\\reader-native-capture-check.cjs:8:62)\n    at E:\\chat-reader-temp\\card-save-followup-1204\\plugin\\scripts\\reader-native-capture-check.cjs:64:2"
+}

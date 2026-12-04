@@ -17,7 +17,13 @@
       const execute=(code,scope)=>Function(...Object.keys(scope),code)(...Object.values(scope));
       try{
         if(variants)send({variants:ChatExportDilRender.stateVariants(dil,execute)});
-        else send({tree:evaluate(dil,execute)});
+        else{
+          // An unsupported operation after DIL.render must not discard the
+          // frame already produced. evaluate itself still rejects an empty tree.
+          let missing=false;
+          const tree=evaluate(dil,(code,scope)=>{try{execute(code,scope);}catch{missing=true;}});
+          send({tree,missing});
+        }
       }catch{send({failed:true});}
     };
   }
@@ -46,7 +52,10 @@
       if(node.type==="image"){
         hasImages=true;return {...node,props:{...node.props,data:node.props.data||node.props.src},children:[]};
       }
-      if(node.type==="map-image"||node.type==="learning-image"){
+      // This slot is resolved against the source page (or reported missing by
+      // the local-package adapter), never painted as an empty card.
+      if(node.type==="learning-image")return node;
+      if(node.type==="map-image"){
         missing=true;return {type:"text",props:{},children:["[Interactive image unavailable]"]};
       }
       return {...node,children:(node.children||[]).map(walk)};
@@ -70,20 +79,24 @@
     return {block:{...block,content:doc.documentElement.outerHTML},missing};
   }
   async function snapshot(dil,textOnly,publish){
-    const evaluated=await evaluate(dil);
-    if(evaluated?.failed||!evaluated?.tree)return {missing:true};
     const blocks=render.appBlocks(dil,dil.contentReferences);
-    let missing=false,cards=false;
+    const evaluated=dil.code?await evaluate(dil):null;
+    let missing=!evaluated?.tree||!!evaluated.missing,cards=false;
     // A widget's source is not prose; neither compiled JS nor AppBlock HTML is exported.
     const widget=id=>blocks.some(b=>b.invocationId===id)?"":"[Interactive widget unavailable]";
-    for(const segment of render.segments(evaluated.tree)){
+    for(const segment of render.segments(evaluated?.tree)){
       const safe=prepareTree(segment.tree),part={kind:safe.hasImages?"card":segment.kind,
         md:render.toMarkdown(safe.tree,{widget}).replace(/!\[([^\]]*)\]\(data:image\/[^)]*\)/gi,"$1")};
       part.missing=!textOnly&&safe.missing;
       if(part.md.includes("[Interactive widget unavailable]"))part.missing=true;
       if(part.kind==="card"&&!textOnly){
-        try{Object.assign(part,await render.snapshotPng(safe.tree,document,{maxPixels:24000000}));}
-        catch{part.missing=true;}
+        // As upstream redrawCards does, retry a transient drawing failure up to
+        // three times. Reuse the same tree: never replace a good frame with one
+        // from a different execution/state, and keep every finished segment.
+        for(let attempt=0;attempt<3;attempt++){
+          try{Object.assign(part,await render.snapshotPng(safe.tree,document,{maxPixels:24000000}));break;}
+          catch{if(attempt===2)part.missing=true;else await new Promise(r=>setTimeout(r,100));}
+        }
       }
       missing||=part.missing;cards||=part.kind==="card";publish(part);
     }

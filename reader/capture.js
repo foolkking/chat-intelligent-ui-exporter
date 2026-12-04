@@ -34,7 +34,7 @@
   }
   async function capture(onStart,excerpt=false,batch=null,onProgress=()=>{},automatic=false){
     const id=batch?.id||pathId(),route=location.pathname,controller=new AbortController(),version=ReaderPageIndex.sample();
-    const check=()=>{controller.signal.throwIfAborted();batch?.check();if(location.pathname!==route||!batch&&(generating()||version!==ReaderPageIndex.sample()))throw problem("SOURCE_BRANCH_UNVERIFIED",text("对话或分支发生变化，请重新保存。","Conversation or branch changed. Save again."));};
+    const check=()=>{controller.signal.throwIfAborted();batch?.check();if(location.pathname!==route||(!batch||pathId()===id)&&(generating()||version!==ReaderPageIndex.sample()))throw problem("SOURCE_BRANCH_UNVERIFIED",text("对话或分支发生变化，请重新保存。","Conversation or branch changed. Save again."));};
     cancelCapture=()=>controller.abort();
     check();if(batch)await batch.assert();
     const start=batch||await chrome.runtime.sendMessage({kind:excerpt?"start-append":automatic?"start-recovery":"start",path:route});check();
@@ -61,7 +61,7 @@
       await port.send({op:"hello"});
       reporter.update({stage:"source",pages:1});
       const api=globalThis.FastTextExporter,data=await readBranch(id,controller,request,check,step=>reporter.update(step),!!batch);
-      check();if(!batch)verifyVisible(data);
+      check();if(!batch||pathId()===id)verifyVisible(data);
       const lineage=data.source==="conversation-tree"?"tree":"list";
       let messages;
       // Keep selection metadata only. The Blob-backed provider owns full
@@ -174,7 +174,8 @@
           filesSucceeded++;observe({stage:"asset",files:fileCount,done,total});return path;
         }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
       }
-      for await(const entry of items??data.rows()){
+      let native;
+      try{for await(const entry of items??data.rows()){
         observe({stage:"messages",done:messageCount,total:selectedCount});
         const m=items?entry.row:entry;
         source.remember(m);
@@ -199,20 +200,27 @@
           observe({stage:"asset",files:fileCount,done:value.bytes,total:value.bytes});
         }
         let body=visible.body;
-        if(m.nativeWidgets?.length&&!textOnly){
-          const shots=pathId()===id?await ReaderStaticDOM.capture(m,source,{signal:controller.signal,check}):
+        if(m.nativeWidgets?.length){
+          if(textOnly){for(const ref of m.nativeWidgets)body=api.nativePicture(body,ref.index,"");}
+          else{
+          if(pathId()===id&&!native)native=ReaderStaticDOM.session(source,{signal:controller.signal,check,
+            order:()=>data.messageOrder?.()||new Map(),progress:()=>observe({stage:"asset",files:fileCount,done:0})});
+          const shots=native?await native.capture(m):
             m.nativeWidgets.map(ref=>({index:ref.index,missing:true}));
           for(const shot of shots){
             if(shot.missing)visible.missing=true;
-            if(!shot.blob){body+="\n\n[Interactive visualization unavailable]";continue;}
+            if(!shot.blob){body=api.nativePicture(body,shot.index,"[Interactive visualization unavailable]");continue;}
             const identity=`native:${m.id}:${shot.index}`;
             discovered.add(identity);filesStarted++;
             const digest=await crypto.subtle.digest("SHA-256",encoder.encode(identity));
             const prefix=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("").slice(0,20);
             const target=await writeResource({identity,prefix,file:{fileId:"native-interaction",ext:"png",stream:shot.blob.stream(),
               headers:new Headers({"Content-Length":String(shot.blob.size)})}},{image:true});
-            if(target){assets.add(target);body+=`\n\n![Native interactive visualization](${target})`;}
-            if(shot.text?.trim())body+="\n\n"+api.normalizeText(shot.text,{escapeHtml:true}).md;
+            let replacement="[Interactive visualization unavailable]";
+            if(target){assets.add(target);replacement=`![Native interactive visualization](${target})`;}
+            if(shot.text?.trim())replacement+="\n\n"+api.normalizeText(shot.text,{escapeHtml:true}).md;
+            body=api.nativePicture(body,shot.index,replacement);
+          }
           }
         }
         if(visible.missing)partial=true;
@@ -257,13 +265,13 @@
           textBytes+=encoder.encode(body.slice(pos,end)).byteLength;pos=end;
         }
         observe({stage:"messages",done:messageCount,total:selectedCount});
-      }
+      }}finally{await native?.close();}
       // A lazy provider discovers warnings while rows are consumed; a parsed
       // provider already supplied them above. Count both exactly once.
       losses.interactions+=Math.max(0,ReaderProgress.contentWarnings(data,textOnly)-sourceWarnings);
       partial||=losses.interactions>0;
       observe({stage:"messages",done:messageCount,total:messageCount,filesTotal:discovered.size,unresolvedResources:losses.files});
-      reporter.flush();check();if(batch)await batch.assert();else verifyVisible(data);await verifyOwner();check();
+      reporter.flush();check();if(batch)await batch.assert();if(!batch||pathId()===id)verifyVisible(data);await verifyOwner();check();
       await port.send({op:"finish",partial,losses,coverage:{version:1,files:filesFailed,unidentified},images:[...images]});
   }
   const save=async(onStart,excerpt,batch,onProgress,automatic)=>{if(cancelCapture)throw Error("Capture in progress.");

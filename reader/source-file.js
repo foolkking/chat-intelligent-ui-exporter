@@ -167,7 +167,8 @@ globalThis.ReaderSourceFile = (() => {
     // DOM attributes can name mapping nodes rather than message IDs. Expose
     // only aliases on the validated branch; keep row IDs and wire paths intact.
     const identities=new Set([...branch,...ids]);
-    return {title:h.title||"ChatGPT",branch:last,source:"conversation-tree",ids,identities,rows,row,warnings,indexRows,rawMessage,cost};
+    return {title:h.title||"ChatGPT",branch:last,source:"conversation-tree",ids,identities,rows,row,warnings,indexRows,rawMessage,cost,
+      messageOrder:()=>new Map([...byMessage].flatMap(([id,key],i)=>[[id,i],[key,i]]))};
   }
   // The fork owns source selection and requests. These callbacks only consume each authorized response.
   function conversation(id,leaf,check,report=()=>{},checkpoint,navigation=false) {
@@ -223,7 +224,8 @@ globalThis.ReaderSourceFile = (() => {
         }
         async function row(id){check();const m=keys.get(id);if(!m)return null;
           const value=await m.get(m.from,m.to);return FastTextExporter.records([value.message??value],{allowEmpty:true}).messages.find(r=>r.id===id)||null;}
-        return {result:{source:"paginated-conversation",title,ids:new Set(keys.keys()),rows,row,warnings,indexRows,rawMessage,cost}};
+        return {result:{source:"paginated-conversation",title,ids:new Set(keys.keys()),rows,row,warnings,indexRows,rawMessage,cost,
+          messageOrder:()=>new Map(descriptors.map((m,i)=>[m.id,i]))}};
       }
     };
   }

@@ -212,6 +212,6 @@ globalThis.ChatExportSourceDOM = (() => {
     const key=turnKeys.get(id);
     return key?transcript("[data-turn-key]",info).filter(el=>el.getAttribute("data-turn-key")===key):[];
   }
-  return {identitySelector,roleSelector,timelineSelector,conversationSelector,unitSelector,timeline,scopeInfo,visible,all,candidates,idOf,roleOf,messageNodes,
+  return {identitySelector,roleSelector,timelineSelector,conversationSelector,unitSelector,timeline,scopeInfo,visible,all,transcript,candidates,idOf,roleOf,messageNodes,
     mounted, remember, identities, verify, bindNavigation,outsideBranch, explicitLeaf, lastMessage, branchHint, generating, composer, surface, pending,preparationShells,identityVersion:()=>identityVersion};
 })();

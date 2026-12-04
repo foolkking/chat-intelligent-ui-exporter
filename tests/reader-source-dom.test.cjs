@@ -7,6 +7,20 @@ function fixture(html){
   for(const f of ["extension/source-dom.js","reader/page-index.js"])w.eval(fs.readFileSync(path.join(root,f),"utf8"));
   return {w,dom: w.ChatExportSourceDOM,index:w.ReaderPageIndex,close:()=>w.close()};
 }
+test("native animation values do not change the semantic branch, while surrounding prose and identity still do",()=>{
+  const p=fixture('<main><article data-message-id="a" data-message-author-role="assistant"><p>Actual answer</p><section data-learning-block="true"><h2>Native tide 19</h2></section></article></main>');
+  try{
+    p.dom.remember({id:"a",role:"assistant"});assert(p.dom.verify({ids:new Set(["a"])}));
+    const version=p.index.sample(true);
+    p.w.document.querySelector("h2").firstChild.data="Native tide 20";
+    assert.equal(p.index.sample(true),version);
+    assert.match(p.index.domRows()[0].body,/Native tide 20/,"Search and actual text mapping still see the frame text.");
+    p.w.document.querySelector("p").firstChild.data="Changed actual answer";
+    assert(p.index.sample(true)>version);
+    const edited=p.index.revision();p.w.document.querySelector("article").setAttribute("data-message-id","foreign");
+    assert(p.index.sample(true)>edited);
+  }finally{p.close();}
+});
 test("new turn IDs resolve by API role evidence, not order; every answer retains its own identity",()=>{
   const p=fixture('<main><article data-chatgpt-search-message-ids="q a"><div data-message-author-role="assistant"><p>Answer</p></div><div data-message-author-role="user"><p>Question</p></div></article></main>');
   try{

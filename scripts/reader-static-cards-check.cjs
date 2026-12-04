@@ -49,6 +49,23 @@ let browser,probeServer,probeRequests=0;
  check("visible and alternate-state text remain searchable",md.includes("当前水位 9.5 m")&&md.includes("Hidden explanation 42"));
  check("compiled program never appears in Markdown",!md.includes("DIL.render")&&!md.includes("model_dil_v2"));
  check("complete card is not marked partial",!result.partial);
+ report.nativeArchives=await page.evaluate(async()=>{
+   const refs=[{category:"learning_block",matched_text:"Native description",data:{widget_type:"learning_viz",matched_type:"TIDE",content_type:"placeholder"}}];
+   const dir=await (await navigator.storage.getDirectory()).getDirectoryHandle("native-local-check",{create:true}),results=[];
+   for(const dil of [false,true])for(const attachments of [false,true]){
+     const message={id:"native",author:{role:"assistant"},content:{content_type:"text",parts:["Before\n\nNative description\n\nAfter"]},metadata:{content_references:refs,
+       ...(dil?{model_dil_v2:{code:'DIL.render(__dil.jsx(__dil.Fragment,null,__dil.jsx("text",{},"Before"),__dil.jsx("__chatgptClientDefinedWidget",{invocationId:"v"}),__dil.jsx("text",{},"After")))',clientDefinedWidgets:{v:{refIndex:0}}}}:{})}};
+     const fixture={id:"native-local",title:"Native local sample",current_node:"a",mapping:{a:{parent:null,children:[],message}}};
+     const src=await ReaderLocalArchive.open(new Blob([JSON.stringify([fixture])]),dir);
+     const value=await src.build(fixture.id,await dir.getDirectoryHandle(`out-${dil}-${attachments}`,{create:true}),{attachments});
+     const files=fflate.unzipSync(new Uint8Array(await value.file.arrayBuffer()));
+     results.push({dil,attachments,partial:value.partial,losses:value.losses,body:new TextDecoder().decode(files["conversation.md"]),images:Object.keys(files).filter(x=>x.endsWith(".png"))});
+   }
+   return results;
+ });
+ check("local source with no native pixels is partial only when pictures were requested",report.nativeArchives.every(r=>r.partial===r.attachments&&r.images.length===0));
+ check("local DIL and plain imports resolve native slots in place, including text-only",report.nativeArchives.every(r=>!r.body.includes("learning:")&&
+   (r.attachments?/Before[\s\S]*Interactive visualization unavailable[\s\S]*After/.test(r.body):/Before[\s\S]*After/.test(r.body))));
  report.remainingFrames=await page.evaluate(()=>document.querySelectorAll('iframe[data-reader-static]').length);
  check("render frames released after capture",report.remainingFrames===0);
  const cases=await page.evaluate(async({code,probeURL})=>{
@@ -110,6 +127,54 @@ let browser,probeServer,probeRequests=0;
  if(native.png)fs.writeFileSync(path.join(out,"native-widget.png"),Buffer.from(native.png,"base64"));
  delete native.png;report.native=native;
  check("native canvas snapshot uses the verified message, with no scrolling",native.bytes>1000&&!native.missing&&native.noScroll&&native.ambiguous);
+ await page.addScriptTag({url:worker.url().replace(/background\.js$/,"source-dom.js")});
+ report.recovery=await page.evaluate(async()=>{
+   const src=ChatExportSourceDOM,row={id:"verified-answer",role:"assistant",nativeWidgets:[{index:0,kind:"TIDE"}]};
+   const timeline=document.createElement("main");timeline.setAttribute("data-app-action-timeline-scroll","");
+   const region=document.createElement("div");region.setAttribute("data-thread-find-target","conversation");timeline.append(region);document.body.append(timeline);
+   const visual='<section data-learning-block="true" data-conversation-learning-type="TIDE" style="width:210px;height:80px;background:#167a67">Tide gauge 42</section>';
+   const read=async(options)=>{const [shot]=await ReaderStaticDOM.capture(row,src,options);return {bytes:shot?.blob?.size||0,missing:shot?.missing,text:shot?.text};};
+   const before=scrollY,native={};
+   try{
+     for(const attr of ["data-response-body","data-dil-message-id","data-chatgpt-selection-message-id"]){
+       region.innerHTML=`<div ${attr}="verified-answer">${visual}</div>`;
+       native[attr]=await read();
+     }
+     region.innerHTML=`<div data-response-body="verified-answer"><div data-dil-message-id="other">${visual}</div></div>`;
+     native.foreign=await read();
+     region.innerHTML=`<div data-response-body="verified-answer" data-message-author-role="user">${visual}</div>`;
+     native.wrongRole=await read();
+     region.innerHTML=`<div data-response-body="verified-answer">${visual}</div>`.repeat(2);
+     native.duplicate=await read();
+     const loading=`<div data-response-body="verified-answer"><div data-learning-block="true" data-conversation-learning-type="TIDE" data-learning-block-pending="true"></div></div>`;
+     region.innerHTML=loading;
+     const owner=region.firstElementChild;
+     const ready=setTimeout(()=>{owner.innerHTML=visual;},100);
+     try{native.delayed=await read();}finally{clearTimeout(ready);}
+     region.innerHTML=loading;
+     const controller=new AbortController(),cancel=setTimeout(()=>controller.abort(),60);
+     try{await read({signal:controller.signal});native.cancelled=false;}catch(e){native.cancelled=e.name==="AbortError";}finally{clearTimeout(cancel);}
+     native.noScroll=scrollY===before;
+   }finally{timeline.remove();}
+   const app={id:"app-source",contentReferences:[{data:{widget_type:"app_block",title:"Gauge",content:"<p>Static fallback gauge 51</p>"}}],
+     dil:{fallbackMarkdown:"Original fallback retained.",clientDefinedWidgets:{g:{refIndex:0}}}};
+   async function staticRow(m){
+     const stored=[];
+     const value=await ReaderStatic.capture(m,{store:async(_name,bytes)=>stored.push(bytes.length)});
+     return {files:stored,missing:value.missing,body:value.body};
+   }
+   const fallbackApp=await staticRow(app);
+   const lateError=await staticRow({id:"late-error",dil:{code:'DIL.render(__dil.jsx("card",{},__dil.jsx("text",{},"Rendered gauge 19")));throw Error("unsupported finalizer");',fallbackMarkdown:"Source fallback."}});
+   return {native,fallbackApp,lateError};
+ });
+ const {native:surfaces,fallbackApp,lateError}=report.recovery;
+ for(const attr of ["data-response-body","data-dil-message-id","data-chatgpt-selection-message-id"])
+   check("mounted widget located by exact "+attr,surfaces[attr].bytes>100&&surfaces[attr].text==="Tide gauge 42"&&!surfaces[attr].missing);
+ check("foreign, duplicate and wrong-role widget owners cannot supply a PNG",[surfaces.foreign,surfaces.duplicate,surfaces.wrongRole].every(s=>s.missing&&s.bytes===0));
+ check("replaced pending widget is read when ready",surfaces.delayed.bytes>100&&!surfaces.delayed.missing);
+ check("native wait cancels without scrolling",surfaces.cancelled&&surfaces.noScroll);
+ check("static app survives missing outer program while retaining partial and source fallback",fallbackApp.files[0]>100&&fallbackApp.missing&&fallbackApp.body.includes("gauge 51")&&fallbackApp.body.includes("Original fallback retained."));
+ check("usable frame survives unsupported post-render operation",lateError.files[0]>100&&lateError.missing&&lateError.body.includes("Rendered gauge 19")&&lateError.body.includes("Source fallback."));
  if(process.env.READER_APP_LOOP_PROBE==="1"){
    const started=Date.now();let watchdog;
    try{

@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-04T15:01:21.786Z",
+  "repo": "E:\\chat-reader-temp\\card-save-followup-1204\\plugin",
+  "checks": [
+    {
+      "name": "unmounted remote answer loads only after scrolling, then its replaced placeholder yields a PNG",
+      "pass": true
+    },
+    {
+      "name": "bottom reading position is restored after hydration",
+      "pass": true
+    },
+    {
+      "name": "programmatic wheel notifications remain untrusted",
+      "pass": true
+    },
+    {
+      "name": "restoration uses stable turn plus relative offset, not stale scrollTop",
+      "pass": true
+    },
+    {
+      "name": "trusted user input stops scanning and prevents later restoration from overriding the reader",
+      "pass": true
+    },
+    {
+      "name": "abort terminates the sweep and performs no later scroll",
+      "pass": true
+    },
+    {
+      "name": "branch change propagates instead of becoming a partial successful save",
+      "pass": true
+    },
+    {
+      "name": "native animation text updates are render state, not a branch edit",
+      "pass": false
+    }
+  ],
+  "boundary": "Real Chromium with synthetic virtualization; not ChatGPT account acceptance",
+  "browser": "Edg/158.0.4370.45",
+  "remote": {
+    "missing": false,
+    "bytes": 11830,
+    "scrolls": 6,
+    "wheels": [
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -350
+      },
+      {
+        "trusted": false,
+        "dy": 1182
+      }
+    ],
+    "initial": 1756,
+    "final": 1760,
+    "end": 1760,
+    "beforeRestore": 578,
+    "ms": 2393.7999999523163
+  },
+  "offset": {
+    "bytes": 11830,
+    "before": -170,
+    "after": -170,
+    "initial": 170,
+    "final": 290
+  },
+  "user": {
+    "missing": true,
+    "bytes": 0,
+    "top": 1756,
+    "after": 1756
+  },
+  "cancel": {
+    "name": "AbortError",
+    "top": 1548,
+    "after": 1548
+  },
+  "changed": {
+    "code": "SOURCE_BRANCH_UNVERIFIED",
+    "top": 1548,
+    "after": 1548
+  },
+  "dynamic": {
+    "code": "SOURCE_BRANCH_UNVERIFIED"
+  },
+  "failure": "AssertionError [ERR_ASSERTION]: native animation text updates are render state, not a branch edit\n    at check (E:\\chat-reader-temp\\card-save-followup-1204\\plugin\\scripts\\reader-native-capture-check.cjs:8:62)\n    at E:\\chat-reader-temp\\card-save-followup-1204\\plugin\\scripts\\reader-native-capture-check.cjs:107:2"
+}

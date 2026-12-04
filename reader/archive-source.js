@@ -101,10 +101,11 @@ globalThis.ReaderLocalArchive=(()=>{
             }
           }
           let body=visible.body;
-          if(attachments&&m.nativeWidgets?.length){
+          if(m.nativeWidgets?.length){
             // An official data export names these demos but carries no rendered
             // frames. A local build must not pretend it recovered their image.
-            visible.missing=true;body+="\n\n[Interactive visualization unavailable]";
+            if(attachments)visible.missing=true;
+            for(const ref of m.nativeWidgets)body=FastTextExporter.nativePicture(body,ref.index,attachments?"[Interactive visualization unavailable]":"");
           }
           const refs=new Map();
           for(const a of m.images||[])refs.set("asset:"+a.fileId,{ref:a.fileId,image:true});

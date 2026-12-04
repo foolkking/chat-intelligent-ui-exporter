@@ -124,7 +124,17 @@
     const ref = (Array.isArray(dil?.contentReferences) ? dil.contentReferences : [])[dil?.clientDefinedWidgets?.[invocationId]?.refIndex];
     const data = ref?.data, kind = data?.widget_type || ref?.category;
     if (kind === 'code_block' && typeof data?.content === 'string') return {type:'code-block', props:{language:typeof data.language === 'string' ? data.language : '', value:data.content}, children:[]};
-    // Learning blocks show a formula as an interactive explainer; keep the formula and its description.
+    // Adapted from upstream learningVizNode: retain a per-reference image slot,
+    // not the placeholder formula, so the caller can insert the native frame.
+    if(ref?.category==='learning_block'&&(data?.content_is_placeholder===true||data?.content_type==='placeholder'||
+        typeof data?.matched_type==='string'&&data.matched_type.trim())){
+      const refIndex=dil.clientDefinedWidgets[invocationId].refIndex;
+      const about=typeof ref.matched_text==='string'&&!/[\uE000-\uF8FF]/.test(ref.matched_text)?ref.matched_text:'';
+      return {type:'Fragment',props:{},children:[{type:'learning-image',props:{refIndex},children:[]},
+        ...(data.content_type==='canonical_formula'&&typeof data.content==='string'?[{type:'math',props:{block:true,value:data.content},children:[]}]:[]),
+        ...(about?[{type:'text',props:{},children:[about]}]:[])]};
+    }
+    // Other learning blocks show only a formula and description.
     if (ref?.category === 'learning_block' && typeof data?.content === 'string') {
       const about = String(ref.matched_text || '').split('\n')[0].trim();
       return {type:'Fragment', props:{}, children:[{type:'math', props:{block:true, value:data.content}, children:[]}, ...(about ? [{type:'caption', props:{}, children:[about]}] : [])]};
@@ -302,6 +312,7 @@
         case 'image-group': return (node.children || []).filter(i => i?.props?.src).map(i => `![${altText(i.props.alt)}|200](${i.props.src})`).join(' ');
         // Replaced by the drawn map picture in a ZIP export; dropped elsewhere.
         case 'map-image': return `![${t('dil.mapPlaces', p.count)}](map:${p.refIndex})`;
+        case 'learning-image': return `![Native interactive visualization](learning:${p.refIndex})`;
         case 'chart': return chartTable(p, false);
         case 'pie-chart': return chartTable(p, true);
         case 'svg': {const labels = [];(function collect(n) {if (!n || typeof n !== 'object') return;if (Array.isArray(n)) return n.forEach(collect);if (n.type === 'text' || n.type === 'tspan') {const t = textOf(n).trim();if (t) labels.push(t);return;}collect(n.children);})(node.children);return labels.length ? t('dil.diagram', labels.join(' · ')) : t('dil.diagramEmpty');}
@@ -355,7 +366,7 @@
   }
   // Top-level prose and Markdown constructs stay Markdown; every other
   // top-level component (box, card, grid, chart, ...) becomes a card image.
-  const proseTypes = new Set(['code-block','writing-block','image','image-group','map-image','text','title','divider','bold','italic','strike','strikethrough','code','link','cite','math','caption','table','list','blockquote','__chatgptClientDefinedWidget']);
+  const proseTypes = new Set(['code-block','writing-block','image','image-group','map-image','learning-image','text','title','divider','bold','italic','strike','strikethrough','code','link','cite','math','caption','table','list','blockquote','__chatgptClientDefinedWidget']);
   function segments(tree) {
     const flat = [], out = [];
     const add = node => {
@@ -615,7 +626,7 @@ code{font-family:ui-monospace,Consolas,monospace;background:#f3f3f3;border-radiu
           return `<div class="img img-ph" style="width:${width};height:${height}"><span>🖼</span><span class="img-alt">${escapeHtml(String(p.alt || t('dil.image')).slice(0, 60))}</span></div>`;
         }
         case 'image-group': return `<div class="img-row">${kids()}</div>`;
-        case 'map-image': return '';
+        case 'map-image': case 'learning-image': return '';
         case '__chatgptClientDefinedWidget': return `<div class="widget">${escapeHtml(t('dil.appSaved'))}</div>`;
         default: return ctx.inline || inlineTypes.has(node.type) ? inline() : `<div>${kids()}</div>`;
       }

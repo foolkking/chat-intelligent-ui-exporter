@@ -1,0 +1,29 @@
+ℹ tests 613
+ℹ suites 0
+ℹ pass 549
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 63
+ℹ todo 0
+ℹ duration_ms 25469.0051
+
+✖ failing tests:
+
+test at tests\private-fixtures.cjs:17:47
+✖ checking one card takes under 5 ms, also while other test files run (729.7495ms)
+  AssertionError [ERR_ASSERTION]: 5.00 ms per card
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\html-cards.test.cjs:136:10)
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\private-fixtures.cjs:12:27)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

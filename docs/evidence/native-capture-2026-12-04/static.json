@@ -1,0 +1,396 @@
+{
+  "at": "2026-12-04T15:16:39.221Z",
+  "repo": "E:\\chat-reader-temp\\card-save-followup-1204\\plugin",
+  "checks": [
+    {
+      "name": "interactive card has an actual PNG in sealed ZIP",
+      "pass": true
+    },
+    {
+      "name": "visible and alternate-state text remain searchable",
+      "pass": true
+    },
+    {
+      "name": "compiled program never appears in Markdown",
+      "pass": true
+    },
+    {
+      "name": "complete card is not marked partial",
+      "pass": true
+    },
+    {
+      "name": "local source with no native pixels is partial only when pictures were requested",
+      "pass": true
+    },
+    {
+      "name": "local DIL and plain imports resolve native slots in place, including text-only",
+      "pass": true
+    },
+    {
+      "name": "render frames released after capture",
+      "pass": true
+    },
+    {
+      "name": "text-only retains dynamic text without files",
+      "pass": true
+    },
+    {
+      "name": "compiled-only card recovers text and PNG",
+      "pass": true
+    },
+    {
+      "name": "compiler failure retains fallback as partial",
+      "pass": true
+    },
+    {
+      "name": "infinite compiler loop is terminated, not a frozen page",
+      "pass": true
+    },
+    {
+      "name": "script-free app preserves PNG and searchable text",
+      "pass": true
+    },
+    {
+      "name": "script-dependent app cannot claim a complete preview",
+      "pass": true
+    },
+    {
+      "name": "blocked app dependencies are not false completeness",
+      "pass": true
+    },
+    {
+      "name": "sandbox code has neither network egress nor extension APIs",
+      "pass": true
+    },
+    {
+      "name": "cancellation releases sandbox before timeout",
+      "pass": true
+    },
+    {
+      "name": "offscreen host rasterizes without a foreground source tab",
+      "pass": true
+    },
+    {
+      "name": "native canvas snapshot uses the verified message, with no scrolling",
+      "pass": true
+    },
+    {
+      "name": "mounted widget located by exact data-response-body",
+      "pass": true
+    },
+    {
+      "name": "mounted widget located by exact data-dil-message-id",
+      "pass": true
+    },
+    {
+      "name": "mounted widget located by exact data-chatgpt-selection-message-id",
+      "pass": true
+    },
+    {
+      "name": "foreign, duplicate and wrong-role widget owners cannot supply a PNG",
+      "pass": true
+    },
+    {
+      "name": "replaced pending widget is read when ready",
+      "pass": true
+    },
+    {
+      "name": "native wait cancels without scrolling",
+      "pass": true
+    },
+    {
+      "name": "static app survives missing outer program while retaining partial and source fallback",
+      "pass": true
+    },
+    {
+      "name": "usable frame survives unsupported post-render operation",
+      "pass": true
+    },
+    {
+      "name": "looping AppBlock cannot block parent cancellation",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "boundary": "Synthetic official export in a real unpacked extension, not ChatGPT account acceptance",
+  "browser": "Edg/158.0.4370.45",
+  "package": {
+    "sha256": "05d6267c3cc31e53e3d7d4688befcaa6c9b083b353f7c889608a56b363f8dec7",
+    "partial": false,
+    "losses": {
+      "files": 0,
+      "interactions": 0,
+      "links": 0
+    },
+    "members": [
+      "assets/5fcd953d453041774875-interaction-1.png",
+      "conversation.md",
+      "reader/source.jsonl",
+      "manifest.json"
+    ]
+  },
+  "nativeArchives": [
+    {
+      "dil": false,
+      "attachments": false,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "body": "# Native local sample\n\n## Assistant\n\nBefore\n\n\n\n[Interactive visualization: TIDE]\n\nNative description\n\nAfter\n\n",
+      "images": []
+    },
+    {
+      "dil": false,
+      "attachments": true,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "body": "# Native local sample\n\n## Assistant\n\nBefore\n\n[Interactive visualization unavailable]\n\n[Interactive visualization: TIDE]\n\nNative description\n\nAfter\n\n",
+      "images": []
+    },
+    {
+      "dil": true,
+      "attachments": false,
+      "partial": false,
+      "losses": {
+        "files": 0,
+        "interactions": 0,
+        "links": 0
+      },
+      "body": "# Native local sample\n\n## Assistant\n\nBefore\n\n\n\nNative description\n\nAfter\n\n",
+      "images": []
+    },
+    {
+      "dil": true,
+      "attachments": true,
+      "partial": true,
+      "losses": {
+        "files": 0,
+        "interactions": 1,
+        "links": 0
+      },
+      "body": "# Native local sample\n\n## Assistant\n\nBefore\n\n[Interactive visualization unavailable]\n\nNative description\n\nAfter\n\n",
+      "images": []
+    }
+  ],
+  "remainingFrames": 0,
+  "cases": {
+    "results": [
+      {
+        "name": "text-only",
+        "body": "**交互卡片 · Tide study**\n\n当前水位 9.5 m\n\n观察 · [Stable]\n\nDefault explanation 17\n\nHidden explanation 42",
+        "missing": false,
+        "assets": [],
+        "images": [],
+        "bytes": 0,
+        "saved": [],
+        "ms": 40
+      },
+      {
+        "name": "compiler-only",
+        "body": "![Interactive card](assets/ab889a0edb5754ca9232-interaction-1.png)\n\n**交互卡片 · Tide study**\n\n当前水位 9.5 m\n\n观察 · [Stable]\n\nDefault explanation 17\n\nHidden explanation 42",
+        "missing": false,
+        "assets": [
+          "assets/ab889a0edb5754ca9232-interaction-1.png"
+        ],
+        "images": [
+          "assets/ab889a0edb5754ca9232-interaction-1.png"
+        ],
+        "bytes": 37589,
+        "saved": [
+          {
+            "path": "assets/ab889a0edb5754ca9232-interaction-1.png",
+            "length": 37589
+          }
+        ],
+        "ms": 48
+      },
+      {
+        "name": "broken",
+        "body": "Fallback retained",
+        "missing": true,
+        "assets": [],
+        "images": [],
+        "bytes": 0,
+        "saved": [],
+        "ms": 29
+      },
+      {
+        "name": "loop",
+        "body": "Loop fallback",
+        "missing": true,
+        "assets": [],
+        "images": [],
+        "bytes": 0,
+        "saved": [],
+        "ms": 2033
+      },
+      {
+        "name": "app",
+        "body": "![Interactive app](assets/7d93186df6a772d8966e-interaction-2.png)\n\nStatic app 潮汐\nVisible result 19",
+        "missing": false,
+        "assets": [
+          "assets/7d93186df6a772d8966e-interaction-2.png"
+        ],
+        "images": [
+          "assets/7d93186df6a772d8966e-interaction-2.png"
+        ],
+        "bytes": 27696,
+        "saved": [
+          {
+            "path": "assets/7d93186df6a772d8966e-interaction-2.png",
+            "length": 27696
+          }
+        ],
+        "ms": 989
+      },
+      {
+        "name": "scripted-app",
+        "body": "![Interactive app](assets/cd1556223ae3b1dad21d-interaction-2.png)\n\nCanvas demo 潮汐\n\nApp fallback",
+        "missing": true,
+        "assets": [
+          "assets/cd1556223ae3b1dad21d-interaction-2.png"
+        ],
+        "images": [
+          "assets/cd1556223ae3b1dad21d-interaction-2.png"
+        ],
+        "bytes": 15171,
+        "saved": [
+          {
+            "path": "assets/cd1556223ae3b1dad21d-interaction-2.png",
+            "length": 15171
+          }
+        ],
+        "ms": 975
+      },
+      {
+        "name": "blocked-app",
+        "body": "![Interactive app](assets/edc7bde580cb5c37433a-interaction-2.png)\n\nRemote module required\n\nApp fallback",
+        "missing": true,
+        "assets": [
+          "assets/edc7bde580cb5c37433a-interaction-2.png"
+        ],
+        "images": [
+          "assets/edc7bde580cb5c37433a-interaction-2.png"
+        ],
+        "bytes": 9365,
+        "saved": [
+          {
+            "path": "assets/edc7bde580cb5c37433a-interaction-2.png",
+            "length": 9365
+          }
+        ],
+        "ms": 959
+      },
+      {
+        "name": "network",
+        "body": "![Interactive card](assets/ab86e84bfc1e0f530c26-interaction-1.png)\n\nNo extension API",
+        "missing": false,
+        "assets": [
+          "assets/ab86e84bfc1e0f530c26-interaction-1.png"
+        ],
+        "images": [
+          "assets/ab86e84bfc1e0f530c26-interaction-1.png"
+        ],
+        "bytes": 11448,
+        "saved": [
+          {
+            "path": "assets/ab86e84bfc1e0f530c26-interaction-1.png",
+            "length": 11448
+          }
+        ],
+        "ms": 60
+      },
+      {
+        "name": "cancel",
+        "cancel": "AbortError",
+        "ms": 86
+      }
+    ],
+    "frames": 0
+  },
+  "offscreen": {
+    "body": "![Interactive card](assets/479f84307879f9c59a35-interaction-1.png)\n\n**交互卡片 · Tide study**\n\n当前水位 9.5 m\n\n观察 · [Stable]\n\nDefault explanation 17\n\nHidden explanation 42",
+    "missing": false,
+    "assets": [
+      "assets/479f84307879f9c59a35-interaction-1.png"
+    ],
+    "images": [
+      "assets/479f84307879f9c59a35-interaction-1.png"
+    ],
+    "bytes": 37589,
+    "saved": [
+      37589
+    ]
+  },
+  "native": {
+    "missing": false,
+    "bytes": 11830,
+    "text": "Native tide 19",
+    "noScroll": true,
+    "ambiguous": true
+  },
+  "recovery": {
+    "native": {
+      "data-response-body": {
+        "bytes": 6074,
+        "missing": false,
+        "text": "Tide gauge 42"
+      },
+      "data-dil-message-id": {
+        "bytes": 6074,
+        "missing": false,
+        "text": "Tide gauge 42"
+      },
+      "data-chatgpt-selection-message-id": {
+        "bytes": 6074,
+        "missing": false,
+        "text": "Tide gauge 42"
+      },
+      "foreign": {
+        "bytes": 0,
+        "missing": true
+      },
+      "wrongRole": {
+        "bytes": 0,
+        "missing": true
+      },
+      "duplicate": {
+        "bytes": 0,
+        "missing": true
+      },
+      "delayed": {
+        "bytes": 6074,
+        "missing": false,
+        "text": "Tide gauge 42"
+      },
+      "cancelled": true,
+      "noScroll": true
+    },
+    "fallbackApp": {
+      "files": [
+        10307
+      ],
+      "missing": true,
+      "body": "![Interactive app](assets/f64af890a6454e6e10f1-interaction-1.png)\n\nStatic fallback gauge 51\n\nOriginal fallback retained."
+    },
+    "lateError": {
+      "files": [
+        12610
+      ],
+      "missing": true,
+      "body": "![Interactive card](assets/5f4f356d144bdd406d89-interaction-1.png)\n\nRendered gauge 19\n\nSource fallback."
+    }
+  },
+  "appLoop": {
+    "cancelled": true,
+    "ms": 257
+  },
+  "probeRequests": 0
+}

@@ -1,0 +1,50 @@
+{
+  "at": "2026-12-04T23:18:41.5171631+08:00",
+  "base": "18f66f35593fc499963fd51096a6932dcb97e1e6",
+  "upstream": "0a37146972131288645f2a4638fb0af5c2472bac",
+  "version": "0.3.13",
+  "localNode": {
+    "failed": 0,
+    "passed": 550,
+    "existingPrivateFixtureSkips": 63,
+    "total": 613
+  },
+  "localBrowser": {
+    "static": 27,
+    "native": 12
+  },
+  "api": {
+    "readerCommit": "fb79903997151512e026b0eb14f63b63ef378e46",
+    "passed": 1,
+    "inlineStatus": 200,
+    "pngBytes": 11830,
+    "receipts": [
+      "created",
+      "unchanged"
+    ],
+    "database": "isolated SQLite"
+  },
+  "package": {
+    "reproducible": true,
+    "extensionId": "gihbiofiiflkckcmomddkkjkoifkddfi",
+    "instanceSHA256": "bb21976c4fc7ca860741e657f7f6a12b6e489af10557208b75fa84cd2c390bb1",
+    "ciReferenceVerified": false,
+    "neutralSHA256": "c38d12fe8266b704d97664d099b989570141eacca3d8cae700c91834c5cb99ea",
+    "files": 67
+  },
+  "ci": "pending exact revision receipt",
+  "desktop": "unchanged 0.3.12",
+  "realChatGPT": "user acceptance pending",
+  "sourceFileSHA256": {
+    "scripts/package-reader.cjs": "1eb25a048c9956f5a7c4ab7bf6bf57f27f0a4119c6f4a8036ccb8d43ab887198",
+    "reader/source-file.js": "688e44c6be9d69fce19ed186aa282b3a81cce81594a605d4ba1e13a401515f7e",
+    "reader/archive-source.js": "b90debc82932bce78c20b6e36e9ab5807e08cdd42fda4253525103f11ad5e207",
+    "reader/static-dom.js": "dc20faaefb1a31229bba1469ab0355221f00662c8412089937d60a09f0aa75d1",
+    "reader/page-index.js": "6391995db4263ba0b1905de6815398f91b148b9f0df08e77fe8266b9e8c60f5e",
+    "extension/fast-text.js": "c2066c657c55dfaa3f43a5cf7ce235fb38a042b5a56006c1325e055f52c661ff",
+    "extension/dil-render.js": "49cd35bcca33a1835d5f242b568da28c6ec4c20570168a26248eb7efc08a5dc3",
+    "reader/capture.js": "3703005b2e45d0762309d68d42ac450fd4b6532898211983b3b6ef93eede505d",
+    "reader/static-sandbox.js": "67db5fa8d15323c0275cfbb242aaed810fcfa97823011ce9a1489b7eb91b788d",
+    "extension/source-dom.js": "349ce83e99be6cc250bc4129e7570417f64f3b7ad0f8b2eea6e30318a334902f"
+  }
+}

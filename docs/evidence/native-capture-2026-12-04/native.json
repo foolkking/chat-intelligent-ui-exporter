@@ -1,0 +1,153 @@
+{
+  "at": "2026-12-04T15:10:01.202Z",
+  "repo": "E:\\chat-reader-temp\\card-save-followup-1204\\plugin",
+  "checks": [
+    {
+      "name": "unmounted remote answer loads only after scrolling, then its replaced placeholder yields a PNG",
+      "pass": true
+    },
+    {
+      "name": "bottom reading position is restored after hydration",
+      "pass": true
+    },
+    {
+      "name": "programmatic wheel notifications remain untrusted",
+      "pass": true
+    },
+    {
+      "name": "restoration uses stable turn plus relative offset, not stale scrollTop",
+      "pass": true
+    },
+    {
+      "name": "trusted user input stops scanning and prevents later restoration from overriding the reader",
+      "pass": true
+    },
+    {
+      "name": "abort terminates the sweep and performs no later scroll",
+      "pass": true
+    },
+    {
+      "name": "branch change propagates instead of becoming a partial successful save",
+      "pass": true
+    },
+    {
+      "name": "native animation text updates are render state, not a branch edit",
+      "pass": true
+    },
+    {
+      "name": "ordinary answer edits still invalidate the capture",
+      "pass": true
+    },
+    {
+      "name": "repeated native kinds use verified complete in-message order, never a partial or extra list",
+      "pass": true
+    },
+    {
+      "name": "replaced placeholders share one bounded wait and never supply a fake preview",
+      "pass": true
+    },
+    {
+      "name": "same fixture preserves the upstream dimensions and complete native canvas",
+      "pass": true
+    }
+  ],
+  "boundary": "Real Chromium with synthetic virtualization; not ChatGPT account acceptance",
+  "browser": "Edg/158.0.4370.45",
+  "remote": {
+    "missing": false,
+    "bytes": 11830,
+    "scrolls": 7,
+    "wheels": [
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -208
+      },
+      {
+        "trusted": false,
+        "dy": -350
+      },
+      {
+        "trusted": false,
+        "dy": 1182
+      }
+    ],
+    "initial": 1756,
+    "final": 1760,
+    "end": 1760,
+    "beforeRestore": 578,
+    "ms": 2417.399999976158
+  },
+  "offset": {
+    "bytes": 11830,
+    "before": -170,
+    "after": -170,
+    "initial": 170,
+    "final": 290
+  },
+  "user": {
+    "missing": true,
+    "bytes": 0,
+    "top": 1756,
+    "after": 1756
+  },
+  "cancel": {
+    "name": "AbortError",
+    "top": 1548,
+    "after": 1548
+  },
+  "changed": {
+    "code": "SOURCE_BRANCH_UNVERIFIED",
+    "top": 1548,
+    "after": 1548
+  },
+  "dynamic": {
+    "bytes": 12357,
+    "missing": false
+  },
+  "prose": {
+    "code": "SOURCE_BRANCH_UNVERIFIED"
+  },
+  "repeated": {
+    "frames": [
+      {
+        "index": 0,
+        "bytes": 11830,
+        "text": "Native tide 19\nAdjust",
+        "missing": false
+      },
+      {
+        "index": 1,
+        "bytes": 11838,
+        "text": "Native tide 27\nAdjust",
+        "missing": false
+      }
+    ],
+    "partialRejected": true,
+    "extraRejected": true
+  },
+  "pending": {
+    "first": 3011.2000000476837,
+    "second": 0.20000004768371582,
+    "missing": true,
+    "bytes": 0
+  },
+  "comparison": {
+    "width": 800,
+    "height": 320,
+    "sameDimensions": true,
+    "changedPixels": 0,
+    "upstreamFileSHA256": "3ac2fc5cbc3147309f179dd900da23006905421219107dafbc184d6a8a9f05ff"
+  }
+}

@@ -1,0 +1,44 @@
+ℹ tests 611
+ℹ suites 0
+ℹ pass 546
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 63
+ℹ todo 0
+ℹ duration_ms 26739.4433
+
+✖ failing tests:
+
+test at tests\private-fixtures.cjs:17:47
+✖ checking one card takes under 5 ms, also while other test files run (975.3716ms)
+  AssertionError [ERR_ASSERTION]: 5.98 ms per card
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\html-cards.test.cjs:136:10)
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\private-fixtures.cjs:12:27)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\reader-static-capture.test.cjs:97:1
+✖ native visualizations retain explicit identity and description rather than vanishing with a private marker (1.2849ms)
+  Error: 会话没有可导出的正文
+      at error (E:\chat-reader-temp\card-save-followup-1204\plugin\extension\fast-text.js:4:64)
+      at Object.records (E:\chat-reader-temp\card-save-followup-1204\plugin\extension\fast-text.js:309:40)
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\reader-static-capture.test.cjs:100:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'SOURCE_FORMAT_INVALID'
+  }

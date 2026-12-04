@@ -1,0 +1,63 @@
+ℹ tests 611
+ℹ suites 0
+ℹ pass 546
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 63
+ℹ todo 0
+ℹ duration_ms 26592.1752
+
+✖ failing tests:
+
+test at tests\private-fixtures.cjs:17:47
+✖ checking one card takes under 5 ms, also while other test files run (873.1844ms)
+  AssertionError [ERR_ASSERTION]: 5.49 ms per card
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\html-cards.test.cjs:136:10)
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\private-fixtures.cjs:12:27)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\survey-formats.test.cjs:40:1
+✖ learning blocks keep their formula and description (5.0291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+    '欧姆定律：\n' +
+      '\n' +
+  +   '![Native interactive visualization](learning:0)\n' +
+  +   '\n' +
+      '$$\n' +
+      'I = \\frac{V}{R}\n' +
+      '$$\n' +
+      '\n' +
+  +   'Explains voltage, current, and resistance in Ohms law.\n' +
+  +   '\n' +
+  +   '初始值:\n' +
+  +   '- voltage: 12'
+  -   'Explains voltage, current, and resistance in Ohms law.'
+
+      at TestContext.<anonymous> (E:\chat-reader-temp\card-save-followup-1204\plugin\tests\survey-formats.test.cjs:43:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '欧姆定律：\n\n![Native interactive visualization](learning:0)\n\n$$\nI = \\frac{V}{R}\n$$\n\nExplains voltage, current, and resistance in Ohms law.\n\n初始值:\n- voltage: 12',
+    expected: '欧姆定律：\n\n$$\nI = \\frac{V}{R}\n$$\n\nExplains voltage, current, and resistance in Ohms law.',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

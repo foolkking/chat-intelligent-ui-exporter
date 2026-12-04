@@ -110,7 +110,7 @@ globalThis.ReaderPageIndex = (() => {
             matches=i===sourceTitles.length&&tidy(rendered)===text;
           }
         }
-        if(matches){contents.set(m.id,fingerprint(text));uncertain.delete(el);}
+        if(matches){contents.set(m.id,fingerprint(tidy(textMap(surface(el),true).text)));uncertain.delete(el);}
       }
   }
   function assetFiles(m){return files([
@@ -298,7 +298,11 @@ globalThis.ReaderPageIndex = (() => {
       if(live.get(id)===el&&!dirty.has(owner)&&(!force||targetId&&targetId!==id))return;
       const prior=contents.get(id);
       if(source.pending(el)){if(prior)uncertain.add(el);return;}
-      const text=tidy(textMap(surface(el)).text);bodyChecks++;
+      // The native animation's changing values are presentation state, not an
+      // edit to the source answer. Keep them available to search/positioning,
+      // but exclude them from the semantic branch fingerprint only. Identity,
+      // role, branch markers and all surrounding prose still undergo validation.
+      const text=tidy(textMap(surface(el),true).text);bodyChecks++;
       if(!text){if(prior)uncertain.add(el);return;}
       const signature=fingerprint(text);
       if(prior&&prior!==signature){
@@ -340,11 +344,11 @@ globalThis.ReaderPageIndex = (() => {
     let occurrence=0;for(const m of text.matchAll(new RegExp(pattern,"giu")))
       yield {start:m.index,end:m.index+m[0].length,occurrence:occurrence++,text:m[0]};
   }
-  function textMap(root){
+  function textMap(root,semantic=false){
     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),segments=[],parts=[];let at=0,block;
     for(let n=walker.nextNode();n;n=walker.nextNode()){
       const el=n.parentElement;
-      if(!el||el.closest(ignoredBody)||
+      if(!el||el.closest(ignoredBody)||semantic&&el.closest('[data-learning-block="true"]')||
         !source.visible(el)||!el.getClientRects().length)continue;
       const next=el.closest("p,li,pre,td,th,h1,h2,h3,h4,h5,h6,blockquote,div")||root;
       if(block&&block!==next){parts.push("\n");at++;}block=next;

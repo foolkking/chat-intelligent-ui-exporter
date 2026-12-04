@@ -128,14 +128,39 @@
   }
   // Plain-text replies mark citations, entities and images inline with private-use
   // markers (matched_text); content_references says what each one stands for.
+  function nativeVisualization(ref) {
+    const d=ref?.data;
+    // As upstream isLearningViz does, do not treat a legacy learning_viz with
+    // only a formula as a native animation. Reader also accepts an explicit
+    // matched_type in older records without widget_type; DOM identity must agree.
+    return ref?.category==='learning_block' && (d?.content_is_placeholder===true || d?.content_type==='placeholder' ||
+      typeof d?.matched_type==='string'&&!!d.matched_type.trim());
+  }
+  function nativeDescription(ref, index) {
+    const d=ref.data, kind=typeof d.matched_type==='string'?d.matched_type.replace(/[\r\n\[\]]/g,' ').trim():'';
+    const about=typeof ref.matched_text==='string'&&!/[\uE000-\uF8FF]/.test(ref.matched_text)?ref.matched_text.trim():'';
+    const formula=d.content_type==='canonical_formula'&&typeof d.content==='string'?`$$\n${d.content}\n$$`:'';
+    // Upstream keeps the image at the reference's original position. The save
+    // adapters must resolve this marker even when no frame could be recovered.
+    return [`![Native interactive visualization](learning:${index})`,
+      `[Interactive visualization${kind?': '+kind:''}]`,about,formula].filter(Boolean).join('\n\n');
+  }
+  function nativePicture(body,index,replacement){
+    let found=false;
+    const next=body.replace(/!\[[^\]]*\]\(learning:(\d+)\)/g,(whole,n)=>{
+      if(Number(n)!==index)return whole;found=true;return replacement;
+    });
+    return found?next:replacement?next+'\n\n'+replacement:next;
+  }
   function applyReferences(text, refs) {
     if (!Array.isArray(refs) || !refs.length || typeof text !== 'string') return text;
     const url = u => String(u).replace(/[()\s<>]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
     const link = (label, u) => `[${String(label).replace(/([[\]])/g, '\\$1')}](${url(u)})`;
     const render = r => {
-      if(r?.category==='learning_block'&&(typeof r.data?.matched_type==='string'||r.data?.content_is_placeholder===true||r.data?.widget_type==='learning_viz')){
-        const formula=r.data.content_type==='canonical_formula'&&typeof r.data.content==='string'?`\n\n$$\n${r.data.content}\n$$`:'';
-        return `[Interactive visualization${typeof r.data.matched_type==='string'?': '+r.data.matched_type.replace(/[\r\n\[\]]/g,' '):''}]${formula}`;
+      if(nativeVisualization(r))return nativeDescription(r,refs.indexOf(r));
+      if(r?.category==='learning_block'&&r.data?.content_type==='canonical_formula'&&typeof r.data.content==='string'){
+        const about=/[\uE000-\uF8FF]/.test(r.matched_text||'')?'':r.matched_text;
+        return [`$$\n${r.data.content}\n$$`,about].filter(Boolean).join('\n\n');
       }
       const items = Array.isArray(r.items) ? r.items.filter(i => typeof i?.url === 'string') : [];
       if (items.length) return t('md.cite', items.map(i => link(i.attribution || i.title || i.url, i.url)).join(t('list.sep')));
@@ -143,9 +168,25 @@
       if (typeof r.name === 'string' && r.name.trim()) return r.name;
       return '';
     };
-    // Longest markers first, so a marker that contains another is replaced whole.
-    for (const r of refs.filter(r => typeof r?.matched_text === 'string' && r.matched_text.trim()).sort((a, b) => b.matched_text.length - a.matched_text.length)) text = text.split(r.matched_text).join(render(r));
-    return text;
+    // Keep replacement text out of subsequent matches. In particular a native
+    // visualization's own matched_text can be its entire readable description.
+    const matches=refs.filter(r=>typeof r?.matched_text==='string'&&r.matched_text.trim())
+      .sort((a,b)=>b.matched_text.length-a.matched_text.length);
+    let pieces=[text];
+    for(const r of matches){
+      const next=[];let placed=false;
+      for(const piece of pieces){
+        if(typeof piece!=='string'||!piece.includes(r.matched_text)||nativeVisualization(r)&&placed){next.push(piece);continue;}
+        if(nativeVisualization(r)){
+          const at=piece.indexOf(r.matched_text);
+          next.push(piece.slice(0,at),{value:render(r)},piece.slice(at+r.matched_text.length));placed=true;continue;
+        }
+        const parts=piece.split(r.matched_text);
+        for(let i=0;i<parts.length;i++){if(i)next.push({value:render(r)});if(parts[i])next.push(parts[i]);}
+      }
+      pieces=next;
+    }
+    return pieces.map(piece=>typeof piece==='string'?piece:piece.value).join('');
   }
   function toolImages(message) {
     const title = message.metadata?.image_gen_title, plots = message.metadata?.ada_visualizations;
@@ -222,11 +263,12 @@
       if (!message.id || seen.has(message.id)) error(t('err.messageId'),'SOURCE_FORMAT_INVALID');
       seen.add(message.id);
       const text = textOf(message, warnings,()=>{imageWarnings++;});
-      const source = message.metadata?.model_dil_v2 ? text : applyReferences(text, message.metadata?.content_references);
+      const refs=Array.isArray(message.metadata?.content_references)?message.metadata.content_references:[];
+      const nativeWidgets=refs.flatMap((r,index)=>nativeVisualization(r)?
+        [{index,kind:typeof r.data.matched_type==='string'?r.data.matched_type.trim():''}]:[]);
+      const source = message.metadata?.model_dil_v2 ? text :
+        !text.trim()&&nativeWidgets.length ? nativeWidgets.map(ref=>nativeDescription(refs[ref.index],ref.index)).join('\n\n') : applyReferences(text,refs);
       const normalized = normalizeText(source);
-      const nativeWidgets=(Array.isArray(message.metadata?.content_references)?message.metadata.content_references:[]).flatMap((r,index)=>
-        r?.category==='learning_block'&&(typeof r.data?.matched_type==='string'||r.data?.content_is_placeholder===true||r.data?.widget_type==='learning_viz')?
-          [{index,kind:typeof r.data.matched_type==='string'?r.data.matched_type:''}]:[]);
       if(nativeWidgets.length)normalized.nativeWidgets=nativeWidgets;
       // The same text with prose HTML escaped, for the generic Markdown profile (the panel picks one).
       normalized.mdEscaped = source.includes('<') ? normalizeText(source, {escapeHtml:true}).md : normalized.md;
@@ -237,8 +279,8 @@
       // Files-service images are downloaded by id; only other images need the page.
       const {images,attachments} = assetsOf(message);
       const unknownPointer=(message.content?.parts || []).some(p=>p && typeof p==='object' && (p.content_type==='image_asset_pointer' || p.asset_pointer) && !fileIdOf(p.asset_pointer));
-      const needsAssets = unknownPointer || /!\[[^\]]*\]\((?!asset:)/.test(normalized.md);
-      if(needsAssets)normalized.unidentifiedAsset=unknownPointer||/!\[[^\]]*\]\((?!asset:|sandbox:\/mnt\/data\/[^()\s]+\))/.test(normalized.md);
+      const needsAssets = unknownPointer || /!\[[^\]]*\]\((?!asset:|learning:\d+\))/.test(normalized.md);
+      if(needsAssets)normalized.unidentifiedAsset=unknownPointer||/!\[[^\]]*\]\((?!asset:|learning:\d+\)|sandbox:\/mnt\/data\/[^()\s]+\))/.test(normalized.md);
       normalized.needsAssets = needsAssets;normalized.images = images;
       // Files the user attached (a PDF, a CSV…) show as chips above the prompt and are not in
       // the parts; they download by id like images and are linked first.
@@ -569,7 +611,9 @@
     // image, the final text); consecutive messages of one role form one section.
     let body = '', last = null;
     for (const m of conversation.messages.filter(m => selected.has(m.id))) {
-      const md = stripTracking(demoteHeadings(m.md));
+      // The legacy exporter has no native-page capture adapter. It must not
+      // emit Reader's unresolved image protocol as a broken downloadable link.
+      const md = stripTracking(demoteHeadings(m.md)).replace(/!\[[^\]]*\]\(learning:\d+\)/g,'[Interactive visualization unavailable]');
       const time = timestamps && Number.isFinite(m.createTime) ? ` · ${stamp(m.createTime)}` : '';
       body += m.role === last ? `\n\n${md}` : `${last ? '\n\n---\n\n' : ''}## ${name(m.role)}${time}\n\n${md}`;
       last = m.role;
@@ -580,7 +624,7 @@
     const title = `# ${conversation.title.replace(/\s+/g,' ').trim()}`;
     return `${yaml ? `${properties(conversation, selected, url, options)}\n\n${title}` : `${title}\n\n${t('md.source', url)}`}\n\n${body}\n${note}`;
   }
-  const api = {fileIdOf,textOf,normalizeText,applyReferences,toolImages,assetsOf,navigationHint,records,samePageRecord,parseTree,loadConversation,downloadFiles,downloadSandboxFiles,sniffImage,dilImageUrls,downloadUrls,csvTable,markdown};
+  const api = {fileIdOf,textOf,normalizeText,applyReferences,nativePicture,toolImages,assetsOf,navigationHint,records,samePageRecord,parseTree,loadConversation,downloadFiles,downloadSandboxFiles,sniffImage,dilImageUrls,downloadUrls,csvTable,markdown};
   root.FastTextExporter = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

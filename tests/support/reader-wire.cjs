@@ -31,7 +31,8 @@ function locks(){
     tails.set(name,next);return next.finally(()=>{if(tails.get(name)===next)tails.delete(name);});
   }};
 }
-async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExtended=false,packageDir=null,card=null,renderStatic,textOnly=false,cancelDuringStatic=false}={}){
+async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExtended=false,packageDir=null,card=null,renderStatic,textOnly=false,cancelDuringStatic=false,
+  nativeRefs=[],nativeCapture,answerText,batch=false}={}){
   // Only execute reviewed, locally built packages. The caller pins the complete ZIP first.
   const modules={};
   const resolveProduct=file=>packageDir?path.join(packageDir,file.replace(/^(?:reader|extension)\//,"")):path.join(root,file);
@@ -52,6 +53,8 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
       content:{content_type:"text",parts:["Synthetic answer 🪐 must survive."]}}}
   }};
   if(card)source.mapping.n1.message.metadata={model_dil_v2:card.dil||card,content_references:card.contentReferences||[]};
+  if(nativeRefs.length)source.mapping.n1.message.metadata={...source.mapping.n1.message.metadata,content_references:nativeRefs};
+  if(answerText!==undefined)source.mapping.n1.message.content.parts=[answerText];
   for(let i=2;i<excerptCount;i++){
     const parent=source.current_node,id="n"+i;
     source.mapping[parent].children.push(id);
@@ -126,6 +129,8 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
     {url:"https://chatgpt.com/c/"+sourceId,pretendToBeVisual:true,runScripts:"outside-only"});
   const w=dom.window;
   Object.assign(w,{TextEncoder,TextDecoder,Blob,Response,Headers,ReadableStream,TransformStream,AbortController,
+    ...(nativeCapture?{ReaderStaticDOM:{session(_source,opts){trace.push("native-open");return {
+      capture:async row=>{opts.check();trace.push("native-capture");return nativeCapture(row);},close:async()=>{trace.push("native-restore");}};}}}:{}),
     ReaderOverlay(){},ReaderSourceControl(value){control=value;},
     chrome:{runtime:{connect,sendMessage:async m=>m.kind==="open-append"?{ok:true}:{ticket,attempt:key,extendedSelection:true,textOnly}}},
     async fetch(input){
@@ -143,7 +148,7 @@ async function capture({image=true,text="",nodeIDs=false,excerptCount=0,hostExte
       w.eval(product(file).toString("utf8"));
     const expectedFallback="> "+w.ChatExportI18n.t("md.needsImages");
     if(excerptCount)w.ReaderExcerpt.choose=async messages=>w.ReaderExcerpt.model(messages).picks;
-    await control.capture(()=>{},excerptCount>0,null,()=>{});
+    await control.capture(()=>{},excerptCount>0,batch?{id:sourceId,ticket,attempt:key,textOnly,assert:async()=>{},check(){},validate:async()=>{}}:null,()=>{});
     await Promise.all([...pending]);
     return {modules,bytes:accepted,binding,jobs,finish,trace,requests,sourceRequests,opfs,expectedFallback};
   }finally{await Promise.allSettled([...pending]);w.close();}

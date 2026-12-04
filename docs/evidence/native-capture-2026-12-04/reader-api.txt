@@ -1,0 +1,3 @@
+{"canonical_image_references": 1, "bytes": [11830], "receipts": ["created", "unchanged"], "inline_http": [200], "verified_png_bytes": true}
+.
+1 passed in 33.51s

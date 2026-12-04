@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-04T10:51:35.795Z",
+  "repo": "E:\\chat-reader-temp\\markdown-light-1203\\plugin",
+  "checks": [
+    {
+      "name": "interactive card has an actual PNG in sealed ZIP",
+      "pass": false
+    }
+  ],
+  "errors": [],
+  "boundary": "Synthetic official export in a real unpacked extension, not ChatGPT account acceptance",
+  "browser": "Edg/158.0.4370.45",
+  "package": {
+    "sha256": "778a98fc50052f8dfa97fc664f27d96644a25720b243609552ac183d5ca06603",
+    "partial": false,
+    "losses": {
+      "files": 0,
+      "interactions": 0,
+      "links": 0
+    },
+    "members": [
+      "conversation.md",
+      "reader/source.jsonl",
+      "manifest.json"
+    ]
+  },
+  "failure": "AssertionError [ERR_ASSERTION]: interactive card has an actual PNG in sealed ZIP\n    at check (E:\\chat-reader-temp\\plugin-visual-capture-1204\\plugin\\scripts\\reader-static-cards-check.cjs:18:68)\n    at E:\\chat-reader-temp\\plugin-visual-capture-1204\\plugin\\scripts\\reader-static-cards-check.cjs:45:2"
+}

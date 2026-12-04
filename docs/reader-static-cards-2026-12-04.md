@@ -67,7 +67,8 @@ node scripts/reader-static-cards-check.cjs
 本轮额外保留：测试 harness 旧 Node/ESM 启动失败、host mock 缺 AbortController、
 分发测试遗漏 `dil-render.js` 的来源映射、浏览器测试 inline script 被 CSP 拒绝，
 以及全量测试与 CPU 死循环探测同时运行时的原有 `<5ms` 性能门槛失败（6.11ms）。
-没有降低阈值、修改原测试含义或新增 skip。当前精确结果见同目录 evidence 回执。
+没有降低阈值、修改原测试含义或新增 skip。
+[当前精确结果、截图及分发摘要](evidence/static-capture-2026-12-04/README.md)。
 
 ## 用户真实账号验收
 

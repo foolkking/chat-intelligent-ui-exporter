@@ -1,0 +1,77 @@
+{
+  "at": "2026-12-04T19:46:24.9258848+08:00",
+  "sourceCommit": "782cdfa214248e8c4a0184f83880f19d44eeaff8",
+  "baselineCommit": "8628b0e2634f62e93459f3710f9a76729c0e40f1",
+  "upstreamCommit": "0a37146972131288645f2a4638fb0af5c2472bac",
+  "node": "24.22.3",
+  "nodeCommand": "node --test --test-force-exit tests/*.test.cjs",
+  "nodeExit": 0,
+  "tests": 607,
+  "passed": 544,
+  "failed": 0,
+  "existingPrivateFixtureSkips": 63,
+  "durationMs": 27483.093,
+  "browserCommand": "READER_APP_LOOP_PROBE=1 node scripts/reader-static-cards-check.cjs",
+  "browserExit": 0,
+  "browser": "Edg/158.0.4370.45",
+  "browserChecks": 17,
+  "networkProbeRequests": 0,
+  "browserErrors": [],
+  "distribution": {
+    "version": "0.3.12",
+    "files": 67,
+    "installSha256": "5fed5d5c966cd212c7cace7f5ce8356902c12575d4155e0afba5e5efe99e6305",
+    "referenceSha256": "9b2479cf048bdcd37a7c714efc275bad9382013ef4b154a16c36c208a4ca6f9c"
+  },
+  "ci": "NOT_VERIFIED: local reproducibility checksum is not a GitHub CI artifact",
+  "desktop": "NOT_REPLACED: existing 0.3.11 untouched",
+  "reader": "UNCHANGED: no service deployment",
+  "realAccount": "USER_ACCEPTANCE_PENDING",
+  "localEvidenceLogs": [
+    {
+      "sha256": "4efb00d30bf91adb371e281839380a6881b9025c9b9e2c1f92a5ba7f9d381fc7",
+      "file": "baseline.log",
+      "bytes": 1068
+    },
+    {
+      "sha256": "d263185fd6403840453a71e3145282c5fe7c41964eac95613129c8febb7b57d9",
+      "file": "baseline-render.log",
+      "bytes": 1102
+    },
+    {
+      "sha256": "2119491d13b98486abeeb05af6f070cc51e728c20552a6cf523be3150712f807",
+      "file": "first-targeted.log",
+      "bytes": 12892
+    },
+    {
+      "sha256": "5a507a843e806a42193a4130748b2788a2f86c082fbd0d10791460f3567a968a",
+      "file": "full-first.log",
+      "bytes": 76203
+    },
+    {
+      "sha256": "f92370994e12cbd6e8742fd68d179dedc0195e2224e1987ef0a160e27043fbe5",
+      "file": "full-second.log",
+      "bytes": 76672
+    },
+    {
+      "sha256": "9bebcd106f6c73510bea1c60827c71e11a65c294bcf5f2ed171b01a3f48edf37",
+      "file": "browser-loop-probe.log",
+      "bytes": 6403
+    },
+    {
+      "sha256": "d4975431321ae962317fc0cab791022ca44a8a8e8c3c0e20e4e24fde9e4677a1",
+      "file": "browser-expanded-1.log",
+      "bytes": 6956
+    },
+    {
+      "sha256": "2ff5e0bde7f16d1d7caa5b5551844a2ee6d1ff64e16a140205e05da80a54e6d5",
+      "file": "exact-node.log",
+      "bytes": 75835
+    },
+    {
+      "sha256": "271ea085117a866bf24dde9c7d11525185367a4caf12ebf9955835af399bdb2b",
+      "file": "exact-browser.log",
+      "bytes": 7119
+    }
+  ]
+}

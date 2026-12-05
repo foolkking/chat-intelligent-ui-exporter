@@ -33,15 +33,17 @@ test('a normal source click creates durable scoped consent; an observation, sele
   assert.equal(c.ReaderProgress.canRecapture({...j,approval:uploadOnly}),false);
   assert.equal(c.ReaderProgress.captureApproval(t,{lineage:'tree'}),null,'neither workspace nor document is not permission');
 });
-async function statusFixture(){
+async function statusFixture(details=true){
   const c=context(),key=await c.ReaderProgress.sourceKey('synthetic');let body={conversation_id:cid,intact:true,source_digest:digest};
   const saved={version:1,scope,count:3,digest:'c'.repeat(64)};
   const j={device,sourceKey:key,key:cid,iid:cid,phase:'done',mode:'save',sourceSnapshot:saved,result:{completeness:'partial'},partial:true};
   const local={device:{id:device,origin:'https://reader.example.test'},jobs:[j]},calls=[];
   Object.assign(c,{READER_ORIGIN:local.device.origin,source:()=>true,currentSource:async()=>true,
     ReaderClient:{trust:Promise.resolve(),json:(_method,data)=>data,request:async(_device,p,opts)=>{
-      calls.push(p);return {json:async()=>p==='capabilities'?{source_details:true}:p==='sources/status'?body:
-        {status:'committed',conversation_id:cid,source_digest:digest,result:j.result}};}},
+      calls.push(p);
+      if(p.startsWith('imports/'))assert.equal(p,'imports/'+cid+(details?'?source_details=true':''));
+      return {json:async()=>p==='capabilities'?{source_details:details}:p==='sources/status'?body:
+        {status:'committed',conversation_id:cid,...(details?{source_digest:digest}:{}),result:j.result}};}},
     chrome:{storage:{local:{get:async()=>local}},runtime:{onConnect:{addListener(){}}},tabs:{onActivated:{addListener(){}}}}});
   vm.runInContext(read('source-actions.js'),c);
   const state=extra=>c.ReaderSourceAction({kind:'source-state',...extra},{tab:{id:1},documentId:'doc'},'/c/synthetic',async()=>{});
@@ -59,4 +61,11 @@ test('freshness wins over an old partial badge; only verified complete latest op
   f.set({conversation_id:null,targets:[],intact:false,source_digest:null});assert.equal((await f.state({snapshot:f.saved})).state,'save');
   f.set({conversation_id:null,targets:[{id:cid}],intact:false});assert.equal((await f.state({snapshot:f.saved})).state,'previous');
   assert(!f.calls.some(p=>/commit|target|transfers/.test(p)),'status is read-only');
+});
+test('a legacy Reader receipt never requests source details or certifies freshness',async()=>{
+  const f=await statusFixture(false);
+  f.j.partial=false;f.j.result.completeness='complete';
+  const state=await f.state({snapshot:f.saved,attempt:cid});
+  assert.notEqual(state.state,'current');assert.equal(state.probe,undefined);
+  assert.deepEqual(f.calls,['capabilities','imports/'+cid]);
 });

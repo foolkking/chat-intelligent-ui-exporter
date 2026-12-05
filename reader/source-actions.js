@@ -89,12 +89,13 @@ async function act(m,s,path,host){
       state=sourceDisplay(j,m.attempt);
     }else if(j?.phase==="done"&&saveUuid(j.iid)){
       // This is a known *Reader receipt*, not a disclosure of passive browsing history.
+      const caps=await api("capabilities");
+      if(!await stillHere(s,path,device.id))return {error:"changed"};
       let rec;
-      try{rec=await api("imports/"+j.iid);}catch(error){if(![404,410].includes(error.status))throw error;}
+      try{rec=await api("imports/"+j.iid+(caps.source_details?"?source_details=true":""));}catch(error){if(![404,410].includes(error.status))throw error;}
       if(!await stillHere(s,path,device.id))return {error:"changed"};
       const accessible=rec?.status==="committed"&&saveUuid(rec.conversation_id);
       if(!accessible)state="save";
-      const caps=await api("capabilities");
       if(caps.source_details){
         const found=await api("sources/status",ReaderClient.json("POST",{source_id:id,source_details:true}));
         if(!await stillHere(s,path,device.id))return {error:"changed"};

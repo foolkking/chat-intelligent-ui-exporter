@@ -264,7 +264,24 @@ async function advance(job,decision,resume=false,retry=false,observe=false,manua
     if(s.review){
       if(typeof s.review.receipt!=="string"||!s.review.receipt||!["new","append","unchanged","conflict"].includes(s.review.action))
         throw Object.assign(Error("Invalid preview"),{code:"UPLOAD_RECEIPT_INVALID"});
-      const preview=s.review,a=job.approval;
+      let preview=s.review;const a=job.approval;
+      const choice=job.targetChoice,target=choice||a?.recoverTarget;
+      const authorized=choice?choice.receipt===preview.receipt:ReaderProgress.reviewPolicy(job,preview).bound;
+      if(!observe&&authorized&&preview.action==="conflict"&&["other_source_record","update_target_changed"].includes(preview.reason)&&
+        target&&preview.targets?.some(t=>t.id===target.id&&t.proof===target.proof)){
+        try{
+          const selected=await (await api(job.device,`imports/${iid}/target`,typed("POST",{target:target.id,proof:target.proof}))).json();
+          preview=s.review=selected.review;
+        }catch(e){if(e.status!==409)throw e;job.approval=a?{...a,recoverTarget:null}:null;job.targetChoice=null;
+          await record({approval:job.approval,targetChoice:null});}
+      }
+      if(target&&preview.recovered_target&&preview.conversation_id===target.id&&preview.target_proof===target.proof){
+        job.approval=a?{...a,existing:target.id,recoverTarget:null}:null;
+        if(choice)job.approvedReview=(!preview.partial||choice.accept_partial)&&(!preview.live_share||choice.accept_share)?
+          {receipt:preview.receipt,accept_partial:!!choice.accept_partial,accept_share:!!choice.accept_share}:null;
+        job.targetChoice=null;
+        await record({approval:job.approval,targetChoice:null,...(choice?{approvedReview:job.approvedReview}:{})});
+      }
       // The click can authorize an in-place update even when source lookup was
       // briefly unavailable. Resolve the live original, never acquire a cleared
       // generation after the click (deletion in the intervening time wins).
@@ -309,13 +326,14 @@ async function advance(job,decision,resume=false,retry=false,observe=false,manua
       try{await api(job.device,`imports/${iid}/commit`,typed("POST",send));}
       catch(e){if(e.status!==409)throw e;
         await record({phase:"check",active:false,review:null,approvedReview:null,blockedReceipt:s.review.receipt,...nextCheck(job)});return;}
-      await record({phase:"queued",active:true,review:null,reviewOnly:false,approvedReview:null,blockedReceipt:null,recoveryReview:false,diagnostic:null});return;
+      await record({phase:"queued",active:true,review:null,reviewOnly:false,approvedReview:null,blockedReceipt:null,recoveryReview:false,diagnostic:null,
+        scopeComplete:policy.expectedOmission===true});return;
     }
     const state=ReaderTransferState(s);
     if(state.phase==="done"&&job.phase==="done")state.settledAt=job.settledAt;
     const action=s.id===iid?ReaderProgress.recoveryAction(s):null;
     await record({...state,...(state.active||["done","cancelled","result-unavailable"].includes(state.phase)?{review:null}:{}),
-      ...(["done","cancelled","result-unavailable"].includes(state.phase)?{approval:null,approvedReview:null}:{}),
+      ...(["done","cancelled","result-unavailable"].includes(state.phase)?{approval:null,approvedReview:null,targetChoice:null}:{}),
       recoveryAction:action==="retry"&&(refused||job.retryRefused)?null:action,retryRefused:refused||!!job.retryRefused,
       ...(observe&&state.active&&!job.active?{reviewOnly:true}:{})});
   }catch(e){if(e.code==="READER_TRANSFER_CANCELED")return cancelledTransfer(job);
@@ -433,9 +451,12 @@ chrome.runtime.onConnect.addListener(port=>{
         if(t.mode==="append"&&m.lineage!=="list")throw Error("Sparse content is not a complete branch");
         if(t.expected&&(t.expected.scope!==m.scope||t.expected.branch!==m.branch||m.lineage!=="tree"))
           throw Object.assign(Error("Source changed"),{code:"SOURCE_BRANCH_UNVERIFIED"});
+        const approval=ReaderProgress.captureApproval(t,m);
+        if(approval)await ledger(key,{approval},t.device);
         if(t.mode!=="append"&&m.lineage==="tree"&&/^[a-f0-9]{64}$/.test(m.scope)&&/^[a-f0-9]{64}$/.test(m.branch)&&
           !!t.user&&typeof t.textOnly==="boolean"&&(t.existing===null||uuid(t.existing))&&(t.project===null||uuid(t.project))){
-          await ledger(key,{intent:{version:1,scope:m.scope,branch:m.branch,user:t.user,textOnly:t.textOnly,project:t.project,existing:t.existing}},t.device);
+          await ledger(key,{intent:{version:1,scope:m.scope,branch:m.branch,user:t.user,textOnly:t.textOnly,project:t.project,existing:t.existing},
+            ...(ReaderProgress.sourceSnapshotValid(m.snapshot)&&m.snapshot.scope===m.scope?{sourceSnapshot:m.snapshot}:{})},t.device);
         }
         meta={id:m.id,title:String(m.title).slice(0,512),lineage:m.lineage,excerpt:t.mode==="append"};
         archive=await ReaderArchive.writer(dir,meta);
@@ -580,7 +601,18 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
     if(!standalone&&!center&&!(s.url?.split("#")[0]==="chrome-extension://"+chrome.runtime.id+"/frame.html"&&s.frameId>0&&
        await chrome.runtime.sendMessage({kind:"panel-allowed",tab:s.tab.id,doc:s.documentId})))throw Error("Open Reader again.");
     const device=await rpc("device");if(!device||device!==m.device)throw Error("Reader account changed.");
-    if(m.op==="check"||m.op==="retry"||m.op==="observe"){
+    if(m.op==="target"){
+      await navigator.locks.request("reader-local-"+m.key,async()=>{
+        if(await rpc("device")!==device)throw Error("Reader account changed.");
+        const j=(await rpc("jobs")).find(x=>x.key===m.key&&x.device===device);
+        const candidate=j?.review?.targets?.find(t=>t.id===m.target&&t.proof===m.proof);
+        if(!j||j.active||!candidate||j.review.receipt!==m.receipt||j.approval&&!ReaderProgress.reviewPolicy(j,j.review).bound)throw Error("Review changed.");
+        await ledger(j.key,{phase:"received",active:true,contentDecision:true,blockedReceipt:null,
+          targetChoice:{id:candidate.id,proof:candidate.proof,receipt:j.review.receipt,
+            accept_partial:!!m.accept_partial,accept_share:!!m.accept_share}},device);
+      });
+      const job=(await rpc("jobs")).find(j=>j.key===m.key&&j.device===device);await progress(job);
+    }else if(m.op==="check"||m.op==="retry"||m.op==="observe"){
       const job=(await rpc("jobs")).find(j=>j.key===m.key&&j.device===device);if(!job)throw Error("Task not found.");
       if(m.op==="observe")await observeJob(job,true);else await progress(job,m.decision,true,m.op==="retry");
     }else if(m.op==="discard"){

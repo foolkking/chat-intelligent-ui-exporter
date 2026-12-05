@@ -24,6 +24,67 @@ test("a scoped batch click survives 503, a read-only observation and host restar
   await Promise.all([after.tick(),after.tick()]);await after.tick();assert.equal(writes,1);assert.equal(after.job().phase,"done");
 });
 
+test("normal single-chat header persists the click; 503 and restart still append exactly once",async()=>{
+  const sourceKey="b".repeat(64),scope="c".repeat(64),branch="d".repeat(64);
+  const sourceSnapshot={version:1,scope,count:5,digest:"e".repeat(64)};
+  const capturing=await environment({patch:{batch:null,phase:"reading",packageReady:false},
+    ticket:{batch:null,sourceKey,user:"owner",existing:cid,project:null,textOnly:false}});
+  capturing.env.ReaderArchive={writer:async()=>({})};let send;const acks=[];
+  capturing.connect({name:"reader:"+key,sender:{url:"https://chatgpt.com/c/synthetic",tab:{id:1},frameId:0,documentId:"synthetic"},
+    onMessage:{addListener:f=>send=f},onDisconnect:{addListener(){}},postMessage:m=>acks.push(m),disconnect(){}});
+  await send({op:"hello"});await send({op:"header",id:"synthetic",title:"synthetic",scope,branch,lineage:"tree",snapshot:sourceSnapshot});
+  assert(!acks.at(-1).error);assert.equal(capturing.job().approval.key,key);
+  assert.deepEqual(capturing.job().sourceSnapshot,sourceSnapshot);
+  let reads=0,commits=0;
+  const response=(route,opts)=>{
+    if(route.endsWith("/commit")){commits++;assert.deepEqual(JSON.parse(opts.body),{receipt:"R"});return Response.json({});}
+    if(++reads===1)return new Response(null,{status:503});
+    return Response.json(commits?{id:iid,status:"committed",conversation_id:cid,source_digest:"f".repeat(64),result:{version:1,action:"appended",added_messages:2,completeness:"complete"}}:
+      {id:iid,status:"previewed",review:{action:"append",receipt:"R",conversation_id:cid,project_id:null,source_key:sourceKey,partial:false,live_share:false}});
+  };
+  const before=await environment({patch:{...capturing.job(),iid,phase:"received",active:true,packageReady:false},response});
+  await before.tick();assert.equal(before.job().phase,"check");
+  const after=await environment({patch:before.job(),response});await after.command("observe");assert.equal(commits,0);
+  await Promise.all([after.tick(),after.tick()]);await after.tick();assert.equal(commits,1);
+  assert.equal(after.job().result.added_messages,2);assert.equal(after.job().savedSourceDigest,"f".repeat(64));
+});
+
+test("orphan target choice is read-only during observation; explicit private choice is remembered and committed once",async()=>{
+  const sourceKey="b".repeat(64),target={id:cid,proof:"d".repeat(64),title:"Synthetic copy",messages:3};
+  const approval={version:1,device,user:"owner",scope:"c".repeat(64),key,sourceKey,project:null,existing:null,textOnly:false};
+  let choices=0,commits=0;
+  const conflict={action:"conflict",reason:"other_source_record",receipt:"C",targets:[target],source_key:sourceKey,project_id:null,partial:false,live_share:false};
+  const selected={...conflict,action:"append",receipt:"A",conversation_id:cid,previous:3,messages:5,recovered_target:true,target_proof:target.proof};
+  const e=await environment({patch:{iid,phase:"review",review:conflict,active:false,packageReady:false,sourceKey,approval},response(route,opts){
+    if(route.endsWith("/target")){choices++;assert.deepEqual(JSON.parse(opts.body),{target:cid,proof:target.proof});return Response.json({review:selected});}
+    if(route.endsWith("/commit")){commits++;assert.equal(JSON.parse(opts.body).receipt,"A");return Response.json({});}
+    return Response.json(commits?{id:iid,status:"committed",conversation_id:cid,result:{version:1,action:"appended",added_messages:2,completeness:"complete"}}:
+      {id:iid,status:"previewed",review:choices?selected:conflict});
+  }});
+  await e.command("observe");assert.equal(choices+commits,0);
+  await e.command("target",key,{target:cid,proof:target.proof,receipt:"C"});
+  assert.equal(e.job().approval.existing,cid);await e.tick();assert.equal(choices,1);assert.equal(commits,1);assert.equal(e.job().phase,"done");
+  const invalid=await environment({patch:{iid,phase:"review",review:conflict,active:false,packageReady:false,sourceKey,
+    approval:{...approval,project:cid}}});
+  await assert.rejects(invalid.command("target",key,{target:cid,proof:target.proof,receipt:"C"}));
+  assert.equal(invalid.calls.length,0,"a mismatched source/destination approval cannot authorize target recovery");
+});
+
+test("a lost target-choice reply resumes the persisted choice without selecting or committing twice",async()=>{
+  const sourceKey="b".repeat(64),proof="d".repeat(64),targetChoice={id:cid,proof,receipt:"old",accept_partial:false,accept_share:false};
+  const approval={version:1,device,user:"owner",scope:"c".repeat(64),key,sourceKey,project:null,existing:null,textOnly:false};
+  let commits=0;
+  const e=await environment({patch:{iid,phase:"check",active:false,packageReady:false,sourceKey,approval,targetChoice},response(route){
+    assert(!route.endsWith("/target"),"the acknowledged choice must be read, not repeated");
+    if(route.endsWith("/commit")){commits++;return Response.json({});}
+    return Response.json(commits?{id:iid,status:"committed",conversation_id:cid,result:{version:1,action:"appended",completeness:"complete"}}:
+      {id:iid,status:"previewed",review:{action:"append",receipt:"new",conversation_id:cid,source_key:sourceKey,project_id:null,
+        recovered_target:true,target_proof:proof,partial:false,live_share:false}});
+  }});
+  await e.command("observe");assert.equal(commits,0);assert.equal(e.job().approval.existing,cid);
+  await Promise.all([e.tick(),e.tick()]);await e.tick();assert.equal(commits,1);assert.equal(e.job().phase,"done");
+});
+
 async function environment({accepted=false,patch={},response,server={status:"processing",progress:25},batchPlan=null,ticket={}}={}){
   const body=new Blob(["zip"]),calls=[],listeners=[],writes=[],directories=new Set([key]);let connect;
   let current=device,jobs=[{key,device,batch,sourceKey:"synthetic",phase:"uploading",active:true,packageReady:true,

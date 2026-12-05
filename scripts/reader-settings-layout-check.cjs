@@ -62,6 +62,26 @@ const check=(name,condition)=>{report.checks.push({name,pass:!!condition});asser
   }
   await page.keyboard.press("Escape");
   check("settings close restores its opener",await page.$eval("#settings-label",e=>e===document.activeElement));
+  if(!baseline){
+    await page.evaluate(()=>{
+      const box=taskBox({key:"synthetic-choice",phase:"review",active:false,mode:"save",review:{
+        action:"conflict",reason:"other_source_record",receipt:"a".repeat(64),partial:false,live_share:false,
+        targets:[{id:"00000000-0000-4000-8000-000000000021",title:"研究记录 · 保留的原件 · "+ "很长的标题".repeat(12),messages:155,proof:"b".repeat(64)},
+          {id:"00000000-0000-4000-8000-000000000022",title:"研究记录 · 另存的副本",messages:153,proof:"c".repeat(64)}]}});
+      box.open=true;document.querySelector("#jobs").replaceChildren(box);
+    });
+    check("ambiguous target is not preselected",await page.$eval(".source-update-target select",e=>e.value===""));
+    check("update disabled until a choice",await page.$$eval("#jobs button",xs=>xs.find(e=>e.textContent==="追加更新").disabled));
+    for(const width of [320,375,960])for(const theme of ["light","dark"]){
+      await page.setViewport({width,height:800});await page.emulateMediaFeatures([{name:"prefers-color-scheme",value:theme}]);
+      check(`${width} ${theme} target selector fits`,await page.$eval(".source-update-target select",e=>{
+        const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;
+      }));
+      await page.screenshot({path:path.join(out,`update-target-${width}-${theme}.png`)});
+    }
+    await page.$eval(".source-update-target select",e=>e.focus());await page.keyboard.press("ArrowDown");await page.keyboard.press("Enter");
+    check("target selection accessible by keyboard",await page.$$eval("#jobs button",xs=>!xs.find(e=>e.textContent==="追加更新").disabled));
+  }
   const rows=Array.from({length:100},(_,i)=>({id:"synthetic-"+i,title:`研究记录 ${i} · 可核对的长标题与下一步阅读资料`,
     project_id:"project-"+Math.floor(i/25),current_node:"a",mapping:{
       q:{parent:null,children:["a"],message:{id:"q"+i,author:{role:"user"},content:{content_type:"text",parts:["Question"]}}},

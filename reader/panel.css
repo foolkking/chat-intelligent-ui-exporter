@@ -52,6 +52,9 @@ button.icon{display:inline-grid;place-items:center;min-width:44px;min-height:44p
 .job summary>svg{width:15px;height:15px}.job summary>svg:last-child{width:13px}.job[open] summary>svg:last-child{transform:rotate(180deg)}
 .job-body{padding:0 10px 6px;overflow-wrap:anywhere}.job-body p{font-size:13px;margin:2px 0 4px}.job-body a,.job-body button,.text-action,.more-page{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:550}
 .job-body a{padding:4px 6px}#status,#boot-status,#instance,#identity{font-size:13px;color:var(--soft-ink);overflow-wrap:anywhere}#status,#boot-status{margin:12px 2px 2px}
+.source-update-target{display:grid;gap:4px;min-width:0;max-width:100%;font-size:13px}
+.source-update-target select{width:100%;min-width:0;max-width:100%;min-height:44px;padding:5px;background:var(--raised);border:1px solid var(--rule);border-radius:6px;text-overflow:ellipsis}
+.job-body button:disabled{color:var(--muted)}
 .recovery-actions{display:flex;flex-wrap:wrap;gap:0 6px}.recovery-actions:empty{display:none}
 .recovery-actions button,#boot-retry{padding-inline:6px;text-align:start}
 #status:empty,#error:empty,#jobs:empty{display:none}.more-page{width:100%;justify-content:center;margin-top:6px}

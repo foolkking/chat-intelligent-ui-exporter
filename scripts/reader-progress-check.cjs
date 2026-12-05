@@ -102,6 +102,7 @@ async function scenario(browser, origin, spec) {
             return __fixture.backend?.matchAttempt ? {state: message.attempt === "synthetic-attempt" ? "saved" : "previous"} : __fixture.backend;
           }
           if(message.kind==="resume-source")__fixture.resumes=(__fixture.resumes||0)+1;
+          if(message.kind==="open-saved"){__fixture.openedSaved=(__fixture.openedSaved||0)+1;return {state:"previous"};}
           return {ok: true};
         },
         connect() {return {onMessage: {addListener(fn) {__fixture.watchers.push(fn);}},
@@ -219,13 +220,26 @@ async function scenario(browser, origin, spec) {
     assert.equal(state.meterValue, 9 * 1024 * 1024); assert.equal(state.line.width, before);
     await screenshot("09-resumed-from-background");
     await page.evaluate(() => {__fixture.backend = {matchAttempt: true}; __fixture.watchers.forEach(fn => fn({}));});
-    await page.waitForFunction(() => /增量更新|Update conversation/.test(__control.querySelector(".main").textContent));
+    await page.waitForFunction(() => /检查并更新|Check for updates/.test(__control.querySelector(".main").textContent));
     const completed=await rootState(page);
     assert.equal(completed.progressHidden,true);assert.equal(completed.measured.sourceBytes,12*1024*1024);assert.equal(completed.detailsPresent,false);
     assert.equal(completed.meterHidden,true);
     record.receiptAttemptAfterVirtualization = await page.evaluate(() => __fixture.attempts.at(-1));
     assert.equal(record.receiptAttemptAfterVirtualization, "synthetic-attempt", "virtualization preserves this capture's receipt identity");
     await screenshot("10-saved");
+    for(const [value,pattern] of [["current","前往 Reader|Open in Reader"],["update","追加更新|Append updates"],
+        ["changed-source","核对更新|Review update"],["partial","核对缺失内容|Review missing content"]]){
+      await page.evaluate(state=>{__fixture.backend={state};__fixture.watchers.forEach(fn=>fn({}));},value);
+      await page.waitForFunction(p=>new RegExp(p).test(__control.querySelector(".main").textContent),{},pattern);
+      const s=await rootState(page);assert(s.progressHidden);assert.equal(s.line.width,before);
+      assert(s.host.x>=0&&s.host.right<=spec.width);record.stages.push({freshness:value,...s});
+      await screenshot("10-"+value);
+      if(value==="current"){
+        await click(page,".main");assert.equal(await page.evaluate(()=>__fixture.openedSaved),1);
+        await page.keyboard.press("Tab"); // Keep keyboard access in the actual browser pass.
+      }
+    }
+    await page.evaluate(()=>{__fixture.backend={matchAttempt:true};__fixture.watchers.forEach(fn=>fn({}));});
     await page.evaluate(() => document.querySelector("[data-current-node-id]").setAttribute("data-current-node-id", "synthetic-other-branch"));
     await page.waitForFunction(() => __fixture.attempts.at(-1)===""||ReaderPageIndex.sample()!==__fixture.sourceVersion);
     record.afterRealBranchChange = await rootState(page);
@@ -262,7 +276,8 @@ async function scenario(browser, origin, spec) {
       __fixture.report.close(); __fixture.backend = {state: "failed"};
       __fixture.reject(Error("Source changed; synthetic capture stopped.")); __fixture.reject = null;
     });
-    await page.waitForFunction(() => /查看保存问题|Review save issue/.test(__control.querySelector(".main").textContent));
+    await page.waitForFunction(() => /重试|Try again/.test(__control.querySelector(".main").textContent));
+    assert.equal((await rootState(page)).progressHidden,true);
     await screenshot("12-source-changed");
     record.maxWidthChange = Math.max(...record.widths.map(width => Math.abs(width - before)));
     record.pass = true;

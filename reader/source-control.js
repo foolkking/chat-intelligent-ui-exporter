@@ -1,5 +1,5 @@
 /* Isolated presentation only. No Reader fetch, storage, page bridge or background capture. */
-globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
+globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
   const L=(cn,en)=>navigator.language.startsWith("zh")?cn:en, g=ReaderGlyph;
   const host=document.createElement("div"),shadow=host.attachShadow({mode:"closed"}),style=document.createElement("style");
   style.textContent=`:host{all:initial;position:fixed;inset:auto max(12px,env(safe-area-inset-right)) max(var(--reader-bottom,76px),env(safe-area-inset-bottom)) auto;z-index:9999;
@@ -50,12 +50,14 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     if(step?.total){meter.max=step.total;meter.value=step.done||0;}
     const announcement=state+":"+(step?.stage||"")+":"+(taskPhase||"");
     if(announcement!==announced){announced=announcement;phaseLive.textContent=progressText.textContent||
-      (["saved","copy","partial","append-complete","append-partial"].includes(state)?names[state][0]:"");}
+      (["saved","copy","partial","current","update","changed-source","append-complete","append-partial"].includes(state)?names[state][0]:"");}
     if(!progressBox.hidden)main.setAttribute("aria-describedby",progressText.id);else main.removeAttribute("aria-describedby");
     if(previous!==step?.stage&&!menu.hidden)fillMenu();
   }
   const names={project:[L("导入到 Reader","Import to Reader"),"upload"],checking:[L("正在核对…","Checking…"),"spin"],save:[L("保存到 Reader","Save to Reader"),"upload"],saving:[L("正在保存…","Saving…"),"spin"],
-    saved:[L("已存入 Reader","Saved to Reader"),"ok"],copy:[L("已另存副本","Copy saved"),"ok"],
+    saved:[L("检查并更新","Check for updates"),"upload"],copy:[L("检查并更新","Check for updates"),"upload"],
+    current:[L("前往 Reader","Open in Reader"),"external"],update:[L("追加更新","Append updates"),"upload"],
+    "changed-source":[L("核对更新","Review update"),"warning"],
     "append-ready":[L("在 Reader 继续追加","Continue append in Reader"),"external"],
     "append-complete":[L("追加已完成","Append completed"),"ok"],
     "append-partial":[L("可用内容已追加","Available content appended"),"warning"],
@@ -65,7 +67,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     resume:[L("继续原导入","Resume import"),"upload"],"review-source":[L("核对导入内容","Review import"),"book"],
     "replace-source":[L("重新选择来源","Choose source again"),"folder"],"queued-upload":[L("等待上传","Waiting to upload"),"clock"],
     cancelled:[L("重新导入","Import again"),"upload"],
-    previous:[L("打开已存版本","Open saved version"),"book"],partial:[L("部分已保存","Partially saved"),"warning"],
+    previous:[L("检查并更新","Check for updates"),"upload"],partial:[L("核对缺失内容","Review missing content"),"warning"],
     review:[L("需要确认","Review save"),"warning"],uncertain:[L("核对保存结果","Check save result"),"warning"],
     unavailable:[L("此实例未启用保存","Capture unavailable"),"warning"],paused:[L("继续上传","Resume upload"),"upload"],
     "upgrade-required":[L("请先更新 Reader","Update Reader first"),"warning"],
@@ -91,11 +93,9 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   surface?.subscribe(()=>{place();});
   function paint(){
     const key=JSON.stringify([state,name,busy,hint]);if(key===redraw)return;redraw=key;
-    const update=["previous","saved"].includes(state);
-    const [word,ico]=update?[L("增量更新","Update conversation"),"upload"]:names[state]||names.save,a=g(ico);
+    const [word,ico]=names[state]||names.save,a=g(ico);
     if(ico==="spin")a.classList.add("spin");const t=make("span","");t.textContent=word;main.replaceChildren(a,t);
     if(state==="save"&&name){const sm=make("small","");sm.textContent="· "+name;main.append(sm);}
-    if(["copy","partial"].includes(state)){const ext=g("external");ext.style.width="12px";main.append(ext);}
     const aria=[word,state==="save"&&name,hint].filter(Boolean).join(" · ");main.title=aria;main.setAttribute("aria-label",aria);
     main.disabled=busy||state==="saving"||state==="checking"||state==="recovering"||state==="queued-upload";bar.dataset.tone=["partial","append-partial","review","uncertain","failed","reconnect"].includes(state)?"warning":"normal";
     toggle.hidden=state==="project";bar.dataset.project=String(state==="project");
@@ -109,10 +109,17 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   async function refresh(revisit=false){
     if(!route||!host.isConnected)return;const path=route,n=++readSequence;
     if(projectHome()){state="project";hint=name="";resetProgress();paint();return;}
-    const r=await send("source-state",{attempt,revisit}).catch(()=>null);if(path!==route||n!==readSequence||busy)return;
+    let r=await send("source-state",{attempt,revisit}).catch(()=>null);if(path!==route||n!==readSequence||busy)return;
+    if(r?.probe&&probe){
+      state="previous";paint();const snapshot=await probe(r.probe.count,{force:revisit});
+      if(path!==route||n!==readSequence||busy)return;
+      if(snapshot)r=await send("source-state",{attempt,snapshot}).catch(()=>null);
+      else r={...r,state:"previous"};
+      if(path!==route||n!==readSequence||busy)return;
+    }
     if(!r){state="uncertain";hint=messages.offline;showProgress(null);paint();return;}
     if(r.error==="changed")return;
-    name=r.name||"";state=r.state||(["denied","reconnect"].includes(r.error)?"reconnect":r.error==="unavailable"?"unavailable":r.error==="offline"?"uncertain":"failed");
+    name=r.name||"";hint=r.error?messages[r.error]||"":"";state=r.state||(["denied","reconnect"].includes(r.error)?"reconnect":r.error==="unavailable"?"unavailable":r.error==="offline"?"uncertain":"failed");
     chooseTarget=!!r.chooseTarget;automaticPending=!!r.autoAvailable;appendCancelled=!!r.appendCancelled;
     if(Object.hasOwn(r,"progressKey")){
       if(r.progressKey!==progressKey)resetProgress();
@@ -139,7 +146,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
       if(path===route&&rev===revision){busy=false;await refresh();}
     }catch(e){
       if(path!==route)return;busy=false;
-      if(e.displayState){state=e.displayState;resetProgress();paint();if(!automatic&&["destination","connect"].includes(state))await panel();}
+      if(e.displayState){state=e.displayState;resetProgress();paint();if(!automatic&&["destination","connect","review","review-source"].includes(state))await panel();}
       else{await refresh();if(["save","failed","destination"].includes(state)){
         hint=L("未能导入，可重试。","Could not import. Try again.");state="failed";paint();note.textContent=hint;note.hidden=false;}}
     }finally{if(path===route){busy=false;paint();}}
@@ -148,7 +155,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     const current=route;const r=await send(kind).catch(()=>null);if(current!==route)return;
     if(r?.state==="previous"){
       // Opening an acknowledged result is not a new save; do not erase a partial/copy warning.
-      if(kind!=="open-saved"||!["saved","copy","partial"].includes(state))state="previous";
+      if(kind!=="open-saved"||!["saved","copy","partial","current"].includes(state))state="previous";
       hint="";
     }else{attempt="";state=r?.error==="reconnect"?"reconnect":"save";hint=messages[r?.error||r?.state]||messages.offline;}
     paint();if(hint){note.textContent=hint;note.hidden=false;}
@@ -170,8 +177,8 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   main.onclick=e=>{if(!e.isTrusted||busy)return;note.hidden=true;
     if(["project","replace-source"].includes(state))void send("open-center").then(r=>{if(!r?.ok)throw Error();}).catch(()=>{note.textContent=messages.panel;note.hidden=false;});
     else if(["append-ready","append-complete","append-partial","append-review","append-processed"].includes(state))void openAppend();
-    else if(["previous","saved"].includes(state))void doSave();
-    else if(["copy","partial"].includes(state))void saved("open-saved");
+    else if(["previous","saved","copy","update","changed-source"].includes(state))void doSave();
+    else if(state==="current")void saved("open-saved");
     else if(state==="cancelled"&&appendCancelled)void append();
     else if(["resume","paused"].includes(state))void send("resume-source").then(r=>r?.ok?refresh():panel()).catch(()=>refresh());
     else if(["cancelled","restart"].includes(state)&&chooseTarget){
@@ -185,9 +192,9 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
   function fillMenu(){
     const focused=menu.contains(shadow.activeElement)?shadow.activeElement.textContent:null;menu.replaceChildren();
     if(!busy&&!["connect","reconnect","checking","unavailable"].includes(state))menuAction("选择内容并追加到…","Select content and append to…",append);
-    if(!busy&&["previous","saved","copy","partial","failed","append-ready","append-complete","append-partial","append-review","append-processed","cancelled"].includes(state))
+    if(!busy&&["previous","saved","copy","partial","current","update","changed-source","failed","append-ready","append-complete","append-partial","append-review","append-processed","cancelled"].includes(state))
       menuAction("增量更新当前对话","Update this conversation",doSave);
-    if(!busy&&["previous","saved","copy","partial"].includes(state))
+    if(!busy&&["previous","saved","copy","partial","current","update","changed-source"].includes(state))
       menuAction("打开已存版本","Open saved version",()=>saved("open-saved"));
     if(!busy&&["save","destination"].includes(state))menuAction("查找已存版本","Find saved version",()=>saved("find-saved"));
     // The host owns delivery after the archive is sealed. Closing this source page
@@ -210,16 +217,19 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     if(changed||!host.isConnected){place();paint();connectWatch();void refresh(true);}
     surface?.update({hasControl:true});
   }
+  let readingSample=ReaderPageIndex.sample(),sourceChangedTimer;
   function stale(){
     // Mounting earlier turns is not a new branch. Use the same content/branch
     // evidence as capture; otherwise ordinary virtual scrolling discards both
     // the receipt identity and every subsequent progress callback.
-    if(!attempt||ReaderPageIndex.sample()===attemptSample)return;
+    const sample=ReaderPageIndex.sample();if(sample===readingSample)return;readingSample=sample;
+    if(busy&&!attempt||attempt&&sample===attemptSample)return;
     attempt="";attemptSample=null;revision++;readSequence++;
-    if(["saved","copy"].includes(state))state="previous";resetProgress();paint();
+    if(["saved","copy","current","partial"].includes(state))state="previous";resetProgress();paint();
+    clearTimeout(sourceChangedTimer);sourceChangedTimer=setTimeout(()=>void refresh(),700);
   }
   const messageArea="[data-message-id],[data-chatgpt-search-message-ids],[data-message-author-role],[data-talvt-turn-state],[data-current-node-id],[data-testid='stop-button']";
-  new MutationObserver(changes=>{mount();if(!attempt)return;
+  new MutationObserver(changes=>{mount();if(!route)return;
     if(changes.some(m=>["data-current-node-id","data-talvt-turn-state","data-testid"].includes(m.attributeName)||
       m.target.parentElement?.closest(messageArea)||m.target.closest?.(messageArea)||
       [...m.addedNodes,...m.removedNodes].some(n=>n.matches?.(messageArea)||n.querySelector?.(messageArea))))stale();
@@ -237,7 +247,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel})=>{
     const path=route;connectWatch();await refresh();
     if(path===route&&automaticPending&&!busy&&document.visibilityState==="visible")void doSave(true);
   },60000);
-  addEventListener("pagehide",()=>clearInterval(recoveryClock),{once:true});
+  addEventListener("pagehide",()=>{clearInterval(recoveryClock);clearTimeout(sourceChangedTimer);},{once:true});
   chrome.runtime.onMessage.addListener((m,s,reply)=>{if(s.id===chrome.runtime.id&&!s.tab&&m?.kind==="reader-confirm-path"){
     reply({current:!!pathId()&&location.pathname===m.path&&document.visibilityState==="visible"});}});
   ReaderPageIndex.observeLayout(({bottom,edge,top})=>{

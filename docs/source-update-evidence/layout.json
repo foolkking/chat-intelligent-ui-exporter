@@ -1,0 +1,296 @@
+{
+  "at": "2026-12-05T07:24:06.475Z",
+  "baseline": false,
+  "checks": [
+    {
+      "name": "only email in account identity",
+      "pass": true
+    },
+    {
+      "name": "320 light settings no horizontal clipping",
+      "pass": true
+    },
+    {
+      "name": "320 dark settings no horizontal clipping",
+      "pass": true
+    },
+    {
+      "name": "375 light settings no horizontal clipping",
+      "pass": true
+    },
+    {
+      "name": "375 dark settings no horizontal clipping",
+      "pass": true
+    },
+    {
+      "name": "960 light settings no horizontal clipping",
+      "pass": true
+    },
+    {
+      "name": "960 dark settings no horizontal clipping",
+      "pass": true
+    },
+    {
+      "name": "settings close restores its opener",
+      "pass": true
+    },
+    {
+      "name": "ambiguous target is not preselected",
+      "pass": true
+    },
+    {
+      "name": "update disabled until a choice",
+      "pass": true
+    },
+    {
+      "name": "320 light target selector fits",
+      "pass": true
+    },
+    {
+      "name": "320 dark target selector fits",
+      "pass": true
+    },
+    {
+      "name": "375 light target selector fits",
+      "pass": true
+    },
+    {
+      "name": "375 dark target selector fits",
+      "pass": true
+    },
+    {
+      "name": "960 light target selector fits",
+      "pass": true
+    },
+    {
+      "name": "960 dark target selector fits",
+      "pass": true
+    },
+    {
+      "name": "target selection accessible by keyboard",
+      "pass": true
+    },
+    {
+      "name": "320 light import no document overflow",
+      "pass": true
+    },
+    {
+      "name": "320 light import button remains visible with 4 mappings",
+      "pass": true
+    },
+    {
+      "name": "320 dark import no document overflow",
+      "pass": true
+    },
+    {
+      "name": "320 dark import button remains visible with 4 mappings",
+      "pass": true
+    },
+    {
+      "name": "375 light import no document overflow",
+      "pass": true
+    },
+    {
+      "name": "375 light import button remains visible with 4 mappings",
+      "pass": true
+    },
+    {
+      "name": "375 dark import no document overflow",
+      "pass": true
+    },
+    {
+      "name": "375 dark import button remains visible with 4 mappings",
+      "pass": true
+    },
+    {
+      "name": "960 light import no document overflow",
+      "pass": true
+    },
+    {
+      "name": "960 light import button remains visible with 4 mappings",
+      "pass": true
+    },
+    {
+      "name": "960 dark import no document overflow",
+      "pass": true
+    },
+    {
+      "name": "960 dark import button remains visible with 4 mappings",
+      "pass": true
+    },
+    {
+      "name": "import action keyboard reachable",
+      "pass": true
+    },
+    {
+      "name": "secondary project actions remain accessible",
+      "pass": true
+    },
+    {
+      "name": "task list still opt-in",
+      "pass": true
+    },
+    {
+      "name": "short window can scroll to the primary action",
+      "pass": true
+    },
+    {
+      "name": "temporary network failure retains reconnect and disconnect",
+      "pass": true
+    },
+    {
+      "name": "not connected still offers login",
+      "pass": true
+    },
+    {
+      "name": "no browser script errors",
+      "pass": true
+    }
+  ],
+  "geometry": [
+    {
+      "width": 320,
+      "theme": "light",
+      "surface": "settings",
+      "top": 102.25,
+      "bottom": 697.75,
+      "scroll": 594,
+      "height": 594,
+      "fits": true
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "surface": "settings",
+      "top": 102.25,
+      "bottom": 697.75,
+      "scroll": 594,
+      "height": 594,
+      "fits": true
+    },
+    {
+      "width": 375,
+      "theme": "light",
+      "surface": "settings",
+      "top": 112.75,
+      "bottom": 687.25,
+      "scroll": 573,
+      "height": 573,
+      "fits": true
+    },
+    {
+      "width": 375,
+      "theme": "dark",
+      "surface": "settings",
+      "top": 112.75,
+      "bottom": 687.25,
+      "scroll": 573,
+      "height": 573,
+      "fits": true
+    },
+    {
+      "width": 960,
+      "theme": "light",
+      "surface": "settings",
+      "top": 112.75,
+      "bottom": 687.25,
+      "scroll": 573,
+      "height": 573,
+      "fits": true
+    },
+    {
+      "width": 960,
+      "theme": "dark",
+      "surface": "settings",
+      "top": 112.75,
+      "bottom": 687.25,
+      "scroll": 573,
+      "height": 573,
+      "fits": true
+    },
+    {
+      "surface": "import",
+      "width": 320,
+      "theme": "light",
+      "catalogueHeight": 406,
+      "listHeight": 281,
+      "targetHeight": 256,
+      "actionTop": 744,
+      "actionBottom": 788,
+      "actionVisible": true,
+      "overflow": false
+    },
+    {
+      "surface": "import",
+      "width": 320,
+      "theme": "dark",
+      "catalogueHeight": 406,
+      "listHeight": 281,
+      "targetHeight": 256,
+      "actionTop": 744,
+      "actionBottom": 788,
+      "actionVisible": true,
+      "overflow": false
+    },
+    {
+      "surface": "import",
+      "width": 375,
+      "theme": "light",
+      "catalogueHeight": 410,
+      "listHeight": 281,
+      "targetHeight": 256,
+      "actionTop": 744,
+      "actionBottom": 788,
+      "actionVisible": true,
+      "overflow": false
+    },
+    {
+      "surface": "import",
+      "width": 375,
+      "theme": "dark",
+      "catalogueHeight": 410,
+      "listHeight": 281,
+      "targetHeight": 256,
+      "actionTop": 744,
+      "actionBottom": 788,
+      "actionVisible": true,
+      "overflow": false
+    },
+    {
+      "surface": "import",
+      "width": 960,
+      "theme": "light",
+      "catalogueHeight": 410,
+      "listHeight": 311,
+      "targetHeight": 256,
+      "actionTop": 744,
+      "actionBottom": 788,
+      "actionVisible": true,
+      "overflow": false
+    },
+    {
+      "surface": "import",
+      "width": 960,
+      "theme": "dark",
+      "catalogueHeight": 410,
+      "listHeight": 311,
+      "targetHeight": 256,
+      "actionTop": 744,
+      "actionBottom": 788,
+      "actionVisible": true,
+      "overflow": false
+    }
+  ],
+  "errors": [],
+  "source": {
+    "panel.html": "669ede7efe5822369c6bcffda00bc2de22f466c8a596fb78b0bc289a5cb86fb1",
+    "panel.css": "824f75a65464a34bdefd1a60e441646018df90bd1d6e902c78a54c0a054b61cc",
+    "panel.js": "8aa8a717ee0597fb3034d63b6629f3abdcfacd0f192aeed67e4b6bce064f6be7",
+    "client.js": "e0f05e4c16b69ec6e6efc367df261b0b68835204f2938135009450a2c9525096",
+    "center.html": "15a1cfc40a393385622396adb73ab535d0c1ea5ee0d1e71df53275d83423797f",
+    "center.css": "6db256e0dfb7c2db7d7a097731dac7bce82185b17aeba40cd5dc5c568769be36",
+    "center.js": "02a26152339384dae570e3a2e211af7035d12d9864d6b36f7f351a91a2668d8a"
+  },
+  "boundary": "real unpacked extension; synthetic HTTP, local archive and authorization only",
+  "browser": "Edg/158.0.4370.45"
+}

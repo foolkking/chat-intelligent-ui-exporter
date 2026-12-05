@@ -7,7 +7,7 @@
   const leaf=ReaderPageIndex.leaf;
   const source=globalThis.ChatExportSourceDOM, generating=source.generating;
   const text=(cn,en)=>navigator.language.startsWith("zh")?cn:en;
-  let cancelCapture=null;
+  let cancelCapture=null,probeCache=null,probeController=null;
   const idOK=s=>typeof s==="string"&&/^[\w-]{1,128}$/.test(s);
   const problem=(code,message)=>Object.assign(Error(message),{code});
   function wire(ticket,onProgress,onDisconnect){
@@ -84,7 +84,13 @@
         const bytes=new TextEncoder().encode(JSON.stringify([id,data.branch,[...(data.identities||data.ids)]]));
         branch=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
       }
-      await port.send({op:"header",id,title:data.title,lineage:excerpt?"list":lineage,scope:owner,branch});
+      let snapshot=null;
+      if(!excerpt)try{snapshot=await ReaderSourceFile.fingerprint(data,owner,0,check);}catch{
+        // Freshness is optional evidence, never a reason to weaken (or prevent)
+        // the existing complete package/branch validation.
+        check();
+      }
+      await port.send({op:"header",id,title:data.title,lineage:excerpt?"list":lineage,scope:owner,branch,snapshot});
       const verifyOwner=async()=>{if((start.verifyOwner||automatic)&&(!owner||await workspace.current()!==owner))throw problem("SOURCE_BRANCH_UNVERIFIED","Source changed");};
       await sendMessages({api,data,id,excerpt,items,selectedCount:selection?.length,request,controller,check,port,textOnly:!!start.textOnly,reporter,batch,verifyOwner});
       transferred=true;
@@ -293,7 +299,7 @@
       reporter.flush();check();if(batch)await batch.assert();if(!batch||pathId()===id)verifyVisible(data);await verifyOwner();check();
       await port.send({op:"finish",partial,losses,coverage:{version:1,files:filesFailed,unidentified},images:[...images]});
   }
-  const save=async(onStart,excerpt,batch,onProgress,automatic)=>{if(cancelCapture)throw Error("Capture in progress.");
+  const save=async(onStart,excerpt,batch,onProgress,automatic)=>{probeController?.abort();if(cancelCapture)throw Error("Capture in progress.");
     try{await capture(onStart,excerpt,batch,onProgress,automatic);}finally{cancelCapture=null;}};
   const workspace=globalThis.ReaderWorkspace?.({capture:save,busy:()=>!!cancelCapture});
   ReaderOverlay({busy:()=>!!cancelCapture,read:async(controller,onProgress=()=>{})=>{
@@ -346,5 +352,23 @@
         return ReaderPageIndex.assetFiles(FastTextExporter.assetsOf(m));
       }};
   }});
-  ReaderSourceControl({pathId,capture:save,cancel:()=>cancelCapture?.()});
+  async function probeCurrent(prefixAt,{force=false}={}){
+    if(cancelCapture||generating())return null;
+    const path=location.pathname,version=ReaderPageIndex.sample(true),id=pathId();if(!id)return null;
+    if(!force&&probeCache?.path===path&&probeCache.version===version&&probeCache.prefixAt===prefixAt&&Date.now()-probeCache.at<60000)return probeCache.value;
+    probeController?.abort();const controller=probeController=new AbortController();let owner;
+    const check=()=>{controller.signal.throwIfAborted();if(cancelCapture||generating()||location.pathname!==path||ReaderPageIndex.revision()!==version)throw problem("SOURCE_BRANCH_UNVERIFIED","Source changed");};
+    const request=sourceRequest(controller,check,()=>{},async session=>{owner=await workspace?.scope(session);});
+    let deadline=performance.now()+8;
+    const checkpoint=()=>{check();if(performance.now()<deadline)return;
+      return (globalThis.scheduler?.yield?.()??new Promise(r=>setTimeout(r,0))).then(()=>{deadline=performance.now()+8;check();});};
+    try{
+      const data=await readBranch(id,controller,request,check,()=>{},false,checkpoint,true);
+      check();verifyVisible(data);
+      const value=await ReaderSourceFile.fingerprint(data,owner,prefixAt,check);
+      if(ReaderPageIndex.sample(true)!==version)return null;
+      probeCache={path,version,prefixAt,at:Date.now(),value};return value;
+    }catch{return null;}finally{if(probeController===controller)probeController=null;controller.abort();}
+  }
+  ReaderSourceControl({pathId,capture:save,probe:probeCurrent,cancel:()=>{probeController?.abort();cancelCapture?.();}});
 })();

@@ -1,0 +1,4256 @@
+{
+  "at": "2026-12-05T07:24:10.711Z",
+  "kind": "real Edge, synthetic source/runtime only",
+  "files": {
+    "source-dom.js": "2da645a831d9ca06c480ebc4f4018b04f46fe8367684ced8589b635d4b019468",
+    "glyphs.js": "d2f626d2d74ed9980d378c27ecfe6fc120f622cc73bf95dc58fbc9732f68b52a",
+    "progress.js": "f666115ff9a5e7bf34ee8500e5589af1c2b3ba359d081d999e20288459f200f6",
+    "page-index.js": "3ba6cbec9bdf4347f539a72ce48d7537944472415dc8db9584fea533e15f0f8b",
+    "source-control.js": "aa975c22cb018a477b6ddde980a5dfbbb866b76d84cd8f6c8221f3e2d87d34c0"
+  },
+  "scenarios": [
+    {
+      "name": "desktop-zh",
+      "stages": [
+        {
+          "step": {
+            "stage": "source",
+            "pages": 2,
+            "done": 524288,
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "main": "正在保存…",
+          "text": "读取对话 · 第 2 页 · 512.0 KiB · 累计读取 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1076,
+            "y": 727,
+            "width": 352,
+            "height": 97,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "读取对话",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "step": {
+            "stage": "index",
+            "done": 50001,
+            "sourceBytes": 12582912,
+            "sourcePages": 8
+          },
+          "main": "正在保存…",
+          "text": "核对来源 · 50001 · 累计读取 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1076,
+            "y": 745,
+            "width": 352,
+            "height": 79,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "核对来源 · 50001 · 累计读取 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "step": {
+            "stage": "messages",
+            "done": 50000,
+            "total": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "main": "正在保存…",
+          "text": "整理消息 · 50000 / 50001 · 累计读取 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1076,
+            "y": 716,
+            "width": 352,
+            "height": 108,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "整理消息 · 50000 / 50001 · 累计读取 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "step": {
+            "stage": "asset",
+            "files": 1,
+            "done": 17825792,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "main": "正在保存…",
+          "text": "接收附件 · 第 1 个 · 17.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1076,
+            "y": 727,
+            "width": 352,
+            "height": 97,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "接收附件 · 第 1 个 · 17.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "step": {
+            "stage": "package",
+            "done": 115343360,
+            "packageBytes": 115343360,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesTotal": 3
+          },
+          "main": "正在保存…",
+          "text": "生成导入包 · 110.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1076,
+            "y": 727,
+            "width": 352,
+            "height": 97,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "生成导入包 · 110.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 115343360
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "step": {
+            "stage": "upload",
+            "done": 4194304,
+            "total": 131072000,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "main": "正在保存…",
+          "text": "上传到 Reader · 4.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 4194304,
+          "meterMax": 131072000,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1076,
+            "y": 716,
+            "width": 352,
+            "height": 108,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "在资料库查看",
+          "note": [
+            "上传到 Reader · 4.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "freshness": "current",
+          "main": "前往 Reader",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1219,
+            "y": 778,
+            "width": 209,
+            "height": 46,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "前往 Reader",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "freshness": "update",
+          "main": "追加更新",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1239,
+            "y": 778,
+            "width": 189,
+            "height": 46,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "追加更新",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "freshness": "changed-source",
+          "main": "核对更新",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1239,
+            "y": 778,
+            "width": 189,
+            "height": 46,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "核对更新",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        },
+        {
+          "freshness": "partial",
+          "main": "核对缺失内容",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1211,
+            "y": 778,
+            "width": 217,
+            "height": 46,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "核对缺失内容",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        }
+      ],
+      "widths": [
+        712,
+        712,
+        712,
+        712,
+        712,
+        712
+      ],
+      "screenshots": [
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-00-baseline.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-01-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-01b-after-virtualization.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-02-index.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-03-messages.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-04-asset.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-05-package.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-06-upload.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-07-upload-menu.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-08-paused.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-09-resumed-from-background.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-10-saved.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-10-current.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-10-update.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-10-changed-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-10-partial.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-10b-branch-changed.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-11-denied-before-reading.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\desktop-zh-12-source-changed.png"
+      ],
+      "beforeWidth": 712,
+      "afterVirtualization": {
+        "sample": {
+          "before": 1,
+          "after": 1
+        },
+        "state": {
+          "main": "正在保存…",
+          "text": "读取对话 · 768.0 KiB · 累计读取 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 364,
+            "y": 98,
+            "width": 712,
+            "height": 500,
+            "right": 1076,
+            "bottom": 598
+          },
+          "host": {
+            "x": 1076,
+            "y": 727,
+            "width": 352,
+            "height": 97,
+            "right": 1428,
+            "bottom": 824
+          },
+          "composer": {
+            "x": 364,
+            "y": 836,
+            "width": 712,
+            "height": 52,
+            "right": 1076,
+            "bottom": 888
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "读取对话",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "bodyWidth": 1440
+        }
+      },
+      "interrupted": {
+        "main": "继续上传",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 4194304,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 364,
+          "y": 98,
+          "width": 712,
+          "height": 500,
+          "right": 1076,
+          "bottom": 598
+        },
+        "host": {
+          "x": 1239,
+          "y": 778,
+          "width": 189,
+          "height": 46,
+          "right": 1428,
+          "bottom": 824
+        },
+        "composer": {
+          "x": 364,
+          "y": 836,
+          "width": 712,
+          "height": 52,
+          "right": 1076,
+          "bottom": 888
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 4194304
+        },
+        "resumes": 0,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "bodyWidth": 1440
+      },
+      "resumed": {
+        "main": "正在保存…",
+        "text": "上传到 Reader · 9.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+        "progressHidden": false,
+        "meterHidden": false,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": "reader-transfer-description",
+        "disabled": true,
+        "line": {
+          "x": 364,
+          "y": 98,
+          "width": 712,
+          "height": 500,
+          "right": 1076,
+          "bottom": 598
+        },
+        "host": {
+          "x": 1076,
+          "y": 716,
+          "width": 352,
+          "height": 108,
+          "right": 1428,
+          "bottom": 824
+        },
+        "composer": {
+          "x": 364,
+          "y": 836,
+          "width": 712,
+          "height": 52,
+          "right": 1076,
+          "bottom": 888
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "上传到 Reader · 9.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "bodyWidth": 1440
+      },
+      "receiptAttemptAfterVirtualization": "synthetic-attempt",
+      "afterRealBranchChange": {
+        "main": "检查并更新",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 364,
+          "y": 98,
+          "width": 712,
+          "height": 500,
+          "right": 1076,
+          "bottom": 598
+        },
+        "host": {
+          "x": 1225,
+          "y": 778,
+          "width": 203,
+          "height": 46,
+          "right": 1428,
+          "bottom": 824
+        },
+        "composer": {
+          "x": 364,
+          "y": 836,
+          "width": 712,
+          "height": 52,
+          "right": 1076,
+          "bottom": 888
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "bodyWidth": 1440
+      },
+      "deniedBeforeReading": {
+        "main": "重新连接 Reader",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 364,
+          "y": 98,
+          "width": 712,
+          "height": 500,
+          "right": 1076,
+          "bottom": 598
+        },
+        "host": {
+          "x": 1191,
+          "y": 778,
+          "width": 237,
+          "height": 46,
+          "right": 1428,
+          "bottom": 824
+        },
+        "composer": {
+          "x": 364,
+          "y": 836,
+          "width": 712,
+          "height": 52,
+          "right": 1076,
+          "bottom": 888
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "bodyWidth": 1440
+      },
+      "afterRealContentEdit": {
+        "main": "正在保存…",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": true,
+        "line": {
+          "x": 364,
+          "y": 98,
+          "width": 712,
+          "height": 500,
+          "right": 1076,
+          "bottom": 598
+        },
+        "host": {
+          "x": 1227.609375,
+          "y": 778,
+          "width": 200.390625,
+          "height": 46,
+          "right": 1428,
+          "bottom": 824
+        },
+        "composer": {
+          "x": 364,
+          "y": 836,
+          "width": 712,
+          "height": 52,
+          "right": 1076,
+          "bottom": 888
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "bodyWidth": 1440
+      },
+      "maxWidthChange": 0,
+      "pass": true
+    },
+    {
+      "name": "narrow-zh",
+      "stages": [
+        {
+          "step": {
+            "stage": "source",
+            "pages": 2,
+            "done": 524288,
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "main": "正在保存…",
+          "text": "读取对话 · 第 2 页 · 512.0 KiB · 累计读取 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "读取对话",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "index",
+            "done": 50001,
+            "sourceBytes": 12582912,
+            "sourcePages": 8
+          },
+          "main": "正在保存…",
+          "text": "核对来源 · 50001 · 累计读取 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 657,
+            "width": 349,
+            "height": 79,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "核对来源 · 50001 · 累计读取 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "messages",
+            "done": 50000,
+            "total": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "main": "正在保存…",
+          "text": "整理消息 · 50000 / 50001 · 累计读取 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 628,
+            "width": 349,
+            "height": 108,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "整理消息 · 50000 / 50001 · 累计读取 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "asset",
+            "files": 1,
+            "done": 17825792,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "main": "正在保存…",
+          "text": "接收附件 · 第 1 个 · 17.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "接收附件 · 第 1 个 · 17.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "package",
+            "done": 115343360,
+            "packageBytes": 115343360,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesTotal": 3
+          },
+          "main": "正在保存…",
+          "text": "生成导入包 · 110.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "生成导入包 · 110.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 115343360
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "upload",
+            "done": 4194304,
+            "total": 131072000,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "main": "正在保存…",
+          "text": "上传到 Reader · 4.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 4194304,
+          "meterMax": 131072000,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 628,
+            "width": 349,
+            "height": 108,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "在资料库查看",
+          "note": [
+            "上传到 Reader · 4.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "current",
+          "main": "前往 Reader",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 154,
+            "y": 690,
+            "width": 209,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "前往 Reader",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "update",
+          "main": "追加更新",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 174,
+            "y": 690,
+            "width": 189,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "追加更新",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "changed-source",
+          "main": "核对更新",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 174,
+            "y": 690,
+            "width": 189,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "核对更新",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "partial",
+          "main": "核对缺失内容",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 146,
+            "y": 690,
+            "width": 217,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "核对缺失内容",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        }
+      ],
+      "widths": [
+        327,
+        327,
+        327,
+        327,
+        327,
+        327
+      ],
+      "screenshots": [
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-00-baseline.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-01-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-01b-after-virtualization.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-02-index.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-03-messages.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-04-asset.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-05-package.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-06-upload.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-07-upload-menu.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-08-paused.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-09-resumed-from-background.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-10-saved.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-10-current.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-10-update.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-10-changed-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-10-partial.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-10b-branch-changed.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-11-denied-before-reading.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-zh-12-source-changed.png"
+      ],
+      "beforeWidth": 327,
+      "afterVirtualization": {
+        "sample": {
+          "before": 1,
+          "after": 1
+        },
+        "state": {
+          "main": "正在保存…",
+          "text": "读取对话 · 768.0 KiB · 累计读取 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "读取对话",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        }
+      },
+      "interrupted": {
+        "main": "继续上传",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 4194304,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 174,
+          "y": 690,
+          "width": 189,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 4194304
+        },
+        "resumes": 0,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "resumed": {
+        "main": "正在保存…",
+        "text": "上传到 Reader · 9.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+        "progressHidden": false,
+        "meterHidden": false,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": "reader-transfer-description",
+        "disabled": true,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 14,
+          "y": 628,
+          "width": 349,
+          "height": 108,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "上传到 Reader · 9.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "receiptAttemptAfterVirtualization": "synthetic-attempt",
+      "afterRealBranchChange": {
+        "main": "检查并更新",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 160,
+          "y": 690,
+          "width": 203,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "deniedBeforeReading": {
+        "main": "重新连接 Reader",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 126,
+          "y": 690,
+          "width": 237,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "afterRealContentEdit": {
+        "main": "正在保存…",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": true,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 162.609375,
+          "y": 690,
+          "width": 200.390625,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "maxWidthChange": 0,
+      "pass": true
+    },
+    {
+      "name": "compact-en",
+      "stages": [
+        {
+          "step": {
+            "stage": "source",
+            "pages": 2,
+            "done": 524288,
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "main": "Saving…",
+          "text": "Reading conversation · page 2 · 512.0 KiB · Total read 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 14,
+            "y": 547,
+            "width": 294,
+            "height": 97,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "Reading conversation",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "step": {
+            "stage": "index",
+            "done": 50001,
+            "sourceBytes": 12582912,
+            "sourcePages": 8
+          },
+          "main": "Saving…",
+          "text": "Indexing source · 50001 · Total read 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 14,
+            "y": 547,
+            "width": 294,
+            "height": 97,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "Indexing source · 50001 · Total read 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "step": {
+            "stage": "messages",
+            "done": 50000,
+            "total": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "main": "Saving…",
+          "text": "Preparing messages · 50000 / 50001 · Total read 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 14,
+            "y": 536,
+            "width": 294,
+            "height": 108,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "Preparing messages · 50000 / 50001 · Total read 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "step": {
+            "stage": "asset",
+            "files": 1,
+            "done": 17825792,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "main": "Saving…",
+          "text": "Receiving file · file 1 · 17.0 MiB · Total read 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 14,
+            "y": 547,
+            "width": 294,
+            "height": 97,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "Receiving file · file 1 · 17.0 MiB · Total read 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "step": {
+            "stage": "package",
+            "done": 115343360,
+            "packageBytes": 115343360,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesTotal": 3
+          },
+          "main": "Saving…",
+          "text": "Preparing archive · 110.0 MiB · Total read 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 14,
+            "y": 547,
+            "width": 294,
+            "height": 97,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "Preparing archive · 110.0 MiB · Total read 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 115343360
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "step": {
+            "stage": "upload",
+            "done": 4194304,
+            "total": 131072000,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "main": "Saving…",
+          "text": "Uploading to Reader · 4.0 MiB / 125.0 MiB · Total read 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 4194304,
+          "meterMax": 131072000,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 14,
+            "y": 536,
+            "width": 294,
+            "height": 108,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [
+            "Open Reader library",
+            "Hide for this conversation"
+          ],
+          "active": "Open Reader library",
+          "note": [
+            "Uploading to Reader · 4.0 MiB / 125.0 MiB · Total read 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "freshness": "current",
+          "main": "Open in Reader",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 76.703125,
+            "y": 598,
+            "width": 231.296875,
+            "height": 46,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [
+            "Open Reader library",
+            "Hide for this conversation"
+          ],
+          "active": "",
+          "note": [
+            "Open in Reader",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "freshness": "update",
+          "main": "Append updates",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 70.03125,
+            "y": 598,
+            "width": 237.96875,
+            "height": 46,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [
+            "Open Reader library",
+            "Hide for this conversation"
+          ],
+          "active": "",
+          "note": [
+            "Append updates",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "freshness": "changed-source",
+          "main": "Review update",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 81.8125,
+            "y": 598,
+            "width": 226.1875,
+            "height": 46,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [
+            "Open Reader library",
+            "Hide for this conversation"
+          ],
+          "active": "",
+          "note": [
+            "Review update",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        },
+        {
+          "freshness": "partial",
+          "main": "Review missing content",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 25.578125,
+            "y": 598,
+            "width": 282.421875,
+            "height": 46,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [
+            "Open Reader library",
+            "Hide for this conversation"
+          ],
+          "active": "",
+          "note": [
+            "Review missing content",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        }
+      ],
+      "widths": [
+        272,
+        272,
+        272,
+        272,
+        272,
+        272
+      ],
+      "screenshots": [
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-00-baseline.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-01-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-01b-after-virtualization.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-02-index.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-03-messages.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-04-asset.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-05-package.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-06-upload.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-07-upload-menu.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-08-paused.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-09-resumed-from-background.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-10-saved.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-10-current.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-10-update.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-10-changed-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-10-partial.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-10b-branch-changed.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-11-denied-before-reading.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\compact-en-12-source-changed.png"
+      ],
+      "beforeWidth": 272,
+      "afterVirtualization": {
+        "sample": {
+          "before": 1,
+          "after": 1
+        },
+        "state": {
+          "main": "Saving…",
+          "text": "Reading conversation · 768.0 KiB · Total read 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 132,
+            "width": 272,
+            "height": 500,
+            "right": 296,
+            "bottom": 632
+          },
+          "host": {
+            "x": 14,
+            "y": 547,
+            "width": 294,
+            "height": 97,
+            "right": 308,
+            "bottom": 644
+          },
+          "composer": {
+            "x": 12,
+            "y": 656,
+            "width": 296,
+            "height": 52,
+            "right": 308,
+            "bottom": 708
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "Reading conversation",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 320,
+            "height": 720
+          },
+          "bodyWidth": 320
+        }
+      },
+      "interrupted": {
+        "main": "Resume upload",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 4194304,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 132,
+          "width": 272,
+          "height": 500,
+          "right": 296,
+          "bottom": 632
+        },
+        "host": {
+          "x": 77.109375,
+          "y": 598,
+          "width": 230.890625,
+          "height": 46,
+          "right": 308,
+          "bottom": 644
+        },
+        "composer": {
+          "x": 12,
+          "y": 656,
+          "width": 296,
+          "height": 52,
+          "right": 308,
+          "bottom": 708
+        },
+        "menu": [
+          "Open Reader library",
+          "Hide for this conversation"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 4194304
+        },
+        "resumes": 0,
+        "viewport": {
+          "width": 320,
+          "height": 720
+        },
+        "bodyWidth": 320
+      },
+      "resumed": {
+        "main": "Saving…",
+        "text": "Uploading to Reader · 9.0 MiB / 125.0 MiB · Total read 29.0 MiB",
+        "progressHidden": false,
+        "meterHidden": false,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": "reader-transfer-description",
+        "disabled": true,
+        "line": {
+          "x": 24,
+          "y": 132,
+          "width": 272,
+          "height": 500,
+          "right": 296,
+          "bottom": 632
+        },
+        "host": {
+          "x": 14,
+          "y": 536,
+          "width": 294,
+          "height": 108,
+          "right": 308,
+          "bottom": 644
+        },
+        "composer": {
+          "x": 12,
+          "y": 656,
+          "width": 296,
+          "height": 52,
+          "right": 308,
+          "bottom": 708
+        },
+        "menu": [
+          "Open Reader library",
+          "Hide for this conversation"
+        ],
+        "active": "",
+        "note": [
+          "Uploading to Reader · 9.0 MiB / 125.0 MiB · Total read 29.0 MiB",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 320,
+          "height": 720
+        },
+        "bodyWidth": 320
+      },
+      "receiptAttemptAfterVirtualization": "synthetic-attempt",
+      "afterRealBranchChange": {
+        "main": "Check for updates",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 132,
+          "width": 272,
+          "height": 500,
+          "right": 296,
+          "bottom": 632
+        },
+        "host": {
+          "x": 59.921875,
+          "y": 598,
+          "width": 248.078125,
+          "height": 46,
+          "right": 308,
+          "bottom": 644
+        },
+        "composer": {
+          "x": 12,
+          "y": 656,
+          "width": 296,
+          "height": 52,
+          "right": 308,
+          "bottom": 708
+        },
+        "menu": [
+          "Open Reader library",
+          "Hide for this conversation"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 320,
+          "height": 720
+        },
+        "bodyWidth": 320
+      },
+      "deniedBeforeReading": {
+        "main": "Reconnect Reader",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 132,
+          "width": 272,
+          "height": 500,
+          "right": 296,
+          "bottom": 632
+        },
+        "host": {
+          "x": 60.859375,
+          "y": 598,
+          "width": 247.140625,
+          "height": 46,
+          "right": 308,
+          "bottom": 644
+        },
+        "composer": {
+          "x": 12,
+          "y": 656,
+          "width": 296,
+          "height": 52,
+          "right": 308,
+          "bottom": 708
+        },
+        "menu": [
+          "Open Reader library",
+          "Hide for this conversation"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 320,
+          "height": 720
+        },
+        "bodyWidth": 320
+      },
+      "afterRealContentEdit": {
+        "main": "Saving…",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": true,
+        "line": {
+          "x": 24,
+          "y": 132,
+          "width": 272,
+          "height": 500,
+          "right": 296,
+          "bottom": 632
+        },
+        "host": {
+          "x": 121.3125,
+          "y": 598,
+          "width": 186.6875,
+          "height": 46,
+          "right": 308,
+          "bottom": 644
+        },
+        "composer": {
+          "x": 12,
+          "y": 656,
+          "width": 296,
+          "height": 52,
+          "right": 308,
+          "bottom": 708
+        },
+        "menu": [
+          "Open Reader library",
+          "Hide for this conversation"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 320,
+          "height": 720
+        },
+        "bodyWidth": 320
+      },
+      "maxWidthChange": 0,
+      "pass": true
+    },
+    {
+      "name": "narrow-dark",
+      "stages": [
+        {
+          "step": {
+            "stage": "source",
+            "pages": 2,
+            "done": 524288,
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "main": "正在保存…",
+          "text": "读取对话 · 第 2 页 · 512.0 KiB · 累计读取 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "读取对话",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "index",
+            "done": 50001,
+            "sourceBytes": 12582912,
+            "sourcePages": 8
+          },
+          "main": "正在保存…",
+          "text": "核对来源 · 50001 · 累计读取 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 657,
+            "width": 349,
+            "height": 79,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "核对来源 · 50001 · 累计读取 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "messages",
+            "done": 50000,
+            "total": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "main": "正在保存…",
+          "text": "整理消息 · 50000 / 50001 · 累计读取 12.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 628,
+            "width": 349,
+            "height": 108,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "整理消息 · 50000 / 50001 · 累计读取 12.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "asset",
+            "files": 1,
+            "done": 17825792,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "main": "正在保存…",
+          "text": "接收附件 · 第 1 个 · 17.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "接收附件 · 第 1 个 · 17.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50000,
+            "textBytes": 4194304,
+            "assetBytes": 17825792,
+            "filesStarted": 1,
+            "filesSucceeded": 0,
+            "filesDiscovered": 3
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "package",
+            "done": 115343360,
+            "packageBytes": 115343360,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesTotal": 3
+          },
+          "main": "正在保存…",
+          "text": "生成导入包 · 110.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 50000,
+          "meterMax": 50001,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "生成导入包 · 110.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 115343360
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "step": {
+            "stage": "upload",
+            "done": 4194304,
+            "total": 131072000,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "main": "正在保存…",
+          "text": "上传到 Reader · 4.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+          "progressHidden": false,
+          "meterHidden": false,
+          "meterValue": 4194304,
+          "meterMax": 131072000,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 628,
+            "width": 349,
+            "height": 108,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "在资料库查看",
+          "note": [
+            "上传到 Reader · 4.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 4194304
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "current",
+          "main": "前往 Reader",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 154,
+            "y": 690,
+            "width": 209,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "前往 Reader",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "update",
+          "main": "追加更新",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 174,
+            "y": 690,
+            "width": 189,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "追加更新",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "changed-source",
+          "main": "核对更新",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 174,
+            "y": 690,
+            "width": 189,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "核对更新",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        },
+        {
+          "freshness": "partial",
+          "main": "核对缺失内容",
+          "text": "",
+          "progressHidden": true,
+          "meterHidden": true,
+          "meterValue": 9437184,
+          "meterMax": 131072000,
+          "described": null,
+          "disabled": false,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 146,
+            "y": 690,
+            "width": 217,
+            "height": 46,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [
+            "在资料库查看",
+            "在此对话隐藏按钮"
+          ],
+          "active": "",
+          "note": [
+            "核对缺失内容",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 12582912,
+            "sourcePages": 8,
+            "indexedNodes": 50001,
+            "messageCount": 50001,
+            "textBytes": 4400000,
+            "assetBytes": 17825792,
+            "filesStarted": 3,
+            "filesSucceeded": 1,
+            "filesFailed": 2,
+            "filesDiscovered": 3,
+            "filesTotal": 3,
+            "packageBytes": 131072000,
+            "uploadBytes": 9437184
+          },
+          "resumes": 1,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        }
+      ],
+      "widths": [
+        327,
+        327,
+        327,
+        327,
+        327,
+        327
+      ],
+      "screenshots": [
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-00-baseline.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-01-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-01b-after-virtualization.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-02-index.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-03-messages.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-04-asset.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-05-package.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-06-upload.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-07-upload-menu.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-08-paused.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-09-resumed-from-background.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-10-saved.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-10-current.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-10-update.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-10-changed-source.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-10-partial.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-10b-branch-changed.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-11-denied-before-reading.png",
+        "E:\\chat-reader-temp\\source-update-1205\\ui\\edge-progress-BAnqab\\narrow-dark-12-source-changed.png"
+      ],
+      "beforeWidth": 327,
+      "afterVirtualization": {
+        "sample": {
+          "before": 1,
+          "after": 1
+        },
+        "state": {
+          "main": "正在保存…",
+          "text": "读取对话 · 768.0 KiB · 累计读取 512.0 KiB",
+          "progressHidden": false,
+          "meterHidden": true,
+          "meterValue": 0,
+          "meterMax": 1,
+          "described": "reader-transfer-description",
+          "disabled": true,
+          "line": {
+            "x": 24,
+            "y": 98,
+            "width": 327,
+            "height": 500,
+            "right": 351,
+            "bottom": 598
+          },
+          "host": {
+            "x": 14,
+            "y": 639,
+            "width": 349,
+            "height": 97,
+            "right": 363,
+            "bottom": 736
+          },
+          "composer": {
+            "x": 12,
+            "y": 748,
+            "width": 351,
+            "height": 52,
+            "right": 363,
+            "bottom": 800
+          },
+          "menu": [],
+          "active": "",
+          "note": [
+            "读取对话",
+            ""
+          ],
+          "rows": {},
+          "detailsPresent": false,
+          "measured": {
+            "sourceBytes": 524288,
+            "sourcePages": 1
+          },
+          "resumes": 0,
+          "viewport": {
+            "width": 375,
+            "height": 812
+          },
+          "bodyWidth": 375
+        }
+      },
+      "interrupted": {
+        "main": "继续上传",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 4194304,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 174,
+          "y": 690,
+          "width": 189,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 4194304
+        },
+        "resumes": 0,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "resumed": {
+        "main": "正在保存…",
+        "text": "上传到 Reader · 9.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+        "progressHidden": false,
+        "meterHidden": false,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": "reader-transfer-description",
+        "disabled": true,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 14,
+          "y": 628,
+          "width": 349,
+          "height": 108,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "上传到 Reader · 9.0 MiB / 125.0 MiB · 累计读取 29.0 MiB",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "receiptAttemptAfterVirtualization": "synthetic-attempt",
+      "afterRealBranchChange": {
+        "main": "检查并更新",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 160,
+          "y": 690,
+          "width": 203,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {
+          "sourceBytes": 12582912,
+          "sourcePages": 8,
+          "indexedNodes": 50001,
+          "messageCount": 50001,
+          "textBytes": 4400000,
+          "assetBytes": 17825792,
+          "filesStarted": 3,
+          "filesSucceeded": 1,
+          "filesFailed": 2,
+          "filesDiscovered": 3,
+          "filesTotal": 3,
+          "packageBytes": 131072000,
+          "uploadBytes": 9437184
+        },
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "deniedBeforeReading": {
+        "main": "重新连接 Reader",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": false,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 126,
+          "y": 690,
+          "width": 237,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "afterRealContentEdit": {
+        "main": "正在保存…",
+        "text": "",
+        "progressHidden": true,
+        "meterHidden": true,
+        "meterValue": 9437184,
+        "meterMax": 131072000,
+        "described": null,
+        "disabled": true,
+        "line": {
+          "x": 24,
+          "y": 98,
+          "width": 327,
+          "height": 500,
+          "right": 351,
+          "bottom": 598
+        },
+        "host": {
+          "x": 162.609375,
+          "y": 690,
+          "width": 200.390625,
+          "height": 46,
+          "right": 363,
+          "bottom": 736
+        },
+        "composer": {
+          "x": 12,
+          "y": 748,
+          "width": 351,
+          "height": 52,
+          "right": 363,
+          "bottom": 800
+        },
+        "menu": [
+          "在资料库查看",
+          "在此对话隐藏按钮"
+        ],
+        "active": "",
+        "note": [
+          "",
+          ""
+        ],
+        "rows": {},
+        "detailsPresent": false,
+        "measured": {},
+        "resumes": 1,
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "bodyWidth": 375
+      },
+      "maxWidthChange": 0,
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "browser": "Edg/158.0.4370.45",
+  "pass": true
+}

@@ -69,7 +69,7 @@ test("an existing full-source conversation has an incremental-update main action
     async capture(_start,excerpt){assert.equal(excerpt,false);captures++;}
   });
   try{
-    assert.match(f.root.querySelector(".main").textContent,/增量更新/);
+    assert.match(f.root.querySelector(".main").textContent,/检查并更新/);
     f.root.querySelector(".main").onclick({isTrusted:false});await f.settle();assert.equal(captures,0);
     f.root.querySelector(".main").onclick({isTrusted:true});await f.settle();assert.equal(captures,1);
     f.root.querySelector(".toggle").onclick({isTrusted:true});
@@ -103,6 +103,18 @@ test("an append retains its own attempt, final state and counters rather than th
       stats:{sourceBytes:100,uploadBytes:20},startedAt:4000,finishedAt:4000,diagnostic:null});
     assert.match(f.root.querySelector(".main").textContent,/追加已完成/);
     assert.equal(f.root.querySelector(".read-progress").hidden,true);
+  }finally{f.close();}
+});
+test("verified current opens Reader; a new suffix even after a partial save starts a real update",async()=>{
+  let captures=0;const f=await fixture({state:"current"},{capture:async()=>{captures++;}});
+  try{
+    assert.match(f.root.querySelector(".main").textContent,/前往 Reader/);
+    f.root.querySelector(".main").onclick({isTrusted:true});await f.settle();assert.equal(captures,0);
+    assert.equal(f.requests.at(-1).kind,"open-saved");
+    await f.update({state:"update",taskPhase:"done"});assert.match(f.root.querySelector(".main").textContent,/追加更新/);
+    assert.equal(f.root.querySelector(".read-progress").hidden,true);
+    f.root.querySelector(".main").onclick({isTrusted:true});await f.settle();assert.equal(captures,1);
+    await f.update({state:"changed-source"});assert.match(f.root.querySelector(".main").textContent,/核对更新/);
   }finally{f.close();}
 });
 test("different opaque display records and account removal cannot blend or retain another task's measurements",async()=>{

@@ -992,6 +992,16 @@
         (ReaderProgress.reviewPolicy(live,live.review).rebind||null)!==(rebind||null))throw Error("review-changed");
       return {row,live,snapshot,current};
     };
+    if(separate&&r.targets?.length&&(!j.approval||bound)){
+      const label=el("label",L("更新哪一份","Which saved copy to update"),"source-update-target"),select=el("select");
+      select.append(new Option(L("选择已存对话…","Choose saved conversation…"),""));
+      for(const t of r.targets)if(uuid(t.id))select.append(new Option(ReaderProgress.updateTargetLabel(t,zh),t.id));
+      label.append(select);actions.append(label);
+      button("target",r.partial?L("追加可用内容","Append available content"):L("追加更新","Append updates"),async()=>{
+        const t=r.targets.find(t=>t.id===select.value);if(!t){select.focus();return;}
+        await fresh();await command(key,"target",{target:t.id,proof:t.proof,receipt:r.receipt,accept_partial:r.partial,accept_share:r.live_share},actor);await renderTasks();
+      });
+    }
     if(!j.approval||bound)button("review",separate?L("另存一份","Save a separate copy"):r.partial?L("保存可用内容","Save available content"):
       r.live_share?L("追加到实时分享","Append to live share"):L("保存","Save"),async()=>{
       await fresh();await command(key,"check",{decision:{receipt:r.receipt,accept_partial:r.partial,accept_share:r.live_share,separate,...(rebind?{rebind}:{})}},actor);await renderTasks();
@@ -1001,8 +1011,8 @@
       await navigator.locks.request("reader-local-"+key,()=>navigator.locks.request("reader-batch-plan",()=>navigator.locks.request("reader-jobs",async()=>{
         const {row,live,snapshot,current}=await fresh();row.skipped=true;
         // Retain the server job, but never run a prior approval after Skip.
-        const disarm=!!(live.approval||live.approvedReview);
-        if(disarm)Object.assign(live,{approval:null,approvedReview:null,skipApproval:true});
+        const disarm=!!(live.approval||live.approvedReview||live.targetChoice);
+        if(disarm)Object.assign(live,{approval:null,approvedReview:null,targetChoice:null,skipApproval:true});
         await storage.set({...ReaderBatch.patchPlan(snapshot,current),...(disarm?{jobs:snapshot.jobs}:{})});
         if(plan?.id===id)plan=current;
       })));

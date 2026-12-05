@@ -1,0 +1,86 @@
+[
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\plugin-before-regressions.log",
+    "sha256": "7edec368f0a509a2293462edb7bcdb77b9eee8aa894856cd180f74efbb3133c5",
+    "finishedAt": "2026-12-05T06:05:33.984549+00:00",
+    "outcome": "old base: three new freshness regressions fail"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\single-header-before.log",
+    "sha256": "c7a2296281b8f2f4eb369abf49ad24009f45012cfc431dede9851676947fdb65",
+    "finishedAt": "2026-12-05T06:31:03.140528+00:00",
+    "outcome": "old base: actual single-chat header lacks durable approval; one failure"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\plugin-full1.log",
+    "sha256": "8789b8cfabdd18c9943c3671f39603cdbbfbc8cd4bc891daa737a654fd9303c0",
+    "finishedAt": "2026-12-05T06:03:53.956348+00:00",
+    "outcome": "two failures: capture provider mock missing new optional method; stale button-label expectation"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\plugin-after3.log",
+    "sha256": "48195019b07ac1069e55e1bf392063b206a36e6f9ab936cf416583776639391c",
+    "finishedAt": "2026-12-05T06:08:54.885390+00:00",
+    "outcome": "real source mutation retained stale progress; fixed without relaxing assertion"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\plugin-full2.log",
+    "sha256": "912f0cb8f290dbb9f41ae1c2335577971cbff1fe5018fea24c5fee40bbfc02dc",
+    "finishedAt": "2026-12-05T06:14:05.247153+00:00",
+    "outcome": "unchanged card performance gate failed at about 5.99 ms/card; threshold remains 5"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\plugin-full3.log",
+    "sha256": "fabed7bf3fb88d99b9c4f13fff604e989d1cfd1156aa7c623280dc592952bbe9",
+    "finishedAt": "2026-12-05T06:19:20.582469+00:00",
+    "outcome": "unchanged card performance gate failed at about 5.71 ms/card; threshold remains 5"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\ui.log",
+    "sha256": "5e338adc84c8d04e043a6cf48c246c2edaa3ca7202f5ae9c9d881636b3cd1014",
+    "finishedAt": "2026-12-05T06:12:55.858151+00:00",
+    "outcome": "ESM test dependency unresolved in independent worktree; reused installed dependencies via junction"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\ui2.log",
+    "sha256": "9aa30c65904f6033e28c515d226bfefc9003111785623ed4a8c23253786578ca",
+    "finishedAt": "2026-12-05T06:13:45.050280+00:00",
+    "outcome": "browser script waited for removed diagnosis label; corrected to Retry, kept timing/layout assertions"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\plugin-release.log",
+    "sha256": "12ebbb573f48e777910870112450a801b679fd29991ff6d80b219a852c6d8690",
+    "finishedAt": "2026-12-05T07:15:54.251839+00:00",
+    "outcome": "final business source: 634 total, 571 pass, 63 existing private-fixture skips, zero failure"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\panel-ui-closeout.log",
+    "sha256": "bdb3c4922cf63eb40d9de7d5733a98320c6581d6e5791f7eba2e479324a3a46c",
+    "finishedAt": "2026-12-05T07:24:10.636066+00:00",
+    "outcome": "actual isolated extension: all 36 layout/keyboard checks pass"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\ui-closeout.log",
+    "sha256": "9a3a909520c6dec7df707e44f77a84d6df378c6a7b6a9fbd14db56f7d3135516",
+    "finishedAt": "2026-12-05T07:24:19.138787+00:00",
+    "outcome": "four real Edge synthetic-source scenarios pass; reading width delta zero"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\cards-closeout.log",
+    "sha256": "9b6ec40fb96c550900276091ef7497f46e659eed5093c254c7ef588e90b578fe",
+    "finishedAt": "2026-12-05T07:24:23.542072+00:00",
+    "outcome": "13 real offscreen/ZIP checks pass; single/append/batch PNG retained, text-only has zero"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\package-candidate.log",
+    "sha256": "948c01fd50a8d6db2a4ce017ae7f5dd544743508387611bb0c6c89e1f6e5621d",
+    "finishedAt": "2026-12-05T07:16:12.120201+00:00",
+    "outcome": "first instance output collided with reference ZIP; refused overwrite; separate parent used"
+  },
+  {
+    "path": "E:\\chat-reader-temp\\source-update-1205\\package-closeout.log",
+    "sha256": "c3dccb6ff1e93418f95a27432c3b7a69a9b8b53cc04ce19e06172e59e271887c",
+    "finishedAt": "2026-12-05T07:28:07.356732+00:00",
+    "outcome": "independent rebuild: identical install ZIP digest, 68 files"
+  }
+]

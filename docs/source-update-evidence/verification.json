@@ -1,0 +1,107 @@
+{
+  "recordedAt": "2026-12-05T07:31:06.202788+00:00",
+  "timezone": "Asia/Shanghai",
+  "ci": {
+    "status": "not_run",
+    "runId": null
+  },
+  "production": {
+    "status": "unchanged_read_only_investigation",
+    "version": "v0.1.31",
+    "applicationCommit": "33ea2d2e0fb9aa056524a80c406e738b47bd8fb9",
+    "migrationHead": "20261130_0067"
+  },
+  "desktop": {
+    "status": "unchanged",
+    "version": "0.3.15"
+  },
+  "realChatGPT": "not_run_user_acceptance_required",
+  "baseCommit": "303f441acf75213d69a393805e7f7e2a84809cfc",
+  "branch": "codex/plugin-source-update-1205",
+  "changedInputsLfSha256": {
+    "reader/capture.js": "db4ed6b6a3bbdcc6a05a1551ee7e0ab02ffb9fb1e101d3ada2c911bafb408e34",
+    "reader/center.js": "20cc445cabea9a41e9f83dd368b357acac04b8654a32650db4d4eaa42e6e5467",
+    "reader/host.js": "15a6b87169ad60bb00d4fc2915d53807357676828969f9f2fcc009a3b11ffeb5",
+    "reader/panel-jobs.js": "a49f6a7aa25c70932f9c46c17d4da247c5c2038f85e3dea2df0624cd75cb5002",
+    "reader/panel.css": "09b825edc57ee5524585c1b49895fa6517017aa5aa36223eee7d2ee7b3ac7474",
+    "reader/progress.js": "a413ab6cbfab9ed6e82e13f59dd56e3db889055db5998c626d5d44b6b4d1993f",
+    "reader/source-actions.js": "aae950c7143889cb403de6f0abf1d68b9a9b79876f417ffe35d0b6619506dedc",
+    "reader/source-control.js": "824ea1f047c79f6fa61af5c9dbab9f9e7f620b5c6716a7361c7ad7792e1a24be",
+    "reader/source-file.js": "df1fca58fe15e86756a94cd1d6cb2de72df860522f606aada8a7a339f5a5e585",
+    "reader/transfer-state.js": "5b0e2f4f1f14990dd0cd20781b1704579bcc9fd9e376e8ee60bb26b1ec9ff49e",
+    "scripts/package-reader.cjs": "61d6bd34a2f2814bb3103d23c36cb2ca13b67a1f96ad5bc92875678da550ff9c",
+    "scripts/reader-progress-check.cjs": "bbcf8ef8ed13f5231d853abdfb7114bd416643ee2188068b76bab351ba8e3a86",
+    "scripts/reader-settings-layout-check.cjs": "185c0edd3bcaeff624745c11c3976ec88ec4325db3703b4ebead6ecccba01b53",
+    "tests/reader-distribution.test.cjs": "c4e9a70bc3e26411bdf1e684232d7107b1f78a2dc8190c63771ab7b288d51f80",
+    "tests/reader-excerpt-capture.test.cjs": "606540563fe9441be4ab3bb0df7e847a7bc905386c1969e461e6d8a068086fff",
+    "tests/reader-host-progress.test.cjs": "07d2d16871a6d67ed3caeb4b9f4541c9ce262944cab8b31eb668286f6c6207bc",
+    "tests/reader-source-freshness.test.cjs": "8e797567db01f0ffe9781b39bc42bd8c18714823937c51ffcb38c6f9e335af85",
+    "tests/reader-source-memory.test.cjs": "69313a3cc34df2f72f0f6191592625575970dd24d52c3033f7083990f4b33d24",
+    "tests/reader-source-progress.test.cjs": "3eae87a5a289d20883349eb8d512ec27b1e802c5600bc58ba2eb8c3c4038b3c2",
+    "tests/reader-surface-package.test.cjs": "9a6b517e72a458084a92564dd1f49ae89296b5c9f9268f2e2e8f7289f388548a",
+    "tests/reader-transfer.test.cjs": "3dc0a24a938df58aacb9b088cecd916d934e453ded77d7ab59e24a6af43bf685"
+  },
+  "runtime": {
+    "node": "24.22.3",
+    "edge": "158.0.4370.45",
+    "chrome": "158.0.8127.37"
+  },
+  "automated": {
+    "command": "node --test --test-force-exit <all tests/*.test.cjs, Windows-expanded absolute file list>",
+    "exitCode": 0,
+    "total": 634,
+    "passed": 571,
+    "failed": 0,
+    "skipped": 63,
+    "durationMs": 26557.0122,
+    "skipReason": "pre-existing unavailable private fixtures; no new skips",
+    "log": "plugin-tests.log"
+  },
+  "browser": [
+    {
+      "command": "node scripts/reader-progress-check.cjs E:\\chat-reader-temp\\source-update-1205\\ui",
+      "exitCode": 0,
+      "report": "source-ui.json",
+      "boundary": "synthetic source and runtime; actual Edge"
+    },
+    {
+      "command": "node scripts/reader-settings-layout-check.cjs",
+      "exitCode": 0,
+      "report": "layout.json",
+      "boundary": "actual unpacked extension with synthetic local HTTP/accounts"
+    },
+    {
+      "command": "node scripts/reader-offscreen-cards-check.cjs",
+      "exitCode": 0,
+      "report": "cards.json",
+      "boundary": "actual Chrome offscreen/OPFS and synthetic upload receipt, not production committed"
+    }
+  ],
+  "visualReview": [
+    "update-375-light.png",
+    "current-375-dark.png",
+    "choose-target-375-light.png"
+  ],
+  "package": {
+    "version": "0.3.16",
+    "origin": "https://chat.king.2bd.net",
+    "extensionId": "gihbiofiiflkckcmomddkkjkoifkddfi",
+    "files": 68,
+    "path": "E:\\chat-reader-temp\\source-update-1205\\distribution-closeout\\chat-reader-0.3.16.zip",
+    "sha256": "68e6e08f8226d56945851e6b1a5a27db1a19bf473b3b79756c0e7c222747d217",
+    "kind": "local_candidate_not_CI_artifact",
+    "permissionsAndIdUnchanged": true,
+    "referenceOriginSha256": "57cd8b1baa05fc04de1ed763102333878b45ef95faa8ea7cc05631f04a0b4157",
+    "independentRebuildIdentical": true,
+    "readBack": "package-files.json"
+  },
+  "failuresAndRetries": "retained-attempts.json",
+  "limits": [
+    "Unknown/legacy source snapshot cannot certify latest; it remains Check for updates.",
+    "Missing source scope permits continuing this immutable document-authorized upload, not future recapture or freshness claims.",
+    "Full package is still checked before appending only the tail; not network-delta optimization.",
+    "API and worker must ship together before enabling candidate-target recovery; desktop alone is insufficient.",
+    "Actual logged-in ChatGPT + production committed receipt not exercised.",
+    "Local card performance gate had two retained failures before later unchanged-threshold passes; no guarantee inferred for production latency."
+  ]
+}

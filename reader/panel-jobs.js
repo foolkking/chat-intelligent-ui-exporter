@@ -86,6 +86,16 @@ function taskBox(j){
     const v=j.review,policy=ReaderProgress.reviewPolicy(j,v),separate=v.action==="conflict"&&!policy.rebind;
     const reasons=ReaderProgress.reviewReasons(j,zh);if(reasons.length)body.append(node("p","",reasons.join(" · ")));
     if(v.conversation_id)body.append(link(L("查看原件","View original"),v.conversation_id));
+    if(separate&&v.targets?.length&&(!j.approval||policy.bound)){
+      const label=node("label","source-update-target",L("更新哪一份","Which saved copy to update")),select=node("select");
+      select.append(new Option(L("选择已存对话…","Choose saved conversation…"),""));
+      for(const t of v.targets)if(uuid(t.id))select.append(new Option(ReaderProgress.updateTargetLabel(t,zh),t.id));
+      label.append(select);body.append(label);
+      const update=btn(v.partial?L("追加可用内容","Append available content"):L("追加更新","Append updates"),()=>{
+        const t=v.targets.find(t=>t.id===select.value);if(!t)return;
+        return cmd({op:"target",key:j.key,target:t.id,proof:t.proof,receipt:v.receipt,accept_partial:v.partial,accept_share:v.live_share});
+      });update.disabled=true;select.onchange=()=>{update.disabled=!select.value;};body.append(update);
+    }
     if(!j.approval||policy.bound)body.append(btn(separate?L("另存一份","Save separate copy"):v.partial?L("保存可用内容","Save available content"):L("确认保存","Confirm save"),
       ()=>cmd({op:"check",key:j.key,decision:{...policy.decision,accept_partial:v.partial,accept_share:v.live_share,separate}})));
   }else if(["storage-full","capture-interrupted","upload-rejected","capture-limit","attention","cancelled"].includes(j.phase)&&!["retry","manual-resume"].includes(j.recoveryAction)){

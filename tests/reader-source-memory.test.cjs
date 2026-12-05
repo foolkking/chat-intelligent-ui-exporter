@@ -13,13 +13,13 @@ async function fixture(){
     chrome:{storage:{local:store(local),session:store(session)},runtime:{onConnect:{addListener(){}}},
       tabs:{onActivated:{addListener(){}}}}});
   vm.runInContext(fs.readFileSync(path.join(dir,"client.js"),"utf8"),c);await c.ReaderClient.trust;
-  let found=cid;
+  let found=cid,details=null;
   c.ReaderClient.request=async(_d,p,opts)=>{calls.push({p,opts});return {json:async()=>p==="capabilities"?
-    {protocol:1,import_profile:"reader-chat-v1",capture:true,resumable_capture:true,source_lookup:true,selective_append:true}:
-    p==="sources/status"?{conversation_id:found}:[]};};
+    {protocol:1,import_profile:"reader-chat-v1",capture:true,resumable_capture:true,source_lookup:true,selective_append:true,...(details?{source_details:true}:{})}:
+    p==="sources/status"?{conversation_id:found,...details}:[]};};
   vm.runInContext(fs.readFileSync(path.join(dir,"source-actions.js"),"utf8"),c);
   const invoke=(kind,id="synthetic-source")=>c.ReaderSourceAction({kind},{tab:{id:1},documentId:"synthetic-document"},"/c/"+id,async()=>{});
-  return {c,device,local,session,calls,writes,invoke,setFound:value=>{found=value;}};
+  return {c,device,local,session,calls,writes,invoke,setFound:value=>{found=value;},setDetails:value=>{details=value;}};
 }
 test("reading a source never remembers it; explicit update remembers only its account-scoped hash and revalidates the current binding",async()=>{
   const f=await fixture();
@@ -67,4 +67,14 @@ test("an update does not depend on the availability of an unrelated default proj
   assert.equal(f.calls.some(r=>r.p==="projects"),false);
   assert.equal(f.session["ticket:"+result.ticket].project,null);
   assert.equal(f.local.destination.project,"00000000-0000-4000-8000-000000000002");
+});
+test("an orphan is automatic only when there is exactly one matching record, not just one eligible copy",async()=>{
+  for(const matches of [1,2]){
+    const f=await fixture(),target={id:cid,proof:"a".repeat(64)};f.setFound(null);f.setDetails({matches,targets:[target]});
+    const start=await f.invoke("start");assert(start.ticket);
+    const t=f.session["ticket:"+start.ticket];
+    assert.equal(t.project,null);assert.equal(t.existing,null);
+    assert.deepEqual(t.recoverTarget,matches===1?target:null);
+    assert(!f.calls.some(c=>/target|commit/.test(c.p)));
+  }
 });

@@ -168,6 +168,7 @@ globalThis.ReaderSourceFile = (() => {
     // only aliases on the validated branch; keep row IDs and wire paths intact.
     const identities=new Set([...branch,...ids]);
     return {title:h.title||"ChatGPT",branch:last,source:"conversation-tree",ids,identities,rows,row,warnings,indexRows,rawMessage,cost,
+      sourceEdge:id=>{const key=byMessage.get(id);return [key,nodes.get(key)?.parent??null];},
       messageOrder:()=>new Map([...byMessage].flatMap(([id,key],i)=>[[id,i],[key,i]]))};
   }
   // The fork owns source selection and requests. These callbacks only consume each authorized response.
@@ -229,5 +230,29 @@ globalThis.ReaderSourceFile = (() => {
       }
     };
   }
-  return {entries,header,tree,conversation,fileReader};
+  async function fingerprint(data,scope,prefixAt=0,check=()=>{}){
+    if(data.source!=="conversation-tree"||!data.sourceEdge||!data.rawMessage||!/^[a-f0-9]{64}$/.test(scope||""))return null;
+    const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("");
+    // Match the pagination adapter's two documented non-semantic fields only.
+    // Unknown metadata, visibility, tool content and branch edges remain evidence.
+    function stable(v,level=0){
+      if(!v||typeof v!=="object")return v;
+      if(Array.isArray(v))return v.map(x=>stable(x));
+      const out={};for(const k of Object.keys(v).sort()){
+        if(level===1&&k==="update_time"&&(v[k]==null||Number.isFinite(v[k]))||level===2&&k==="request_id"&&(v[k]==null||typeof v[k]==="string"))continue;
+        const value=stable(v[k],level===1&&k==="metadata"?2:0);
+        if(level===1&&k==="metadata"&&(value==null||typeof value==="object"&&!Array.isArray(value)&&!Object.keys(value).length))continue;
+        Object.defineProperty(out,k,{value,enumerable:true});
+      }return out;
+    }
+    const order=data.messageOrder();let digest=await hash("Reader raw source v1\0"+scope),prefix=null,count=0,deadline=performance.now()+8;
+    for(const id of [...data.ids].sort((a,b)=>order.get(a)-order.get(b))){
+      check();const raw=await data.rawMessage(id);if(!raw)return null;
+      digest=await hash(digest+JSON.stringify([data.sourceEdge(id),stable(raw,1)]));count++;
+      if(count===prefixAt)prefix=digest;
+      if(performance.now()>deadline){await (globalThis.scheduler?.yield?.()??new Promise(r=>setTimeout(r,0)));deadline=performance.now()+8;}
+    }
+    check();return {version:1,scope,count,digest,prefix};
+  }
+  return {entries,header,tree,conversation,fileReader,fingerprint};
 })();

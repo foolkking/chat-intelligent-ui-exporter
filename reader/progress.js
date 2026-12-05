@@ -201,6 +201,24 @@ globalThis.ReaderProgress = (() => {
   }
   // A preview is evidence, never user consent. The click is tied to the
   // specific received package (request key), device, selection and destination.
+  function captureApproval(t,m){
+    const hex=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+    if(t.batch||t.replacementOf||t.mode!=="save"||m.lineage!=="tree"||!hex(t.sourceKey)||!t.user)return null;
+    // A verified browser document can authorize continuing THIS immutable upload,
+    // even when ChatGPT omits workspace identity. It cannot attest freshness or
+    // authorize a future recapture/account guess (those still require intent).
+    const scope=hex(m.scope)&&hex(m.branch)?m.scope:typeof t.doc==="string"&&t.doc?"capture-document:"+t.doc:null;
+    if(!scope)return null;
+    return {version:1,device:t.device,user:t.user,scope,key:t.attempt,sourceKey:t.sourceKey,
+      project:t.project,existing:t.existing,textOnly:t.textOnly,rebind:t.rebind||null,generation:t.generation||null,
+      recoverTarget:t.recoverTarget||null};
+  }
+  function sourceSnapshotValid(s){return !!s&&s.version===1&&Number.isSafeInteger(s.count)&&s.count>0&&
+    [s.scope,s.digest].every(v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v));}
+  function updateTargetLabel(t,zh){
+    const at=t.saved_at&&new Date(t.saved_at),date=at&&Number.isFinite(at.getTime())?at.toLocaleString():null;
+    return [date,`${t.messages} ${zh?"条消息":"messages"}`,t.title].filter(Boolean).join(" · ");
+  }
   function reviewPolicy(j,r){
     const a=j.approval,hex=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
     const id=v=>typeof v==="string"&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(v);
@@ -240,6 +258,7 @@ globalThis.ReaderProgress = (() => {
       other_source_record:L("还有同来源资料，无法确定原件","Other records match this source"),
       target_unavailable:L("原件已不可用","The original is unavailable"),
       target_changed:L("Reader 原文已更改","The saved original was edited"),
+      update_target_changed:L("所选原件已改变，请重新选择","The chosen original changed; choose again"),
       source_changed:L("来源分支或正文已更改","The source branch or text changed"),
     })[r.reason]||L("来源与原件不一致","The source does not match the original"));
     if(j.approval&&(!bound||["append","unchanged"].includes(r.action)&&r.conversation_id!==j.approval.existing||
@@ -282,5 +301,5 @@ globalThis.ReaderProgress = (() => {
     return !job||signature(job)!==signature({...job,...patch})?now:job.changedAt||job.settledAt||job.finishedAt||job.startedAt||0;
   }
   return {stateTime,snapshot, describe, throttle, accumulate, diagnostic, sourceDiagnostic, sourceReason, scheduledCheck, failure, appendReceipt,
-    serverUnits,batchText,holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob,reviewPolicy,reviewReasons,contentWarnings};
+    serverUnits,batchText,holdsSource,watchReceipt,recoveryAction,canRecapture,size,currentText,sourceKey,effectiveJob,captureApproval,sourceSnapshotValid,updateTargetLabel,reviewPolicy,reviewReasons,contentWarnings};
 })();

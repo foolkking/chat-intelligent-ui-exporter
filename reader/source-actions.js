@@ -76,6 +76,7 @@ async function act(m,s,path,host){
     return result?.ok?{ok:true}:{error:"unavailable"};
   }
   if(m.kind==="source-state"){
+    let probe=null;
     if(j?.mode==="append"&&saveUuid(j.iid)){
       // Returning from Web confirmation must reflect the real receipt, not
       // forever retain the inactive "append-ready" upload record. This is
@@ -88,9 +89,25 @@ async function act(m,s,path,host){
       state=sourceDisplay(j,m.attempt);
     }else if(j?.phase==="done"&&saveUuid(j.iid)){
       // This is a known *Reader receipt*, not a disclosure of passive browsing history.
-      const rec=await api("imports/"+j.iid);
+      let rec;
+      try{rec=await api("imports/"+j.iid);}catch(error){if(![404,410].includes(error.status))throw error;}
       if(!await stillHere(s,path,device.id))return {error:"changed"};
-      if(rec.status!=="committed"||!saveUuid(rec.conversation_id))return {state:"save",progressKey:null};
+      const accessible=rec?.status==="committed"&&saveUuid(rec.conversation_id);
+      if(!accessible)state="save";
+      const caps=await api("capabilities");
+      if(caps.source_details){
+        const found=await api("sources/status",ReaderClient.json("POST",{source_id:id,source_details:true}));
+        if(!await stillHere(s,path,device.id))return {error:"changed"};
+        const saved=j.sourceSnapshot,current=m.snapshot;
+        state=found.conversation_id||found.targets?.length?"previous":found.matches>0?"changed-source":"save";
+        if(accessible&&found.conversation_id===rec.conversation_id&&found.intact&&rec.source_digest&&rec.source_digest===found.source_digest&&ReaderProgress.sourceSnapshotValid(saved)){
+          if(!ReaderProgress.sourceSnapshotValid(current))probe={count:saved.count};
+          else if(current.scope!==saved.scope)state="changed-source";
+          else if(current.digest===saved.digest&&current.count===saved.count)
+            state=j.scopeComplete===true&&j.intent?.textOnly===true||rec.result?.completeness==="complete"&&!j.partial&&!Object.values(j.losses||{}).some(Number)?"current":"partial";
+          else state=current.count>saved.count&&current.prefix===saved.digest?"update":"changed-source";
+        }else if(accessible&&found.conversation_id&&(!found.intact||found.conversation_id!==rec.conversation_id))state="changed-source";
+      }
     }else if(!j&&(sourceLookupDevice===device.id||await ReaderClient.rememberedSource(device,id))){
       // Visiting a source is not consent to report its ID. Unknown local
       // receipts are checked only for an explicitly submitted source or a
@@ -112,7 +129,7 @@ async function act(m,s,path,host){
     // receipt IDs, device IDs or an actionable transfer key to the source page.
     const progressKey=j?await sourceKey("display\0"+device.id+"\0"+j.key):null;
     if(!await stillHere(s,path,device.id))return {error:"changed"};
-    return {state,progressKey,name:dest?.showName?ReaderRoutes.projectName(dest.name,dest.project).slice(0,120):"",canSave:!!dest,
+    return {state,progressKey,...(probe?{probe}:{}),name:dest?.showName?ReaderRoutes.projectName(dest.name,dest.project).slice(0,120):"",canSave:!!dest,
       ...(["restart","cancelled"].includes(state)&&(!j?.intent||!dest||j.intent.project!==(dest.project||null)||j.intent.textOnly!==!!dest.textOnly)?{chooseTarget:true}:{}),
       ...(j&&!j.batch&&ReaderProgress.canRecapture(j)?{autoAvailable:true}:{}),...(j?.mode==="append"&&state==="cancelled"?{appendCancelled:true}:{}),
       ...(j?{step:ReaderProgress.snapshot(j.step),stats:ReaderProgress.accumulate(null,j.stats),
@@ -170,17 +187,18 @@ async function act(m,s,path,host){
     // An explicit save/update may discover an existing source without a global
     // browsing opt-in. Existing conversations keep their original project; a
     // stale default project must not prevent an otherwise valid update.
-    let existing=false,existingId;
+    let existing=false,existingId=null,sourceDetails=null;
     if(c.source_lookup===true){
-      const found=await api("sources/status",ReaderClient.json("POST",{source_id:id}));
+      const found=await api("sources/status",ReaderClient.json("POST",{source_id:id,...(c.source_details?{source_details:true,binding_details:true}:{})}));
       if(!await stillHere(s,path,device.id))return {error:"changed"};
       if(!found||!Object.hasOwn(found,"conversation_id")||found.conversation_id!==null&&!saveUuid(found.conversation_id))return {error:"unavailable"};
       existing=saveUuid(found.conversation_id);existingId=found.conversation_id;
+      if(c.source_details)sourceDetails=found;
     }
     const original=automatic?job.intent:null;
     if(original&&(original.user!==device.user||original.existing!==existingId))return {state:"restart"};
-    if(!excerpt&&!existing&&!dest&&!original)return {state:"destination"};
-    const project=excerpt||existing?null:original?original.project:dest.project||null;
+    if(!excerpt&&!existing&&!dest&&!original&&!sourceDetails?.matches)return {state:"destination"};
+    const project=excerpt||existing?null:original?original.project:dest?.project||null;
     const textOnly=!excerpt&&(original?original.textOnly:!!dest?.textOnly);
     if(project&&!(await api("projects")).some(p=>p.id===project&&!p.default)){
       if(!original)await chrome.storage.local.remove("destination");return {state:"destination"};
@@ -204,6 +222,8 @@ async function act(m,s,path,host){
     }
     await chrome.storage.session.set({["ticket:"+ticket]:{tab:s.tab.id,doc:s.documentId,path,device:device.id,
       project,mode:excerpt?"append":"save",sourceKey:key,attempt,expires:Date.now()+30000,user:device.user,textOnly,existing:existingId,
+      ...(!excerpt&&sourceDetails?{rebind:sourceDetails.rebind,generation:sourceDetails.cleared_generation,
+        recoverTarget:sourceDetails.matches===1&&sourceDetails.targets?.length===1?sourceDetails.targets[0]:null}:{}),
       ...(automatic?{replacementOf:job.key,expected:original}:{}),
       extendedSelection:excerpt&&c.selective_append_ranges===true}});
     return {ticket,attempt,textOnly,...(automatic?{verifyOwner:true}:{}),...(excerpt?{extendedSelection:c.selective_append_ranges===true}:{})};

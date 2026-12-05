@@ -17,7 +17,7 @@ async function fixture({count=1001,extended=true,picks,excerpt=true,warnings=[],
     document:{querySelector:()=>null,documentElement:{}},MutationObserver:class{observe(){}disconnect(){}},
     addEventListener(){},removeEventListener(){},fetch(){throw Error("No network expected");},
     ChatExportI18n:{setLocale(){}},FastTextExporter:{loadConversation:async()=>data},
-    ReaderSourceFile:{conversation:(_id,_leaf,_check,report)=>{
+    ReaderSourceFile:{fingerprint:async()=>null,conversation:(_id,_leaf,_check,report)=>{
       if(readFailure){report({stage:"index",done:1});report({stage:"index",done:19,sourceBytes:97,sourcePages:2});
         throw Object.assign(Error("private source text"),{code:readFailure});}
       return {}; }},ReaderVisible:m=>({body:m.md}),

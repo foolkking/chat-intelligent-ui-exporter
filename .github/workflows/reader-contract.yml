@@ -17,6 +17,17 @@ jobs:
         with: {node-version: '24'}
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Verify every existing navigation case completes
+        run: |
+          node --test --test-timeout=30000 --test-reporter=tap tests/reader-navigation-jump.test.cjs | tee "$RUNNER_TEMP/navigation-tests.tap"
+          node scripts/verify-reader-navigation-tests.cjs "$RUNNER_TEMP/navigation-tests.tap"
+      - name: Retain navigation execution evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reader-navigation-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/navigation-tests.tap
+          if-no-files-found: warn
       - name: Normal-isolation offscreen cards and uploaded ZIP regression
         env:
           TEMP: ${{ runner.temp }}

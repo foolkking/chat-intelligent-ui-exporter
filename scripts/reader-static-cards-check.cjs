@@ -2,6 +2,7 @@
 const fs=require("node:fs"),path=require("node:path"),cp=require("node:child_process"),assert=require("node:assert/strict");
 const {createHash}=require("node:crypto"),{unzipSync}=require("../reader/vendor/fflate-0.8.3.js");
 const temp=process.env.TEMP;
+process.env.PUPPETEER_TEST_EXPERIMENTAL_CHROME_FEATURES='true';
 assert.match(temp||"",/^E:\\chat-reader-temp\\|^C:\\Users\\86182\\Desktop\\wkkk\\/i);
 const repo=path.resolve(process.env.READER_STATIC_BASELINE||path.join(__dirname,".."));
 const out=fs.mkdtempSync(path.join(temp,process.env.READER_STATIC_BASELINE?"static-before-":"static-after-"));
@@ -27,7 +28,7 @@ let browser,probeServer,probeRequests=0;
  const {default:puppeteer}=await import(require("node:url").pathToFileURL(require.resolve("puppeteer-core")));
  browser=await puppeteer.launch({executablePath:process.env.READER_BROWSER||"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
    headless:true,pipe:true,userDataDir:path.join(out,"profile"),ignoreDefaultArgs:["--disable-extensions"],
-   args:["--disable-extensions-except="+build,"--load-extension="+build,"--no-first-run","--disable-background-networking"]});
+   args:["--disable-extensions-except="+build,"--load-extension="+build,"--no-first-run","--disable-background-networking","--enable-features=IsolateSandboxedIframes"]});
  report.browser=await browser.version();
  const worker=await browser.waitForTarget(t=>t.type()==="service_worker");
  const page=await browser.newPage();page.on("pageerror",e=>report.errors.push(e.message));

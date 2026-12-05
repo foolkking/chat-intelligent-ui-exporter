@@ -1,5 +1,11 @@
 # Reader 0.3.14 — Markdown ZIP cards and visible save stages
 
+> Subsequent real-source regression found these Chromium runs disabled
+> `IsolateSandboxedIframes` through Puppeteer defaults. They did not certify
+> normal Chrome offscreen rendering. Keep this historical evidence; the failure,
+> corrected boundary and explicit-isolation gate are recorded in
+> [the 0.3.15 follow-up](reader-offscreen-cards-2026-12-05.md).
+
 ## Scope and pins
 
 - Reader plugin base: `4a90e545d6e4e0825de656f803c0c99a8d42cb02` (desktop 0.3.13).

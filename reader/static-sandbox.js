@@ -91,7 +91,22 @@
     }
     return {block:{...block,content:doc.documentElement.outerHTML},missing};
   }
-  async function snapshot(dil,textOnly,images,publish,progress){
+  function appMarkup(block){
+    // Retain the original page's html/body classes, inline styles and selectors
+    // when moving static AppBlock content into the script-disabled layout frame.
+    const doc=new DOMParser().parseFromString(render.standaloneHtml(block),"text/html");
+    const outer=doc.createElement("div"),body=doc.createElement("div"),style=doc.createElement("style");
+    for(const [source,dest,cls] of [[doc.documentElement,outer,"ab-html"],[doc.body,body,"ab-body"]]){
+      for(const attr of [...source.attributes])dest.setAttribute(attr.name,attr.value);
+      dest.classList.add(cls);
+    }
+    style.textContent=[...doc.querySelectorAll("style")].map(s=>s.textContent).join("\n")
+      .replace(/(^|[\s,}])html(?=[\s,{.:#[])/g,"$1.ab-html").replace(/(^|[\s,}])body(?=[\s,{.:#[])/g,"$1.ab-body");
+    doc.querySelectorAll("style").forEach(s=>s.remove());
+    body.append(...doc.body.childNodes);outer.append(style,body);
+    return outer.outerHTML;
+  }
+  async function snapshot(dil,textOnly,images,publish,progress,raster){
     const blocks=render.appBlocks(dil,dil.contentReferences);
     progress({stage:"card-text"});
     const evaluated=await evaluate(dil);
@@ -125,7 +140,10 @@
         // three times. Reuse the same tree: never replace a good frame with one
         // from a different execution/state, and keep every finished segment.
         for(let attempt=0;attempt<3;attempt++){
-          try{Object.assign(part,await render.snapshotPng(safe.tree,document,{maxPixels:24000000}));break;}
+          try{
+            const shot=await raster({kind:"card",html:`<style>${render.CARD_CSS}</style><div class="dil-root">${render.toHtml(safe.tree,{cardSnapshot:true})}</div>`});
+            Object.assign(part,shot);part.missing||=shot.incomplete;break;
+          }
           catch{if(attempt===2)part.missing=true;else await new Promise(r=>setTimeout(r,100));}
         }
       }
@@ -153,7 +171,7 @@
       if(!textOnly)progress({stage:"card-render",done,total});
       if(textOnly){part.md="[Interactive app: "+String(block.title).replace(/[\r\n]/g," ")+"]";part.missing=true;}
       else try{
-        const safe=staticApp(block),shot=await render.appBlockPreview(safe.block,document,{staticOnly:true});Object.assign(part,shot);
+        const safe=staticApp(block),shot=await raster({kind:"app",html:appMarkup(safe.block)});Object.assign(part,shot);
         part.md=shot.text||"";part.missing=!!(safe.missing||shot.cropped||shot.incomplete);
       }catch{part.missing=true;}
       missing||=part.missing;publish(part);
@@ -164,15 +182,24 @@
   let used=false;
   addEventListener("message",async e=>{
     if(used||e.source!==parent||e.data?.type!=="reader-static"||!e.ports?.[0])return;
-    used=true;const port=e.ports[0];
+    used=true;const port=e.ports[0];let sequence=0,pending=null;
+    port.onmessage=({data})=>{
+      if(!pending||data?.rastered!==pending.id)return;
+      const {resolve,reject}=pending;pending=null;
+      data.failed?reject(Error("Static preview unavailable")):resolve(data.shot);
+    };
+    const raster=packet=>new Promise((resolve,reject)=>{
+      const id=++sequence;pending={id,resolve,reject};port.postMessage({raster:{id,...packet}});
+    });
     try{
       const result=await snapshot({...e.data.dil,fallbackMarkdown:typeof e.data.fallbackMarkdown==="string"?e.data.fallbackMarkdown:""},!!e.data.textOnly,e.data.images||{},p=>{
         // Completed segments extend the wait budget; an unusually long answer
         // isn't rejected merely for containing many individually healthy cards.
-        // Only static text/PNGs cross the private port, never trees or programs.
+        // Programs stay in this opaque sandbox. Only inert markup for layout,
+        // text and PNGs cross the private port; no source-authored JS executes.
         const part={kind:p.kind,md:p.md,missing:!!p.missing,...(p.png?{png:p.png}:{})};
         port.postMessage({part},p.png?[p.png]:[]);
-      },progress=>port.postMessage({progress}));
+      },progress=>port.postMessage({progress}),raster);
       port.postMessage({done:true,missing:result.missing});
     }catch{port.postMessage({done:true,missing:true});}
     finally{port.close();}

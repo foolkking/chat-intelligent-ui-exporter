@@ -6,13 +6,13 @@ globalThis.ReaderStatic=(()=>{
   function request(dil,{textOnly=false,fallbackMarkdown="",images={},signal,check=()=>{},progress=()=>{},timeout=15000}={}){
     check();signal?.throwIfAborted();
     return new Promise((resolve,reject)=>{
-      const frame=document.createElement("iframe"),channel=new MessageChannel();
-      const parts=[];let ended=false,loaded=false,timer;
+      const frame=document.createElement("iframe"),channel=new MessageChannel(),rasterAbort=new AbortController();
+      const parts=[];let ended=false,loaded=false,timer,drawing=false;
       frame.dataset.readerStatic="";frame.tabIndex=-1;frame.setAttribute("aria-hidden","true");
       frame.style.cssText="position:fixed;left:0;top:0;width:760px;height:600px;border:0;opacity:0;pointer-events:none;z-index:-1";
       const finish=(error,value)=>{
         if(ended)return;ended=true;clearTimeout(timer);clearInterval(clock);
-        signal?.removeEventListener("abort",cancel);channel.port1.close();channel.port2.close();frame.remove();
+        rasterAbort.abort();signal?.removeEventListener("abort",cancel);channel.port1.close();channel.port2.close();frame.remove();
         error?reject(error):resolve(value);
       };
       const cancel=()=>finish(signal?.reason||aborted());
@@ -23,6 +23,15 @@ globalThis.ReaderStatic=(()=>{
       signal?.addEventListener("abort",cancel,{once:true});
       channel.port1.onmessage=event=>{
         const value=event.data;
+        if(value?.raster){
+          if(drawing||!Number.isSafeInteger(value.raster.id)||value.raster.id<1){finish(failure());return;}
+          drawing=true;
+          const id=value.raster.id;
+          Promise.resolve().then(()=>ReaderStaticRaster.draw(value.raster,{signal:rasterAbort.signal,check})).then(shot=>{
+            if(!ended)channel.port1.postMessage({rastered:id,shot},[shot.png]);
+          },()=>{if(!ended)channel.port1.postMessage({rastered:id,failed:true});}).finally(()=>{drawing=false;});
+          return;
+        }
         if(value?.progress){try{progress(value.progress);}catch(e){finish(e);}return;}
         if(value?.part){
           parts.push(value.part);deadline();return;

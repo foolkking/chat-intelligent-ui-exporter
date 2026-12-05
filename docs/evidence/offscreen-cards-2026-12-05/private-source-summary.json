@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-05T02:14:23.280Z",
+  "sourceMessages": 2963,
+  "dilMessages": 146,
+  "cardPngs": 246,
+  "expectedCardPngs": 246,
+  "failedPreviews": 0,
+  "retainedPartialReplies": 6,
+  "partialRowsSameAsWorkingReference": true,
+  "privateContentRecorded": false,
+  "oldNormalIsolation": {
+    "pngs": 0,
+    "expected": 71
+  },
+  "oldVisibleIframe": {
+    "pngs": 0,
+    "expected": 2
+  },
+  "boundary": "Local in-memory real-source replay; not personal ChatGPT or production committed"
+}

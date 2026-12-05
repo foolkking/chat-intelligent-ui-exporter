@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_pro
 const {cases,conversation}=require('../tests/support/reader-card-cases.cjs');
 const {unzipSync}=require('../reader/vendor/fflate-0.8.3.js');
 const temp=process.env.TEMP;
+process.env.PUPPETEER_TEST_EXPERIMENTAL_CHROME_FEATURES='true';
 assert.match(temp||'',/^E:\\chat-reader-temp\\|^C:\\Users\\86182\\Desktop\\wkkk\\/i);
 const upstream=process.env.READER_STATIC_UPSTREAM;
 assert(upstream,'Pin READER_STATIC_UPSTREAM to the inspected source');
@@ -18,7 +19,7 @@ let browser;
   const {default:puppeteer}=await import(require('node:url').pathToFileURL(require.resolve('puppeteer-core')));
   browser=await puppeteer.launch({executablePath:process.env.READER_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     headless:true,pipe:true,userDataDir:path.join(out,'profile'),ignoreDefaultArgs:['--disable-extensions'],
-    args:['--disable-extensions-except='+build,'--load-extension='+build,'--no-first-run','--disable-background-networking']});
+    args:['--disable-extensions-except='+build,'--load-extension='+build,'--no-first-run','--disable-background-networking','--enable-features=IsolateSandboxedIframes']});
   report.browser=await browser.version();
   const worker=await browser.waitForTarget(t=>t.type()==='service_worker');
   const page=await browser.newPage();await page.goto(worker.url().replace(/background\.js$/,'center.html'));

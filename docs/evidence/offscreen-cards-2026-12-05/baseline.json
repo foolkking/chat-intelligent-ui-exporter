@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-05T02:13:40.390Z",
+  "checks": [
+    {
+      "name": "normal sandbox iframe isolation is enabled, not bypassed",
+      "pass": true
+    },
+    {
+      "name": "real offscreen capture creates a PNG with normal isolation",
+      "pass": false
+    }
+  ],
+  "errors": [
+    "AssertionError [ERR_ASSERTION]: real offscreen capture creates a PNG with normal isolation\n    at check (E:\\chat-reader-temp\\card-reader-missing-1205\\plugin\\scripts\\reader-offscreen-cards-check.cjs:12:66)\n    at E:\\chat-reader-temp\\card-reader-missing-1205\\plugin\\scripts\\reader-offscreen-cards-check.cjs:61:3"
+  ],
+  "hostDebugger": false,
+  "boundary": "Synthetic unpacked extension and real offscreen raster/OPFS; local upload-wire test receipts, not personal ChatGPT acceptance or production committed",
+  "browser": "Chrome/158.0.8127.37",
+  "featureArgs": [
+    "--disable-features=Translate,AcceptCHFrame,MediaRouter,OptimizationHints,WebUIReloadButton,WebUIOmniboxPopup,WebUIOmniboxAimPopup",
+    "--enable-features=PdfOopif,IsolateSandboxedIframes"
+  ]
+}

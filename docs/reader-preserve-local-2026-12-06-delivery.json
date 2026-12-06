@@ -1,0 +1,234 @@
+{
+  "recordedAt": "2026-12-06T12:30:16.196277+08:00",
+  "desktop": {
+    "at": "2026-12-06T12:29:46.9590072+08:00",
+    "version": "0.3.17",
+    "previous": "0.3.16",
+    "path": "C:\\Users\\86182\\Desktop\\chat-reader-0.2.0",
+    "archive": "C:\\Users\\86182\\Desktop\\chat-reader-0.2.0.zip",
+    "rollback": "C:\\Users\\86182\\Desktop\\wkkk\\chat-reader-preserve-local-0317-verified-02\\rollback-0.3.16",
+    "rollbackArchive": "C:\\Users\\86182\\Desktop\\wkkk\\chat-reader-preserve-local-0317-verified-02\\chat-reader-0.3.16.zip",
+    "verifiedFiles": 68,
+    "rollbackFiles": 68,
+    "commit": "099491e7737bdbfbfbc2907a4ae025f28e59cbf2",
+    "ciRun": 47597233165,
+    "ciAttempt": 1,
+    "ciJob": 145916980502,
+    "ciReferenceArtifact": 15965580881,
+    "sha256": "0857ea0f1b10b280915a777512cad1f87019222cac0797f566cca73318235fb2",
+    "referenceSha256": "ea2b42d5b60bd2dda47906e8b707f24156ca18759e690b9abb1f057ca89889a0",
+    "extensionId": "gihbiofiiflkckcmomddkkjkoifkddfi",
+    "permissionsUnchanged": true,
+    "browserStorageChanged": false,
+    "browserReloaded": false,
+    "readerVersion": "v0.1.33",
+    "readerRevision": "ee3bbf6da8063e650b1d848826344efa47bb889f",
+    "realChatGPTAcceptance": false
+  },
+  "ci": {
+    "headSha": "099491e7737bdbfbfbc2907a4ae025f28e59cbf2",
+    "databaseId": 47597233165,
+    "attempt": 1,
+    "conclusion": "success",
+    "job": 145916980502,
+    "checkedAt": "2026-12-06T02:35:31.535960+00:00",
+    "referenceArtifact": 15965580881,
+    "installerBuiltLocally": true,
+    "exactNeutralCiBytesVerified": true,
+    "distribution": {
+      "version": "0.3.17",
+      "files": 68,
+      "installSha256": "0857ea0f1b10b280915a777512cad1f87019222cac0797f566cca73318235fb2",
+      "referenceSha256": "ea2b42d5b60bd2dda47906e8b707f24156ca18759e690b9abb1f057ca89889a0"
+    },
+    "steps": [
+      {
+        "name": "Set up job",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run npm ci --ignore-scripts --no-audit --no-fund",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run npm test",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify every existing navigation case completes",
+        "conclusion": "success"
+      },
+      {
+        "name": "Retain navigation execution evidence",
+        "conclusion": "success"
+      },
+      {
+        "name": "Normal-isolation offscreen cards and uploaded ZIP regression",
+        "conclusion": "success"
+      },
+      {
+        "name": "Retain offscreen browser evidence, including failed gates",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify reproducible, unpackable ZIP with a synthetic origin",
+        "conclusion": "success"
+      },
+      {
+        "name": "Retain neutral reference checksum (not an installer or a deployment address)",
+        "conclusion": "success"
+      },
+      {
+        "name": "Build and verify the configured installer (private repository only)",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "Publish verified extension and checksum for this exact commit",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "conclusion": "success"
+      }
+    ],
+    "results": [
+      {
+        "id": 15965104248,
+        "kind": "offscreen",
+        "result": {
+          "at": "2026-12-06T02:16:00.319Z",
+          "checks": [
+            {
+              "name": "normal sandbox iframe isolation is enabled, not bypassed",
+              "pass": true
+            },
+            {
+              "name": "real offscreen capture creates a PNG with normal isolation",
+              "pass": true
+            },
+            {
+              "name": "searchable text and numeric rendering stages survive",
+              "pass": true
+            },
+            {
+              "name": "both rendering frames are released",
+              "pass": true
+            },
+            {
+              "name": "single: uploaded archive retains the raster bytes and message ownership",
+              "pass": true
+            },
+            {
+              "name": "append: uploaded archive retains the raster bytes and message ownership",
+              "pass": true
+            },
+            {
+              "name": "batch: uploaded archive retains the raster bytes and message ownership",
+              "pass": true
+            },
+            {
+              "name": "text-only: uploaded archive retains the raster bytes and message ownership",
+              "pass": true
+            },
+            {
+              "name": "all twelve card segments complete without lost frames or assets",
+              "pass": true
+            },
+            {
+              "name": "script-free AppBlock also works offscreen",
+              "pass": true
+            },
+            {
+              "name": "static AppBlock preserves body classes, selectors and background",
+              "pass": true
+            },
+            {
+              "name": "static layout has no script/network privilege and reports stripped content",
+              "pass": true
+            },
+            {
+              "name": "cancellation remains bounded and releases all frames",
+              "pass": true
+            }
+          ],
+          "errors": [],
+          "hostDebugger": false,
+          "boundary": "Synthetic unpacked extension and real offscreen raster/OPFS; local upload-wire test receipts, not personal ChatGPT acceptance or production committed",
+          "browser": "Chrome/158.0.8127.88",
+          "featureArgs": [
+            "--disable-features=Translate,AcceptCHFrame,MediaRouter,OptimizationHints,WebUIReloadButton,WebUIOmniboxPopup,WebUIOmniboxAimPopup",
+            "--enable-features=PdfOopif,IsolateSandboxedIframes"
+          ],
+          "raster": {
+            "bytes": 17466,
+            "ms": 393.90000000000873
+          },
+          "uploads": [
+            {
+              "mode": "single",
+              "images": 1,
+              "bytes": 18997,
+              "phase": "received"
+            },
+            {
+              "mode": "append",
+              "images": 1,
+              "bytes": 18998,
+              "phase": "append-ready"
+            },
+            {
+              "mode": "batch",
+              "images": 1,
+              "bytes": 18997,
+              "phase": "received"
+            },
+            {
+              "mode": "text-only",
+              "images": 0,
+              "bytes": 1062,
+              "phase": "received"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "pairedReader": {
+    "version": "v0.1.33",
+    "commit": "ee3bbf6da8063e650b1d848826344efa47bb889f",
+    "verifiedAt": "2026-12-06T12:30:18.317673+08:00"
+  },
+  "boundaries": {
+    "readerProductionDeployed": true,
+    "desktopFilesReplaced": true,
+    "chromeExtensionReloaded": false,
+    "personalChatGPTAcceptance": false,
+    "physicalTabletAcceptance": false,
+    "productionUserImportsReplayed": false,
+    "otherWorktreesChanged": false,
+    "installerOriginBinding": "Built locally; all normalized bytes match the exact CI reference, not a private-origin CI ZIP",
+    "remainingSourceConflict": "Changed historical source/branch/card bytes, missing attachments and live-share decisions retain their checks",
+    "receiptOnlyCommit": "Subsequent documentation commit is not the qualified application revision"
+  },
+  "evidenceSHA256": {
+    "plugin-ci.json": "07b8eefc91de13a68e8ef600bac19a0264926ef40713f68edccf2007cddfbcf7",
+    "desktop-installed.json": "a42714ea347fbe416dc4a52059aeea143be408b11980e5c3a961a7ea125ab43a",
+    "desktop-final-readback.json": "a9606c58f0d240966a7c713a8941b81d61d26f13a8278016dae98148ab42a19b"
+  }
+}

@@ -72,6 +72,56 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
 
   }};
 }
+test("task history preserves an unchanged review row while a sibling publishes progress",async()=>{
+  const target="00000000-0000-4000-8000-000000000021",sibling="00000000-0000-4000-8000-000000000022";
+  const plan={...old,items:[...old.items,{id:"two",title:"Two",group:"unknown",project:null,key:sibling}]};
+  const jobs=[{key,device:device.id,iid,batch:old.id,mode:"save",phase:"review",active:false,
+    review:{receipt:"a".repeat(64),action:"conflict",reason:"other_source_record",partial:false,live_share:false,
+      targets:[{id:target,title:"Synthetic saved copy",proof:"b".repeat(64)}]}},
+    {key:sibling,device:device.id,phase:"uploading",active:true,stats:{bytesSent:10}}];
+  const f=await fixture({plan,jobs});try{
+    const d=f.w.document;await d.querySelector("#resume-plan").onclick();
+    const row=d.querySelector(`#task-rows [data-key="${key}"]`),select=row.querySelector("select");
+    select.value=target;select.dispatchEvent(new f.w.Event("change"));select.focus();
+    const changed=structuredClone(f.state.jobs);changed[1].stats.bytesSent=20;
+    await f.storage.set({jobs:changed});await sleep(30);
+    assert.equal(d.querySelector(`#task-rows [data-key="${key}"]`),row);
+    assert.equal(d.activeElement,select);assert.equal(select.value,target);
+    changed[0].review.receipt="c".repeat(64);await f.storage.set({jobs:changed});
+    await until(()=>d.querySelector(`#task-rows [data-key="${key}"] select`)!==select);
+    assert.equal(d.querySelector(`#task-rows [data-key="${key}"] select`).value,"");
+  }finally{f.close();}
+});
+
+test("ambiguous row update is disabled until an explicit target is selected",async()=>{
+  const target="00000000-0000-4000-8000-000000000021";
+  const jobs=[{key,device:device.id,iid,batch:old.id,mode:"save",phase:"review",active:false,
+    review:{receipt:"a".repeat(64),action:"conflict",partial:false,live_share:false,
+      targets:[{id:target,title:"Synthetic saved copy",proof:"b".repeat(64)}]}}];
+  const f=await fixture({jobs});try{
+    const d=f.w.document;await d.querySelector("#resume-plan").onclick();
+    const row=d.querySelector("#task-rows li"),button=row.querySelector('[data-action="target"]'),select=row.querySelector("select");
+    assert.equal(button.disabled,true);assert.equal(select.value,"");
+    select.value=target;select.dispatchEvent(new f.w.Event("change"));assert.equal(button.disabled,false);
+  }finally{f.close();}
+});
+test("conversation and project searches defer filtering until IME composition ends",async()=>{
+  const f=await fixture({plan:null,rows:[{id:"one",title:"研究记录",group:"project:research"},{id:"two",title:"Other",group:"project:other"}],
+    archive:{groups:{"project:research":"研究项目","project:other":"Other project"}}});
+  try{
+    await f.choose();const d=f.w.document,query=d.querySelector("#chat-query"),first=d.querySelector("#source-rows li");
+    query.dispatchEvent(new f.w.CompositionEvent("compositionstart"));query.value="yanjiu";
+    query.dispatchEvent(new f.w.InputEvent("input",{isComposing:true}));
+    assert.equal(d.querySelector("#source-rows li"),first);
+    query.value="研究";query.dispatchEvent(new f.w.CompositionEvent("compositionend"));
+    assert.equal(d.querySelectorAll("#source-rows li").length,1);assert.equal(d.querySelector("#source-rows li").dataset.id,"one");
+    const projectQuery=d.querySelector("#project-query"),group=d.querySelector('[data-group="project:research"]');
+    projectQuery.dispatchEvent(new f.w.CompositionEvent("compositionstart"));projectQuery.value="yanjiu";
+    projectQuery.dispatchEvent(new f.w.InputEvent("input",{isComposing:true}));assert(group.isConnected);
+    projectQuery.value="研究";projectQuery.dispatchEvent(new f.w.CompositionEvent("compositionend"));
+    assert(d.querySelector('[data-group="project:research"]'));assert(!d.querySelector('[data-group="project:other"]'));
+  }finally{f.close();}
+});
 test("conflicting file policies retain the old plan without submitting the conflicting item",async()=>{
   const original={...old,attachments:false},f=await fixture({plan:original});try{
     await f.choose();await f.w.document.querySelector("#confirm-import").onclick();
@@ -361,6 +411,19 @@ const mappingFixture={plan:null,webCreate:true,rows:[{id:"first",title:"Conversa
   {id:"second",title:"Conversation Two",group:"project:opaque"}],archive:{groups:{"project:known":"Synthetic A"}}};
 const mappingRow=(f,i)=>f.w.document.querySelector("#mapping-"+i).closest(".mapping-row");
 const submitName=(f,i)=>mappingRow(f,i).querySelector("form").onsubmit(new f.w.Event("submit",{cancelable:true}));
+test("an already mapped project can create from the same picker without submitting the action sentinel",async()=>{
+  const f=await fixture({...mappingFixture,projects:[projectRows()[0]]});try{
+    await f.choose([0]);const d=f.w.document;
+    selectValue(f.w,"mapping-0",projectA);
+    assert.equal(mappingRow(f,0).querySelector(".mapping-target>button").hidden,true);
+    selectValue(f.w,"mapping-0","create");
+    assert(d.querySelector("#mapping-0-name"));assert.equal(d.querySelector("#confirm-import").disabled,true);
+    assert(!f.calls.includes("build"));
+    mappingRow(f,0).querySelector(".mapping-actions button[type=button]").click();
+    assert.equal(d.querySelector("#mapping-0").value,projectA);
+    assert.equal(d.querySelector("#confirm-import").disabled,false);
+  }finally{f.close();}
+});
 test("unnamed groups stay distinguishable in the directory and mapping without exposing identifiers",async()=>{
   const a="g-p-"+"a".repeat(32),b="g-p-"+"b".repeat(32),groups={["project:"+a]:a+"-slug"};
   const rows=[a,b,"named"].map((id,i)=>({id:"row"+i,title:"Example "+i,group:"project:"+id}));

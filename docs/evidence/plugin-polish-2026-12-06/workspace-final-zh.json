@@ -1,0 +1,215 @@
+{
+  "at": "2026-12-06T08:29:04.078Z",
+  "baseline": false,
+  "boundary": "real packaged extension/Edge; synthetic archive, HTTP and receipts, not real ChatGPT/Reader acceptance",
+  "checks": [
+    {
+      "name": "320 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "320 light no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "320 light conversation pagination is not clipped by projects",
+      "pass": true
+    },
+    {
+      "name": "320 light mapped rows have no redundant create buttons",
+      "pass": true
+    },
+    {
+      "name": "320 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "320 dark no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "320 dark conversation pagination is not clipped by projects",
+      "pass": true
+    },
+    {
+      "name": "320 dark mapped rows have no redundant create buttons",
+      "pass": true
+    },
+    {
+      "name": "375 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "375 light no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "375 light conversation pagination is not clipped by projects",
+      "pass": true
+    },
+    {
+      "name": "375 light mapped rows have no redundant create buttons",
+      "pass": true
+    },
+    {
+      "name": "375 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "375 dark no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "375 dark conversation pagination is not clipped by projects",
+      "pass": true
+    },
+    {
+      "name": "375 dark mapped rows have no redundant create buttons",
+      "pass": true
+    },
+    {
+      "name": "960 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "960 light no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "960 light conversation pagination is not clipped by projects",
+      "pass": true
+    },
+    {
+      "name": "960 light mapped rows have no redundant create buttons",
+      "pass": true
+    },
+    {
+      "name": "960 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "960 dark no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "960 dark conversation pagination is not clipped by projects",
+      "pass": true
+    },
+    {
+      "name": "960 dark mapped rows have no redundant create buttons",
+      "pass": true
+    },
+    {
+      "name": "next source page starts at the top",
+      "pass": true
+    },
+    {
+      "name": "paging retains all 150 choices",
+      "pass": true
+    },
+    {
+      "name": "IME composition does not clear or rebuild results",
+      "pass": true
+    },
+    {
+      "name": "committed search preserves choices and shows its result",
+      "pass": true
+    },
+    {
+      "name": "sibling progress preserves actual selected control and keyboard focus",
+      "pass": true
+    },
+    {
+      "name": "new receipt invalidates the old choice",
+      "pass": true
+    },
+    {
+      "name": "runtime has no page errors",
+      "pass": true
+    }
+  ],
+  "geometry": [
+    {
+      "width": 320,
+      "theme": "light",
+      "listHeight": 175.90625,
+      "listTop": 311.09375,
+      "targetHeight": 256,
+      "projectSelectVisible": false,
+      "actionVisible": true,
+      "duplicateCreateButtons": 0,
+      "paginationVisible": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "listHeight": 175.90625,
+      "listTop": 311.09375,
+      "targetHeight": 256,
+      "projectSelectVisible": false,
+      "actionVisible": true,
+      "duplicateCreateButtons": 0,
+      "paginationVisible": true,
+      "overflow": false
+    },
+    {
+      "width": 375,
+      "theme": "light",
+      "listHeight": 175.90625,
+      "listTop": 311.09375,
+      "targetHeight": 256,
+      "projectSelectVisible": false,
+      "actionVisible": true,
+      "duplicateCreateButtons": 0,
+      "paginationVisible": true,
+      "overflow": false
+    },
+    {
+      "width": 375,
+      "theme": "dark",
+      "listHeight": 175.90625,
+      "listTop": 311.09375,
+      "targetHeight": 256,
+      "projectSelectVisible": false,
+      "actionVisible": true,
+      "duplicateCreateButtons": 0,
+      "paginationVisible": true,
+      "overflow": false
+    },
+    {
+      "width": 960,
+      "theme": "light",
+      "listHeight": 311.40625,
+      "listTop": 175.59375,
+      "targetHeight": 256,
+      "projectSelectVisible": false,
+      "actionVisible": true,
+      "duplicateCreateButtons": 0,
+      "paginationVisible": true,
+      "overflow": false
+    },
+    {
+      "width": 960,
+      "theme": "dark",
+      "listHeight": 311.40625,
+      "listTop": 175.59375,
+      "targetHeight": 256,
+      "projectSelectVisible": false,
+      "actionVisible": true,
+      "duplicateCreateButtons": 0,
+      "paginationVisible": true,
+      "overflow": false
+    }
+  ],
+  "errors": [],
+  "files": {
+    "center.js": "2c50bac4b5a39abcb4e1c7410dc0994cac6319a181c77a9112320fd1a76b5518",
+    "center.css": "35d6a53e40b71514c5e8524a214c26ed64953315d45d826a6b328d63cab68487",
+    "center-projects.js": "ae5902a0b189fd9cbad4e6d617ba9db6acba051f944f85bf7e9597290903dd60",
+    "panel.js": "f129c9a0a62bc0ccd8d18693059db145f7d69b40a0078a1c4cce4a4e39c0c802",
+    "panel-jobs.js": "43c1ce7f6aa3e098f3749d200cf93530730b7eb1a13944a3861d3255e31123d3"
+  },
+  "locale": "zh-CN",
+  "browser": "Edg/158.0.4370.45"
+}

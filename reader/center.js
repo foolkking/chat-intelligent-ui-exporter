@@ -28,7 +28,7 @@
   }
   ChatExportI18n.setLocale("en");document.documentElement.lang=zh?"zh-CN":"en";
   const labels={
-    heading:["导入到 Reader","Import to Reader"],"library-link":["Reader 资料库","Reader library"],
+    heading:["导入","Import"],"library-link":["资料库","Library"],
     "source-heading":["从哪里导入？","Where are your conversations?"],"web-heading":["ChatGPT 网页","ChatGPT webpage"],
     "web-note":["显示所选标签页中已发现的对话。","Shows conversations discovered in the selected tab."],
     "web-source":["选择 ChatGPT 标签页","Choose ChatGPT tab"],"archive-heading":["官方导出包","Official data export"],
@@ -96,7 +96,7 @@
   async function work(fn){$("error").textContent="";try{await fn();}catch(e){if(!closed&&globalThis.document&&e.name!=="AbortError")failure(e);}}
   const display=ReaderProgress.throttle(p=>$("activity").textContent=ReaderProgress.describe(p,zh));
   const canTarget=()=>!!selectionModel&&!refreshing&&!sourceBlocked&&!reading&&chosen.size>0&&!(source?.kind==="web"&&!source.scope);
-  let rowEpoch=0,activeRun=null,closed=false;
+  let rowEpoch=0,taskEpoch=0,activeRun=null,closed=false,selectionView="";
   const heldDirs=new Map();
   async function releaseDir(name){if(name&&!heldDirs.get(name)&&sourceDirName!==name)await (await root).removeEntry(name,{recursive:true}).catch(()=>{});}
   let rowsTimer;
@@ -115,7 +115,7 @@
       n.hidden=!t;
       // Do not detach focused controls on unrelated progress updates.
       const signature=i&&!i.skipped&&!i.cancelled&&(i.conflictKey||j?.review&&!j.active)?
-        JSON.stringify([p.id,i.key,i.keptKey,i.conflictKey,j?.review?.receipt,j?.review?.reason,j?.approval?.rebind,j?.blockedReceipt]):"";
+        JSON.stringify([p.id,i.key,i.keptKey,i.conflictKey,j?.review,j?.approval,j?.blockedReceipt]):"";
       if((actions.dataset.signature||"")===signature)continue;
       const focus=actions.contains(document.activeElement)?document.activeElement.dataset.action:null;
       actions.replaceChildren();if(signature)rowDecisions(actions,i,j,p);actions.dataset.signature=signature;actions.hidden=!actions.childElementCount;
@@ -248,7 +248,13 @@
     })};
   };
   const selectionOptions=()=>({group:activeGroup,page,selectedOnly,query:$("chat-query").value});
-  $("chat-query").oninput=()=>{page=0;if(selectionModel)selection();};
+  function filterInput(id,apply){
+    const input=$(id);let composing=false;
+    input.addEventListener("compositionstart",()=>{composing=true;});
+    input.addEventListener("compositionend",()=>{composing=false;apply();});
+    input.oninput=e=>{if(!composing&&!e?.isComposing)apply();};
+  }
+  filterInput("chat-query",()=>{page=0;if(selectionModel)selection();});
   function projectLayout(){
     const pane=$("conversation-pane"),review=selectedOnly,key=review?"":activeGroup;
     const anchor=projectNodes.get(key)||projectNodes.get(""),focused=document.activeElement;
@@ -323,6 +329,8 @@
     const options=selectionOptions(),v=selectionModel.view(options.selectedOnly?{...options,group:""}:options);
     $("source-group").value=options.selectedOnly?"":activeGroup;
     page=v.page;
+    const view=JSON.stringify([source.kind,source.scope,options.group,options.query,options.selectedOnly,page]);
+    const changedView=view!==selectionView;selectionView=view;
     $("source-rows").replaceChildren(...v.rows.map(row=>{
       const li=el("li"),label=el("label"),check=document.createElement("input"),copy=el("span",null,"item-copy");check.type="checkbox";check.checked=chosen.has(row.id);
       li.dataset.id=row.id;
@@ -344,6 +352,7 @@
       const side=el("div",null,"row-outcome"),progress=el("span",null,"row-progress"),actions=el("div",null,"row-actions");
       progress.hidden=actions.hidden=true;side.append(progress,actions);li.append(label,side);return li;
     }));
+    if(changedView)$("source-rows").scrollTop=0;
     $("source-more").hidden=$("source-prev").hidden=v.pages<2;$("source-more").disabled=!v.hasNext;$("source-prev").disabled=!v.hasPrevious;
     $("source-page-status").textContent=L(`${v.from}–${v.to} / ${v.total} 条`,`${v.from}–${v.to} of ${v.total}`);
     $("group-label").textContent=source.kind==="web"?L("来源项目 · 部分目录","Source projects · partial directory"):L("导出包项目","Export projects");
@@ -422,7 +431,7 @@
   }
   $("project-prev").onclick=()=>projectPageAt(projectPage-1,true);
   $("project-next").onclick=()=>projectPageAt(projectPage+1,true);
-  $("project-query").oninput=()=>projectPageAt(0);
+  filterInput("project-query",()=>{if(selectionModel)projectPageAt(0);});
   wide.addEventListener("change",()=>{
     if(!selectionModel)return;
     if(!wide.matches&&!projectNodes.has(activeGroup)){
@@ -962,7 +971,7 @@
   function rowDecisions(actions,item,j,actor){
     if(item.skipped||item.cancelled)return;
     const id=actor.id,key=ReaderBatch.jobKey(item);
-    const button=(action,label,fn)=>{const b=btn(label,fn);b.dataset.action=action;actions.append(b);};
+    const button=(action,label,fn)=>{const b=btn(label,fn);b.dataset.action=action;actions.append(b);return b;};
     if(item.conflictKey){
       const resolve=async useOld=>{
         let original;
@@ -996,11 +1005,12 @@
       const label=el("label",L("更新哪一份","Which saved copy to update"),"source-update-target"),select=el("select");
       select.append(new Option(L("选择已存对话…","Choose saved conversation…"),""));
       for(const t of r.targets)if(uuid(t.id))select.append(new Option(ReaderProgress.updateTargetLabel(t,zh),t.id));
-      label.append(select);actions.append(label);
-      button("target",r.partial?L("追加可用内容","Append available content"):L("追加更新","Append updates"),async()=>{
+      select.dataset.action="target-select";label.append(select);actions.append(label);
+      const update=button("target",r.partial?L("追加可用内容","Append available content"):L("追加更新","Append updates"),async()=>{
         const t=r.targets.find(t=>t.id===select.value);if(!t){select.focus();return;}
         await fresh();await command(key,"target",{target:t.id,proof:t.proof,receipt:r.receipt,accept_partial:r.partial,accept_share:r.live_share},actor);await renderTasks();
       });
+      update.disabled=true;select.onchange=()=>{update.disabled=!select.value;};
     }
     if(!j.approval||bound)button("review",separate?L("另存一份","Save a separate copy"):r.partial?L("保存可用内容","Save available content"):
       r.live_share?L("追加到实时分享","Append to live share"):L("保存","Save"),async()=>{
@@ -1020,9 +1030,10 @@
     });
   }
   async function renderTasks(){
+    const generation=++taskEpoch;
     updateWorkspace();
     if(selectionModel)await patchRows();if(!tasksOpen||!plan)return;const id=plan.id,snapshot=await storage.get(["device","jobs","batchPlan","batchBacklog"]),{device:d,jobs=[]}=snapshot;
-    if(!tasksOpen||plan?.id!==id||!globalThis.document)return;plan=ReaderBatch.plans(snapshot).find(p=>p.id===id)||plan;
+    if(generation!==taskEpoch||!tasksOpen||plan?.id!==id||!globalThis.document)return;plan=ReaderBatch.plans(snapshot).find(p=>p.id===id)||plan;
     if(!ReaderBatch.owned(plan,d,READER_ORIGIN)){stop=true;ownerChanged=true;$("task-rows").replaceChildren();throw Error("owner-changed");}
     const byKey=new Map(jobs.filter(j=>j.device===plan.device).map(j=>[j.key,ReaderProgress.effectiveJob(j,jobs)]));
     const category=i=>{
@@ -1047,11 +1058,16 @@
     $("task-page-status").textContent=L(`${filtered.length?taskPage*50+1:0}–${taskPage*50+visible.length} / ${filtered.length} 条`,
       `${filtered.length?taskPage*50+1:0}–${taskPage*50+visible.length} of ${filtered.length}`);
     // Preserve focus while polling; rebuild only when the visible state actually changes.
-    const signature=JSON.stringify([visible.some(i=>i.keptInPlan)&&running,visible.map(i=>[i,byKey.get(ReaderBatch.jobKey(i))])]);
+    const signature=JSON.stringify([plan.id,plan.device,plan.user,plan.source,plan.attachments,visible.some(i=>i.keptInPlan)&&running,
+      visible.map(i=>[i,plan.projectLabels?.[i.group],byKey.get(ReaderBatch.jobKey(i))])]);
     if($("task-rows").dataset.signature!==signature){
       const old=document.activeElement,key=old?.closest("li")?.dataset.key,action=old?.dataset.action;
-      $("task-rows").replaceChildren(...visible.map(item=>{
-        const j=byKey.get(ReaderBatch.jobKey(item)),li=el("li"),copy=el("div"),actions=el("div",null,"result-actions");li.dataset.key=item.key;
+      const parent=$("task-rows"),existing=new Map([...parent.children].map(row=>[row.dataset.key,row]));
+      const rows=visible.map(item=>{
+        const j=byKey.get(ReaderBatch.jobKey(item)),previous=existing.get(item.key);
+        const stamp=JSON.stringify([plan.id,plan.device,plan.user,plan.source,plan.attachments,plan.projectLabels?.[item.group],!!item.keptInPlan&&running,item,j]);
+        if(previous?._itemSignature===stamp)return previous;
+        const li=el("li"),copy=el("div"),actions=el("div",null,"result-actions");li.dataset.key=item.key;li._itemSignature=stamp;
         const label=ReaderRoutes.projectName(plan.projectLabels?.[item.group],item.group.slice(8));
         copy.append(el("div",item.title,"title"),el("div",[label,stateCopy(j,item)].filter(Boolean).join(" · "),"meta"));
         const actual=j?.result?.current_project;
@@ -1076,10 +1092,20 @@
           }else if(!ReaderProgress.scheduledCheck(j)&&!isolatedSourceFailure(j.diagnostic)&&!j.packageReady){
           const b=btn(L("重新核对","Check again"),async()=>{await command(item.key,"observe");await renderTasks();});b.dataset.action="check";actions.append(b);}
           if(j.packageReady)actions.append(btn(L("取消未接收的上传","Cancel unreceived upload"),async()=>{await command(item.key,"discard");await renderTasks();}));}
+        li._choiceSignature=JSON.stringify([plan.id,plan.device,item,j?.sourceKey,j?.phase,j?.active,j?.review,j?.approval,j?.blockedReceipt]);
+        const select=actions.querySelector("select"),prior=previous?.querySelector("select");
+        if(select&&prior&&previous._choiceSignature===li._choiceSignature&&[...select.options].some(o=>o.value===prior.value)){
+          select.value=prior.value;select.dispatchEvent(new Event("change"));
+        }
         li.append(copy,actions);return li;
-      }));$("task-rows").dataset.signature=signature;
-      if(key&&document.activeElement===document.body){
-        const row=[...$("task-rows").children].find(x=>x.dataset.key===key);row?.querySelector(`[data-action="${["review","open","original"].includes(action)?action:"check"}"]`)?.focus({preventScroll:true});
+      });
+      const keep=new Set(rows);for(const row of [...parent.children])if(!keep.has(row))row.remove();
+      let next=parent.firstElementChild;for(const row of rows){if(row!==next)parent.insertBefore(row,next);next=row.nextElementSibling;}
+      parent.dataset.signature=signature;
+      if(key&&document.activeElement!==old){
+        const row=rows.find(x=>x.dataset.key===key);
+        (row?.querySelector(`[data-action="${["review","open","original","target","target-select"].includes(action)?action:"check"}"]`)||
+          row?.querySelector("button,a,select")||$("task-filter")).focus({preventScroll:true});
       }
     }
     const unsettled=ReaderBatch.candidates(plan,jobs),unsubmitted=unsettled.some(i=>!byKey.get(ReaderBatch.jobKey(i))?.iid&&!byKey.get(ReaderBatch.jobKey(i))?.packageReady);

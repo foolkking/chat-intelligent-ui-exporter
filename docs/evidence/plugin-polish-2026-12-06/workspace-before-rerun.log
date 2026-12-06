@@ -1,0 +1,105 @@
+{
+  "out": "E:\\chat-reader-temp\\plugin-polish-1206\\workspace-before-5FuaXB",
+  "checks": [
+    {
+      "name": "320 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "320 light no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "320 light mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "320 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "320 dark no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "320 dark mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "375 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "375 light no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "375 light mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "375 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "375 dark no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "375 dark mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "960 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "960 light no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "960 light mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "960 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "960 dark no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "960 dark mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "next source page starts at the top",
+      "pass": true
+    },
+    {
+      "name": "paging retains all 150 choices",
+      "pass": true
+    },
+    {
+      "name": "IME composition does not clear or rebuild results",
+      "pass": false
+    },
+    {
+      "name": "committed search preserves choices and shows its result",
+      "pass": true
+    },
+    {
+      "name": "sibling progress preserves actual selected control and keyboard focus",
+      "pass": false
+    },
+    {
+      "name": "new receipt invalidates the old choice",
+      "pass": true
+    },
+    {
+      "name": "runtime has no page errors",
+      "pass": true
+    }
+  ]
+}

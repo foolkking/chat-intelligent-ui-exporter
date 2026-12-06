@@ -132,25 +132,43 @@ function exportBox(ex){
   else if(!ex.id)body.append(btn(L("核对导出请求","Check export request"),()=>startExport(ex.cid)));
   body.append(btn(L("收起","Dismiss"),()=>storage.remove("exportJob")));return box;
 }
-function updateBoxes(el,items,make,signature){
+function updateBoxes(el,items,make,signature,keyFor){
   if(el._signature===signature)return;
-  const expanded=new Set([...el.querySelectorAll("details[open]")].map(d=>d.dataset.key));
+  const existing=new Map([...el.querySelectorAll(":scope > details")].map(d=>[d.dataset.key,d]));
   const prev=document.activeElement,owned=el.contains(prev),key=owned&&prev.closest("details")?.dataset.key;
-  const boxes=items.map(make);for(const b of boxes)b.open=expanded.has(b.dataset.key);
-  el.replaceChildren(...boxes);el._signature=signature;
-  if(owned&&document.activeElement===document.body){const b=boxes.find(v=>v.dataset.key===key);focus(b?.querySelector("summary")||$("settings-label"));}
+  const boxes=items.map(item=>{
+    const old=existing.get(keyFor(item)),stamp=JSON.stringify([item,caps.import_retry,caps.context_settings]);
+    if(old?._itemSignature===stamp)return old;
+    const box=make(item);box._itemSignature=stamp;box.open=old?.open||false;
+    // Poll bookkeeping is not a new decision. A changed receipt, target proof,
+    // approval or owner is: never carry a selected target across that boundary.
+    box._choiceSignature=JSON.stringify([item.device,item.mode,item.sourceKey,item.phase,item.active,item.review,item.approval,item.blockedReceipt]);
+    const select=box.querySelector("select"),prior=old?.querySelector("select");
+    if(select&&prior&&old._choiceSignature===box._choiceSignature&&[...select.options].some(o=>o.value===prior.value)){
+      select.value=prior.value;select.dispatchEvent(new Event("change"));
+    }
+    return box;
+  });
+  const keep=new Set(boxes);for(const child of [...el.children])if(!keep.has(child))child.remove();
+  // Clear an earlier empty-history message, without detaching retained rows.
+  for(const child of [...el.childNodes])if(child.nodeType===Node.TEXT_NODE)child.remove();
+  let next=el.firstElementChild;for(const box of boxes){if(box!==next)el.insertBefore(box,next);next=box.nextElementSibling;}
+  el._signature=signature;
+  if(owned&&document.activeElement!==prev){const b=boxes.find(v=>v.dataset.key===key);
+    focus((prev.tagName==="SELECT"?b?.querySelector("select"):null)||b?.querySelector("summary")||$("settings-label"));}
 }
 let jobsRender=0;
 async function renderJobs(history=false){
-  const seq=++jobsRender;const {jobs=[],exportJob,seenWarnings=[]}=await storage.get(["jobs","exportJob","seenWarnings"]);if(!device||seq!==jobsRender)return;
+  const seq=++jobsRender,owner=device;const {jobs=[],exportJob,seenWarnings=[]}=await storage.get(["jobs","exportJob","seenWarnings"]);if(!sameOwner(owner,device)||seq!==jobsRender)return;
   const time=j=>j.changedAt||j.settledAt||j.finishedAt||j.startedAt||0;
   const ex=exportJob?.device===device.id?exportJob:null;
   const all=[...jobs.filter(j=>j.device===device.id).reverse(),...(ex?[ex]:[])].sort((a,b)=>time(b)-time(a));
   const top=all.find(j=>j===ex?!ex.id&&!ex.aid:!j.replacedBy&&(!j.active||!!j.review)&&!ReaderProgress.scheduledCheck(j)&&
     !["done","superseded","cancelled","append-complete","result-unavailable","waiting-reader","other-transfer"].includes(j.phase)&&
     (j.review||j.phase==="append-ready"||warn(j)&&(!["attention","capture-interrupted","append-attention"].includes(j.phase)||["retry","manual-resume"].includes(j.recoveryAction)))&&(mustResolve(j)||!seenWarnings.includes(j.key)&&!seenWarnings.includes(j.key+":"+time(j))));
-  const current=top?[top]:[],make=j=>j===ex?exportBox(j):taskBox(j);
-  updateBoxes($("jobs"),current,make,JSON.stringify(current));
-  if(history||$("history").open){updateBoxes($("past"),all,make,JSON.stringify(all));
+  const current=top?[top]:[],make=j=>j===ex?exportBox(j):taskBox(j),keyFor=j=>j===ex?"export":j.key;
+  const signature=items=>JSON.stringify([items,caps.import_retry,caps.context_settings]);
+  updateBoxes($("jobs"),current,make,signature(current),keyFor);
+  if(history||$("history").open){updateBoxes($("past"),all,make,signature(all),keyFor);
     if(!all.length)$("past").textContent=L("还没有任务。","No tasks yet.");}
 }

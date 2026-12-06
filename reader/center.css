@@ -90,11 +90,18 @@ aside label,#mode-label{display:block;font-size:13px;font-weight:600;margin-bott
 #selection-step .source-rows .meta{font-size:12px;margin-top:2px}
 #selection-step .step-actions{margin-top:6px;padding-top:4px;gap:4px 8px}
 .catalogue-layout[data-wide=true] .project-filter select{display:none}
+/* The project list already filters and selects by stable project identity.
+   Do not spend another row on the same navigation in the narrow workspace. */
+.catalogue-layout[data-wide=false] .project-filter select{display:none}
 .catalogue-layout[data-wide=false]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0}
 .catalogue-layout[data-wide=false] aside{border:0;padding:0;overflow:hidden}
 .catalogue-layout[data-wide=false] #project-query{margin:4px 0}
 .catalogue-layout[data-wide=false] #conversation-pane{height:min(380px,55dvh);min-height:180px;padding-inline-start:16px}
 .catalogue-layout[data-wide=false] #project-groups{min-height:80px}
+.catalogue-layout[data-wide=false] #project-groups{container-type:size}
+.catalogue-layout[data-wide=false] #project-groups>li:has(>#conversation-pane:not([hidden])){display:flex;flex-direction:column;height:min(428px,100cqh)}
+.catalogue-layout[data-wide=false] .project-line{flex-shrink:0}
+.catalogue-layout[data-wide=false] #conversation-pane{height:auto;min-height:0}
 .catalogue-layout[data-wide=false] .project-filter{display:flex;flex-direction:column;gap:4px}
 .catalogue-layout[data-wide=false] #source-group{font-size:13px}
 @media(max-width:660px){

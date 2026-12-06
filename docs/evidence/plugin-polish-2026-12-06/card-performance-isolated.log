@@ -1,0 +1,22 @@
+✔ awkward card text stays one whole HTML block with the same words as the table (2266.6955ms)
+✔ links, citations, code and badges become the allowed tags (74.5661ms)
+✔ a formula keeps the Markdown table, with the reason in manifest.json (99.6243ms)
+✔ a strikethrough, as a node or a lineThrough style, becomes <del> in both layouts (124.7807ms)
+✔ the fault switch "html" shows the table fallback on a real page (84.3559ms)
+✔ the validator rejects each way an HTML block can break (4.4885ms)
+✔ checking one card takes under 5 ms, also while other test files run (212.714ms)
+﹣ HT fixtures: HTML with the option on (loose recognition), PNG as before with it off (0.624ms) # 缺少本地私有夹具：E:\chat-reader-temp\plugin-polish-1206\plugin\tests\fixtures\html-table-2026-10\HT-01.raw.json
+✔ loose recognition: image in its own box and text in a col; a heading outside the rows becomes the header (0.6826ms)
+﹣ EDGE-09 (real picture list): HTML whole in markdown-it; with the option off the table is unchanged (0.4421ms) # 缺少本地私有夹具：E:\chat-reader-temp\plugin-polish-1206\plugin\tests\fixtures\edge-2026-10\EDGE-09.raw.json
+﹣ HT-03: the heading, badge and caption go in the same HTML block as the pictures (0.3106ms) # 缺少本地私有夹具：E:\chat-reader-temp\plugin-polish-1206\plugin\tests\fixtures\html-table-2026-10\HT-03.raw.json
+✔ text above the pictures that HTML cannot carry keeps the PNG, never a table without it (305.8078ms)
+✔ the validator checks the text above and below the pictures (2.0508ms)
+✔ Markdown: a text, caption or title struck through by lineThrough reads as ~~…~~, line by line (0.2891ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 3808.7527

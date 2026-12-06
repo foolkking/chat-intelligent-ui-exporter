@@ -1,0 +1,745 @@
+{
+  "at": "2026-12-06T08:27:01.179Z",
+  "kind": "real browser, synthetic source and runtime; not private ChatGPT E2E",
+  "files": {
+    "source-dom.js": "2da645a831d9ca06c480ebc4f4018b04f46fe8367684ced8589b635d4b019468",
+    "glyphs.js": "d2f626d2d74ed9980d378c27ecfe6fc120f622cc73bf95dc58fbc9732f68b52a",
+    "progress.js": "a667bb7dabf67d741448da77dab39cbd83332bcf28cd2fb5660f10e33d9ffc9b",
+    "routes.js": "4357123028b3716111bcd4bdca01347e3756101ed8f476228f5ac6389ab7706b",
+    "surface-state.js": "07cca0b267efa57ac712b9b2b6ad4d2fc091a6771d713c48c1b2fde75e261fa8",
+    "page-index.js": "3ba6cbec9bdf4347f539a72ce48d7537944472415dc8db9584fea533e15f0f8b",
+    "outline-tree.js": "d3739032b8e529f040602b3acb3e604864d1a4a80c0c4556119e5b52a07eddd5",
+    "overlay.js": "4f005cdeb24d96e958ee13b65ec4751f6f9cd51f708edb271dafc76bd5066127",
+    "source-control.js": "f0a16d91a033f9759e0ccb7cbb6c80eca32db4091860f16d573d4935afcccc23"
+  },
+  "scenarios": [
+    {
+      "name": "wide-en-light",
+      "width": 1440,
+      "locale": "en-US",
+      "checks": [],
+      "shots": [
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\wide-en-light-00-collapsed.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\wide-en-light-01-reading.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\wide-en-light-failure.png"
+      ],
+      "errors": [],
+      "before": {
+        "column": {
+          "x": 370,
+          "y": -356259,
+          "width": 700,
+          "height": 357063,
+          "right": 1070,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "composer": {
+          "x": 380,
+          "y": 834,
+          "width": 680,
+          "height": 54,
+          "right": 1060,
+          "bottom": 888
+        },
+        "save": {
+          "x": 1200.453125,
+          "y": 776,
+          "width": 227.546875,
+          "height": 46,
+          "right": 1428,
+          "bottom": 822
+        },
+        "navHidden": true,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "reading": {
+        "column": {
+          "x": 370,
+          "y": -356259,
+          "width": 700,
+          "height": 357063,
+          "right": 1070,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 1072,
+          "y": 72,
+          "width": 360,
+          "height": 680,
+          "right": 1432,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 380,
+          "y": 834,
+          "width": 680,
+          "height": 54,
+          "right": 1060,
+          "bottom": 888
+        },
+        "save": {
+          "x": 1073,
+          "y": 707,
+          "width": 358,
+          "height": 44,
+          "right": 1431,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "Reading conversation · 4.0 KiB",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "open": {
+        "column": {
+          "x": 370,
+          "y": -356259,
+          "width": 700,
+          "height": 357063,
+          "right": 1070,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 1072,
+          "y": 72,
+          "width": 360,
+          "height": 680,
+          "right": 1432,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 380,
+          "y": 834,
+          "width": 680,
+          "height": 54,
+          "right": 1060,
+          "bottom": 888
+        },
+        "save": {
+          "x": 1073,
+          "y": 707,
+          "width": 358,
+          "height": 44,
+          "right": 1431,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "diagnostic": {
+        "visible": null,
+        "mounted": [
+          {
+            "id": "m237",
+            "box": {
+              "top": -3954,
+              "bottom": -2465
+            },
+            "body": {
+              "top": -3942,
+              "bottom": -3873.203125
+            }
+          },
+          {
+            "id": "m238",
+            "box": {
+              "top": -2465,
+              "bottom": -879
+            },
+            "body": {
+              "top": -2453,
+              "bottom": -2429
+            }
+          },
+          {
+            "id": "m239",
+            "box": {
+              "top": -879,
+              "bottom": 804
+            },
+            "body": {
+              "top": -867,
+              "bottom": -798.203125
+            }
+          }
+        ]
+      },
+      "failure": "AssertionError [ERR_ASSERTION]: First open must show the actual current reading turn without mounting the whole outline.\n    at scenario (E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:102:12)\n    at async E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:226:116"
+    },
+    {
+      "name": "narrow-zh-light",
+      "width": 375,
+      "locale": "zh-CN",
+      "checks": [],
+      "shots": [
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\narrow-zh-light-00-collapsed.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\narrow-zh-light-01-reading.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\narrow-zh-light-failure.png"
+      ],
+      "errors": [],
+      "before": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 343,
+          "height": 357063,
+          "right": 359,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 351,
+          "height": 54,
+          "right": 363,
+          "bottom": 888
+        },
+        "save": {
+          "x": 140,
+          "y": 776,
+          "width": 223,
+          "height": 46,
+          "right": 363,
+          "bottom": 822
+        },
+        "navHidden": true,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "reading": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 343,
+          "height": 357063,
+          "right": 359,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 8,
+          "y": 72,
+          "width": 359,
+          "height": 680,
+          "right": 367,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 351,
+          "height": 54,
+          "right": 363,
+          "bottom": 888
+        },
+        "save": {
+          "x": 9,
+          "y": 707,
+          "width": 357,
+          "height": 44,
+          "right": 366,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "读取对话 · 4.0 KiB",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "open": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 343,
+          "height": 357063,
+          "right": 359,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 8,
+          "y": 72,
+          "width": 359,
+          "height": 680,
+          "right": 367,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 351,
+          "height": 54,
+          "right": 363,
+          "bottom": 888
+        },
+        "save": {
+          "x": 9,
+          "y": 707,
+          "width": 357,
+          "height": 44,
+          "right": 366,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "diagnostic": {
+        "visible": null,
+        "mounted": [
+          {
+            "id": "m237",
+            "box": {
+              "top": -3954,
+              "bottom": -2465
+            },
+            "body": {
+              "top": -3942,
+              "bottom": -3873.203125
+            }
+          },
+          {
+            "id": "m238",
+            "box": {
+              "top": -2465,
+              "bottom": -879
+            },
+            "body": {
+              "top": -2453,
+              "bottom": -2429
+            }
+          },
+          {
+            "id": "m239",
+            "box": {
+              "top": -879,
+              "bottom": 804
+            },
+            "body": {
+              "top": -867,
+              "bottom": -798.203125
+            }
+          }
+        ]
+      },
+      "failure": "AssertionError [ERR_ASSERTION]: First open must show the actual current reading turn without mounting the whole outline.\n    at scenario (E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:102:12)\n    at async E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:226:116"
+    },
+    {
+      "name": "compact-en-light",
+      "width": 320,
+      "locale": "en-US",
+      "checks": [],
+      "shots": [
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\compact-en-light-00-collapsed.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\compact-en-light-01-reading.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\compact-en-light-failure.png"
+      ],
+      "errors": [],
+      "before": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 288,
+          "height": 357063,
+          "right": 304,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 296,
+          "height": 54,
+          "right": 308,
+          "bottom": 888
+        },
+        "save": {
+          "x": 80.453125,
+          "y": 776,
+          "width": 227.546875,
+          "height": 46,
+          "right": 308,
+          "bottom": 822
+        },
+        "navHidden": true,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "reading": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 288,
+          "height": 357063,
+          "right": 304,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 8,
+          "y": 72,
+          "width": 304,
+          "height": 680,
+          "right": 312,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 296,
+          "height": 54,
+          "right": 308,
+          "bottom": 888
+        },
+        "save": {
+          "x": 9,
+          "y": 707,
+          "width": 302,
+          "height": 44,
+          "right": 311,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "Reading conversation · 4.0 KiB",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "open": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 288,
+          "height": 357063,
+          "right": 304,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 8,
+          "y": 72,
+          "width": 304,
+          "height": 680,
+          "right": 312,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 296,
+          "height": 54,
+          "right": 308,
+          "bottom": 888
+        },
+        "save": {
+          "x": 9,
+          "y": 707,
+          "width": 302,
+          "height": 44,
+          "right": 311,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "diagnostic": {
+        "visible": null,
+        "mounted": [
+          {
+            "id": "m237",
+            "box": {
+              "top": -3954,
+              "bottom": -2465
+            },
+            "body": {
+              "top": -3942,
+              "bottom": -3873.203125
+            }
+          },
+          {
+            "id": "m238",
+            "box": {
+              "top": -2465,
+              "bottom": -879
+            },
+            "body": {
+              "top": -2453,
+              "bottom": -2429
+            }
+          },
+          {
+            "id": "m239",
+            "box": {
+              "top": -879,
+              "bottom": 804
+            },
+            "body": {
+              "top": -867,
+              "bottom": -798.203125
+            }
+          }
+        ]
+      },
+      "failure": "AssertionError [ERR_ASSERTION]: First open must show the actual current reading turn without mounting the whole outline.\n    at scenario (E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:102:12)\n    at async E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:226:116"
+    },
+    {
+      "name": "narrow-zh-dark",
+      "width": 375,
+      "locale": "zh-CN",
+      "dark": true,
+      "checks": [],
+      "shots": [
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\narrow-zh-dark-00-collapsed.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\narrow-zh-dark-01-reading.png",
+        "E:\\chat-reader-temp\\plugin-polish-1206\\edge-navigation-tCPilg\\narrow-zh-dark-failure.png"
+      ],
+      "errors": [],
+      "before": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 343,
+          "height": 357063,
+          "right": 359,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 351,
+          "height": 54,
+          "right": 363,
+          "bottom": 888
+        },
+        "save": {
+          "x": 140,
+          "y": 776,
+          "width": 223,
+          "height": 46,
+          "right": 363,
+          "bottom": 822
+        },
+        "navHidden": true,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "reading": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 343,
+          "height": 357063,
+          "right": 359,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 8,
+          "y": 72,
+          "width": 359,
+          "height": 680,
+          "right": 367,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 351,
+          "height": 54,
+          "right": 363,
+          "bottom": 888
+        },
+        "save": {
+          "x": 9,
+          "y": 707,
+          "width": 357,
+          "height": 44,
+          "right": 366,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "读取对话 · 4.0 KiB",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "open": {
+        "column": {
+          "x": 16,
+          "y": -356259,
+          "width": 343,
+          "height": 357063,
+          "right": 359,
+          "bottom": 804
+        },
+        "frame": {
+          "x": 8,
+          "y": 72,
+          "width": 359,
+          "height": 680,
+          "right": 367,
+          "bottom": 752
+        },
+        "composer": {
+          "x": 12,
+          "y": 834,
+          "width": 351,
+          "height": 54,
+          "right": 363,
+          "bottom": 888
+        },
+        "save": {
+          "x": 9,
+          "y": 707,
+          "width": 357,
+          "height": 44,
+          "right": 366,
+          "bottom": 751
+        },
+        "navHidden": false,
+        "menuHidden": true,
+        "status": "",
+        "overflow": false,
+        "rows": 0,
+        "active": "icon",
+        "saveActive": "",
+        "scroll": 356259
+      },
+      "diagnostic": {
+        "visible": null,
+        "mounted": [
+          {
+            "id": "m237",
+            "box": {
+              "top": -3954,
+              "bottom": -2465
+            },
+            "body": {
+              "top": -3942,
+              "bottom": -3873.203125
+            }
+          },
+          {
+            "id": "m238",
+            "box": {
+              "top": -2465,
+              "bottom": -879
+            },
+            "body": {
+              "top": -2453,
+              "bottom": -2429
+            }
+          },
+          {
+            "id": "m239",
+            "box": {
+              "top": -879,
+              "bottom": 804
+            },
+            "body": {
+              "top": -867,
+              "bottom": -798.203125
+            }
+          }
+        ]
+      },
+      "failure": "AssertionError [ERR_ASSERTION]: First open must show the actual current reading turn without mounting the whole outline.\n    at scenario (E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:102:12)\n    at async E:\\chat-reader-temp\\plugin-polish-1206\\navigation-diagnostic.cjs:226:116"
+    }
+  ],
+  "failures": [
+    {
+      "scenario": "wide-en-light",
+      "error": "First open must show the actual current reading turn without mounting the whole outline."
+    },
+    {
+      "scenario": "narrow-zh-light",
+      "error": "First open must show the actual current reading turn without mounting the whole outline."
+    },
+    {
+      "scenario": "compact-en-light",
+      "error": "First open must show the actual current reading turn without mounting the whole outline."
+    },
+    {
+      "scenario": "narrow-zh-dark",
+      "error": "First open must show the actual current reading turn without mounting the whole outline."
+    }
+  ],
+  "browser": "Edg/158.0.4370.45"
+}

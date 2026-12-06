@@ -1,0 +1,97 @@
+{
+  "out": "E:\\chat-reader-temp\\plugin-polish-1206\\workspace-before-6Owk1n",
+  "checks": [
+    {
+      "name": "320 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "320 light no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "320 light mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "320 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "320 dark no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "320 dark mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "375 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "375 light no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "375 light mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "375 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "375 dark no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "375 dark mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "960 light primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "960 light no duplicate project navigation",
+      "pass": false
+    },
+    {
+      "name": "960 light mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "960 dark primary action and no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "960 dark no duplicate project navigation",
+      "pass": true
+    },
+    {
+      "name": "960 dark mapped rows have no redundant create buttons",
+      "pass": false
+    },
+    {
+      "name": "next source page starts at the top",
+      "pass": true
+    },
+    {
+      "name": "paging retains all 150 choices",
+      "pass": true
+    },
+    {
+      "name": "IME composition does not clear or rebuild results",
+      "pass": false
+    },
+    {
+      "name": "committed search preserves choices and shows its result",
+      "pass": true
+    }
+  ],
+  "fatal": {
+    "message": "Error: failed to find element matching selector \"#past select\"",
+    "stack": "Error: Error: failed to find element matching selector \"#past select\"\n    at CdpElementHandle.$eval (file:///E:/chat-reader-temp/plugin-polish-1206/plugin/node_modules/puppeteer-core/lib/puppeteer/api/ElementHandle.js:496:27)\n    at async CdpFrame.$eval (file:///E:/chat-reader-temp/plugin-polish-1206/plugin/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:469:20)\n    at async CdpPage.$eval (file:///E:/chat-reader-temp/plugin-polish-1206/plugin/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:462:20)\n    at async E:\\chat-reader-temp\\plugin-polish-1206\\plugin\\scripts\\reader-workspace-check.cjs:92:3"
+  }
+}

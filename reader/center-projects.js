@@ -26,7 +26,10 @@ globalThis.ReaderProjectRow = function({id,label,name,sample,projects,value,draf
     option.disabled=true;select.add(option);
   }
   select.value=available?value:value===undefined?"unset":"unavailable";
-  select.onchange=()=>selectValue(select.value);
+  // Keep creation in the existing destination picker once a choice is made.
+  // This is an edit action, never a project ID or an import authorization.
+  select.add(new Option(L("新建 Reader 项目…","Create Reader project…"),"create"));
+  select.onchange=()=>select.value==="create"?edit():selectValue(select.value);
   to.append(select);line.dataset.ready=String(available&&!draft);
   let suggestion;
   if(!draft){
@@ -64,7 +67,7 @@ globalThis.ReaderProjectRow = function({id,label,name,sample,projects,value,draf
     }
     if(suggestion){
       const ambiguous=!!name&&!same&&projects.some(p=>p.name===name);
-      suggestion.hidden=ambiguous||!!same&&same.id===value;
+      suggestion.hidden=available||ambiguous||!!same&&same.id===value;
       suggestion.textContent=same?L("选用同名项目","Use same-name project"):name?L("新建同名项目…","Create same-name project…"):L("新建 Reader 项目…","Create Reader project…");
     }
   };

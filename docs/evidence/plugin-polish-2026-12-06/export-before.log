@@ -1,0 +1,28 @@
+✖ background export failure uses a friendly error and retains the original request (112.9509ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 636.2785
+
+✖ failing tests:
+
+test at tests\reader-panel-labels.test.cjs:138:1
+✖ background export failure uses a friendly error and retains the original request (112.9509ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /PRIVATE_NETWORK_DETAILS/. Input:
+  
+  'PRIVATE_NETWORK_DETAILS'
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-polish-1206\plugin\tests\reader-panel-labels.test.cjs:143:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'PRIVATE_NETWORK_DETAILS',
+    expected: /PRIVATE_NETWORK_DETAILS/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }

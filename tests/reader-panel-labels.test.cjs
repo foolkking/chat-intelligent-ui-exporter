@@ -93,3 +93,69 @@ test('only the newest actionable state appears; polling does not reorder history
  assert.equal(w.ReaderProgress.stateTime(a,{percent:99,nextCheckAt:12345},200),90);assert.equal(w.ReaderProgress.stateTime(a,{phase:'done'},200),200);
  a.phase='done';a.changedAt=200;await w.eval('renderJobs(true)');assert.equal(d.querySelector('#jobs details').dataset.key,'b');b.phase='cancelled';await w.eval('renderJobs(true)');assert.equal(d.querySelector('#jobs').children.length,0);
  }finally{f.close();}});
+
+test("an unrelated task update preserves the review target, keyboard focus and expanded history",async()=>{
+  const f=await fixture();try{
+    const {w,saved}=f,d=w.document,target="00000000-0000-4000-8000-000000000021";
+    saved.jobs=[{key:"review",device:"device",phase:"review",active:false,mode:"save",changedAt:20,
+      review:{receipt:"a".repeat(64),action:"conflict",reason:"other_source_record",partial:false,live_share:false,
+        targets:[{id:target,title:"Synthetic retained copy",proof:"b".repeat(64)}]}},
+      {key:"upload",device:"device",phase:"uploading",active:true,changedAt:10,stats:{bytesSent:10}}];
+    await w.eval("renderJobs(true)");d.querySelector("#history").showModal();
+    const box=d.querySelector('#past [data-key="review"]');box.open=true;
+    const select=box.querySelector("select");select.value=target;select.dispatchEvent(new w.Event("change"));select.focus();
+    saved.jobs[1].stats.bytesSent=20;await w.eval("renderJobs(true)");
+    assert.equal(d.querySelector('#past [data-key="review"]'),box,"unchanged tasks retain their actual nodes");
+    assert.equal(select.value,target);assert.equal(d.activeElement,select);assert(box.open);
+    saved.jobs[0].review.receipt="c".repeat(64);await w.eval("renderJobs(true)");
+    const replaced=d.querySelector('#past [data-key="review"] select');
+    assert.notEqual(replaced,select);assert.equal(replaced.value,"","changed receipt requires a fresh decision");
+  }finally{f.close();}
+});
+
+test("a late prior-account initialization cannot replace the new account's capabilities or destination",async()=>{
+  const f=await fixture();let release;try{
+    const {w,saved}=f,d=w.document,late=new Promise(r=>release=r),nextProject="00000000-0000-4000-8000-000000000031";
+    let started=false;
+    w.ReaderClient.request=async(id,p)=>{
+      if(id==="device"&&p==="capabilities"){started=true;return {json:()=>late};}
+      return {json:async()=>p==="capabilities"?{capture:true,catalog_names:true,catalog_details:true}:
+        p==="projects"?[{id:nextProject,name:"New account project"}]:{items:[],has_more:false}};
+    };
+    const oldInit=w.eval("init()");await settle(()=>started);
+    const prior=saved.device;saved.device={...prior,id:"next-device",user:"next-owner",email:"new@example.test"};
+    saved.destination={device:"next-device",project:nextProject};
+    f.changed({device:{oldValue:prior,newValue:saved.device}},"local");
+    await settle(()=>[...d.querySelector("#view").options].some(o=>o.value==="pinned"));
+    release({capture:false,catalog_names:true,catalog_details:false});await oldInit;
+    assert.equal(d.querySelector("#identity").textContent,"new@example.test");
+    assert.equal(d.querySelector("#choose").disabled,false);
+    assert([...d.querySelector("#view").options].some(o=>o.value==="pinned"));
+    assert.equal(d.querySelector("#target").value,nextProject);
+  }finally{release?.({});f.close();}
+});
+
+test("background export failure uses a friendly error and retains the original request",async()=>{
+  const f=await fixture();try{
+    const {w,saved}=f,d=w.document;saved.exportJob={device:"device",id:"synthetic-export",key:"synthetic-request"};
+    w.ReaderClient.request=async()=>{throw Error("PRIVATE_NETWORK_DETAILS");};
+    await w.eval("pollExport()");
+    assert.doesNotMatch(d.querySelector("#error").textContent,/PRIVATE_NETWORK_DETAILS/);
+    assert.match(d.querySelector("#error").textContent,/not completed/i);
+    assert.equal(saved.exportJob.key,"synthetic-request");
+  }finally{f.close();}
+});
+
+test("same receipt bookkeeping preserves a selected target but a changed target proof clears it",async()=>{
+  const f=await fixture();try{
+    const {w,saved}=f,d=w.document,target="00000000-0000-4000-8000-000000000021";
+    const job={key:"review",device:"device",mode:"save",phase:"review",active:false,
+      review:{receipt:"a".repeat(64),action:"conflict",targets:[{id:target,title:"Synthetic",proof:"b".repeat(64)}]}};
+    saved.jobs=[job];await w.eval("renderJobs(true)");const select=d.querySelector("#past select");
+    select.value=target;select.dispatchEvent(new w.Event("change"));
+    job.observedAt=100;await w.eval("renderJobs(true)");
+    assert.equal(d.querySelector("#past select").value,target);
+    job.review.targets[0].proof="c".repeat(64);await w.eval("renderJobs(true)");
+    assert.equal(d.querySelector("#past select").value,"");
+  }finally{f.close();}
+});

@@ -5,7 +5,7 @@ const node=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.classNam
 const label=(el,copy)=>{el.title=copy;el.setAttribute("aria-label",copy);};
 const icon=(el,name,copy)=>{el.replaceChildren(glyph(name));label(el,copy);};
 const opt=(value,title)=>new Option(title,value);
-let device,projects=[],caps={},epoch=0,next=0,timer,composing=false,menuOwner,settingsOwner,historyOwner,catalogController;
+let device,projects=[],caps={},epoch=0,bootEpoch=0,next=0,timer,composing=false,menuOwner,settingsOwner,historyOwner,catalogController;
 const pendingRows=new Set();
 const setText=(id,cn,en)=>$(id).textContent=L(cn,en);
 document.documentElement.lang=zh?"zh-CN":"en";
@@ -44,6 +44,7 @@ function problem(e){
   return L("操作未完成，请重试。","Action not completed. Try again.");
 }
 function showError(e){
+  if(e?.name==="AbortError")return;
   const d=document.querySelector("dialog[open]");let out=$("error");
   if(d){out=d.querySelector(".dialog-error");if(!out){out=node("p","dialog-error");out.setAttribute("role","alert");d.append(out);}}
   out.textContent=problem(e);
@@ -59,11 +60,15 @@ function link(title,cid,aid=null,files=false){
   const a=node("a","",title);a.href=READER_ORIGIN+"/conversations/"+cid+(files?"?files=open"+(aid?"&attachmentId="+aid:""):"");
   a.target="_blank";a.rel="noopener noreferrer";return a;
 }
-async function session(){const {device:d}=await storage.get("device");if(!device||d?.id!==device.id||d.origin!==READER_ORIGIN)throw Error(L("账号已改变，请重开侧栏。","Account changed. Reopen the side panel."));}
-async function req(path,opts){await session();return ReaderClient.request(device.id,path,opts);}
-const json=async(path,opts)=>(await req(path,opts)).json();
-const cmd=async fields=>{await session();const w=await chrome.runtime.sendMessage({kind:"wake"});if(!w?.ok)throw Error("Reader transfer unavailable");
-  const r=await chrome.runtime.sendMessage({kind:"panel-host",device:device.id,...fields});if(!r?.ok)throw Error(r?.error||"Reader task unavailable");};
+const sameOwner=(a,b)=>!!a&&!!b&&a.id===b.id&&a.user===b.user&&a.origin===READER_ORIGIN&&b.origin===READER_ORIGIN;
+async function session(owner=device){
+  const {device:d}=await storage.get("device");
+  if(!sameOwner(owner,device)||!sameOwner(owner,d))throw new DOMException("Account changed","AbortError");
+}
+async function req(path,opts,owner=device){await session(owner);return ReaderClient.request(owner.id,path,opts);}
+const json=async(path,opts,owner=device)=>{const value=await (await req(path,opts,owner)).json();await session(owner);return value;};
+const cmd=async fields=>{const owner=device;await session(owner);const w=await chrome.runtime.sendMessage({kind:"wake"});if(!w?.ok)throw Error("Reader transfer unavailable");
+  await session(owner);const r=await chrome.runtime.sendMessage({kind:"panel-host",device:owner.id,...fields});if(!r?.ok)throw Error(r?.error||"Reader task unavailable");};
 function dateLabel(value){
   if(!value)return null;
   const d=new Date(/T/.test(value)&&!/(Z|[+-]\d\d:\d\d)$/i.test(value)?value+"Z":value);if(isNaN(+d))return null;
@@ -186,7 +191,7 @@ async function load(reset){
 }
 let options;
 async function readOptions(){if(!device||!caps.context_settings)return;
-  const v=await json("context/options");await session();options=v;$("ai-options").hidden=false;
+  const owner=device,v=await json("context/options",undefined,owner);await session(owner);options=v;$("ai-options").hidden=false;
   $("ai-files").checked=v.attachments==="include";$("ai-handoff").checked=v.continuation==="auto";}
 $("ai-save").onclick=()=>run($("ai-save"),async()=>{if(!options)return;
   const body={preset_id:options.preset_id,revision:options.revision,include_attachments:$("ai-files").checked,include_continuation:$("ai-handoff").checked};
@@ -212,30 +217,46 @@ $("history").onclose=()=>restoreDialogOwner($("history"),historyOwner?.isConnect
 async function init(retry=false){
   // A registered device can still be disconnected while its catalog is
   // unavailable. Never offer an empty project picker as a writable destination.
-  const retryButton=$("boot-retry");
+  const retryButton=$("boot-retry"),generation=++bootEpoch;
   try{
-  await ReaderClient.trust;({device}=await storage.get("device"));$("pair").hidden=!!device;$("settings-label").hidden=false;
+  await ReaderClient.trust;const stored=await storage.get("device");if(generation!==bootEpoch)return;
+  device=stored.device;const owner=device;
+  $("pair").hidden=!!device;$("settings-label").hidden=false;
   renderIdentity();$("auth-status").textContent="";
   $("auth-action").textContent=device?L("重新连接","Reconnect"):L("连接 Reader","Connect to Reader");
   $("disconnect").hidden=$("history-link").hidden=$("mapping-settings").hidden=!device;
   $("boot").hidden=!device;$("library").hidden=$("dest").hidden=$("choose").disabled=true;if(!device){await showPair("status");return;}
 
   $("boot-status").textContent=L("正在读取资料…","Loading library…");
-  const available=await json("capabilities"),scopes=await json("projects");await session();
+  const available=await json("capabilities",undefined,owner);if(generation!==bootEpoch)return;
+  const scopes=await json("projects",undefined,owner);if(generation!==bootEpoch)return;
   caps=available;projects=scopes;pOptions($("filter"),true);pOptions($("target"),false);
+  if(!caps.context_settings){options=null;$("ai-options").hidden=true;}
   $("view").replaceChildren(opt(caps.catalog_details?"recent":"library",caps.catalog_details?L("最近的对话","Recent conversations"):L("对话","Conversations")));
   if(caps.catalog_details)$("view").append(opt("pinned",L("已置顶","Pinned")));
-  const {destination:d,sourceLookupDevice}=await storage.get(["destination","sourceLookupDevice"]);const valid=d?.device===device.id&&[...$("target").options].some(o=>o.value===(d.project||""));
+  const {destination:d,sourceLookupDevice}=await storage.get(["destination","sourceLookupDevice"]);await session(owner);if(generation!==bootEpoch)return;
+  const valid=d?.device===device.id&&[...$("target").options].some(o=>o.value===(d.project||""));
   $("source-lookup-setting").hidden=caps.source_lookup!==true;$("source-lookup").checked=sourceLookupDevice===device.id;
-  if(valid){$("target").value=d.project||"";$("share-label").checked=!!d.showName;$("text-only").checked=!!d.textOnly;}else if(d)await storage.remove("destination");
+  if(valid){$("target").value=d.project||"";$("share-label").checked=!!d.showName;$("text-only").checked=!!d.textOnly;}
+  else {
+    $("target").value="";$("share-label").checked=$("text-only").checked=false;
+    if(d?.device===owner.id)await navigator.locks.request("reader-device",async()=>{
+      await session(owner);if(generation!==bootEpoch)return;
+      const latest=(await storage.get("destination")).destination;
+      if(generation===bootEpoch&&JSON.stringify(latest)===JSON.stringify(d))await storage.remove("destination");
+    });
+    if(generation!==bootEpoch)return;
+  }
   $("destination-needed").hidden=valid||!caps.capture;
-  if(!caps.capture)$("target-label").textContent=L("此实例未启用网页保存。资料浏览和导出仍可用。","Web capture is unavailable. Browsing and export are still available.");
+  $("target-label").textContent=caps.capture?L("新对话保存到","Save new conversations to"):
+    L("此实例未启用网页保存。资料浏览和导出仍可用。","Web capture is unavailable. Browsing and export are still available.");
   $("choose").disabled=$("target").disabled=!caps.capture;
   const returnToSearch=retry&&(document.activeElement===retryButton||document.activeElement===document.body);
   $("dest").hidden=$("library").hidden=false;$("boot").hidden=retryButton.hidden=true;
   if(returnToSearch)focus($("q"));
-  await renderJobs();void observeTasks();await load(true);
+  await renderJobs();if(generation!==bootEpoch)return;void observeTasks();await load(true);
   }catch(e){
+    if(generation!==bootEpoch||e.name==="AbortError")return;
     $("library").hidden=$("dest").hidden=$("choose").disabled=true;
     $("boot").hidden=retryButton.hidden=false;$("boot-status").textContent=e.status===404?
       L("此 Reader 未提供插件资料接口。请核对服务器版本和实例策略。","The extension catalog is unavailable on this Reader. Check the server version and its policy."):problem(e);
@@ -269,7 +290,7 @@ $("connect").onclick=()=>run($("connect"),()=>showPair(device?"reconnect":"start
 $("auth-action").onclick=()=>{ $("settings").close();$("pair").hidden=false;$("connect").click();};
 setText("mapping-settings","管理来源项目对应关系","Manage import destinations");
 async function editSavedMappings(){
-  const box=$("mapping-editor"),owner=device;if(!owner)return;const {batchMappings=[]}=await storage.get("batchMappings");await session();
+  const box=$("mapping-editor"),owner=device;if(!owner)return;const {batchMappings=[]}=await storage.get("batchMappings");await session(owner);
   const own=batchMappings.filter(m=>m.user===owner.user&&m.origin===READER_ORIGIN),lines=[];
   let number=0;for(const m of own)for(const [group,value] of Object.entries(m.targets||{})){
     const line=node("div","line"),id="remembered-destination-"+(++number),name=ReaderRoutes.projectName(m.labels?.[group],group.slice(8))||
@@ -295,7 +316,8 @@ $("q").oncompositionstart=()=>{composing=true;clearTimeout(timer);epoch++;catalo
 function schedule(){if(composing)return;clearTimeout(timer);epoch++;catalogController?.abort();timer=setTimeout(()=>load(true),180);}
 $("q").oninput=schedule;$("search").onsubmit=e=>{e.preventDefault();if(!composing)load(true);};
 $("filter").onchange=$("view").onchange=()=>load(true);$("more").onclick=()=>run($("more"),()=>load(false));
-chrome.storage.onChanged.addListener((c,area)=>{if(area!=="local")return;if(c.device&&(c.device.newValue?.id!==device?.id||c.device.newValue?.user!==device?.user||c.device.newValue?.origin!==device?.origin)){catalogController?.abort();epoch++;projects=[];caps={};$("mapping-editor").replaceChildren();$("jobs").replaceChildren();$("past").replaceChildren();void init().catch(showError);return;}
+chrome.storage.onChanged.addListener((c,area)=>{if(area!=="local")return;if(c.device&&(c.device.newValue?.id!==device?.id||c.device.newValue?.user!==device?.user||c.device.newValue?.origin!==device?.origin)){catalogController?.abort();epoch++;projects=[];caps={};options=null;
+  $("ai-options").hidden=$("source-lookup-setting").hidden=true;$("ai-status").textContent="";$("mapping-editor").replaceChildren();$("jobs").replaceChildren();$("past").replaceChildren();void init().catch(showError);return;}
   if(c.device){device=c.device.newValue;renderIdentity();}
   if(c.jobs||c.exportJob||c.seenWarnings)renderJobs().catch(showError);});
 init().catch(showError);setInterval(pollExport,1600);

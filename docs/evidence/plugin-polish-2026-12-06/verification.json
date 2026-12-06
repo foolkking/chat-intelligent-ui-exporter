@@ -1,0 +1,40 @@
+{
+  "recordedAt": "2026-12-06T16:35:56.6000378+08:00",
+  "base": "4e10f0fba87b715759674e5e75871e35934ab601",
+  "version": "0.3.18",
+  "node": "24.22.3",
+  "tests": {
+    "skipReason": "unchanged missing private fixtures",
+    "total": 653,
+    "passed": 590,
+    "skipped": 63,
+    "failed": 0
+  },
+  "navigation": {
+    "failed": 0,
+    "passed": 46,
+    "browserLegacy": "not passed: identical baseline/candidate blank-body fixture; see diagnostic",
+    "skipped": 0
+  },
+  "browser": {
+    "workspace-final-zh": {
+      "passed": 31,
+      "failed": 0,
+      "report": "workspace-final-zh.json"
+    },
+    "workspace-final-en": {
+      "passed": 31,
+      "failed": 0,
+      "report": "workspace-final-en.json"
+    },
+    "settings-final": {
+      "passed": 36,
+      "failed": 0,
+      "report": "settings-final.json"
+    }
+  },
+  "readerChanged": false,
+  "realAccountAcceptance": false,
+  "ci": "pending",
+  "desktop": "pending"
+}

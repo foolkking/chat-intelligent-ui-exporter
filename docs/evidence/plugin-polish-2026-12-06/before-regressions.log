@@ -1,0 +1,90 @@
+✖ task history preserves an unchanged review row while a sibling publishes progress (164.5568ms)
+✖ ambiguous row update is disabled until an explicit target is selected (46.6949ms)
+✖ an unrelated task update preserves the review target, keyboard focus and expanded history (119.3824ms)
+✖ a late prior-account initialization cannot replace the new account's capabilities or destination (59.9264ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 740.8219
+
+✖ failing tests:
+
+test at tests\reader-center-lifecycle.test.cjs:75:1
+✖ task history preserves an unchanged review row while a sibling publishes progress (164.5568ms)
+  AssertionError [ERR_ASSERTION]: Values have same structure but are not reference-equal:
+  
+  HTMLLIElement {
+    Symbol(SameObject caches): [Object: null prototype] {
+      dataset: DOMStringMap {}
+    }
+  }
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-polish-1206\plugin\tests\reader-center-lifecycle.test.cjs:88:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: {},
+    expected: {},
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-center-lifecycle.test.cjs:96:1
+✖ ambiguous row update is disabled until an explicit target is selected (46.6949ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-polish-1206\plugin\tests\reader-center-lifecycle.test.cjs:104:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-panel-labels.test.cjs:97:1
+✖ an unrelated task update preserves the review target, keyboard focus and expanded history (119.3824ms)
+  AssertionError [ERR_ASSERTION]: unchanged tasks retain their actual nodes
+  
+  HTMLDetailsElement {
+    Symbol(SameObject caches): [Object: null prototype] {
+      dataset: DOMStringMap {}
+    }
+  }
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-polish-1206\plugin\tests\reader-panel-labels.test.cjs:108:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: {},
+    expected: {},
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-panel-labels.test.cjs:116:1
+✖ a late prior-account initialization cannot replace the new account's capabilities or destination (59.9264ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-polish-1206\plugin\tests\reader-panel-labels.test.cjs:132:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

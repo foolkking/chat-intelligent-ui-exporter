@@ -1,0 +1,287 @@
+TAP version 13
+# Subtest: scroll-gated chapter hydrates from a mounted placeholder
+ok 1 - scroll-gated chapter hydrates from a mounted placeholder
+  ---
+  duration_ms: 246.092889
+  type: 'test'
+  ...
+# Subtest: scroll-gated chapter hydrates from a paginated placeholder
+ok 2 - scroll-gated chapter hydrates from a paginated placeholder
+  ---
+  duration_ms: 137.058968
+  type: 'test'
+  ...
+# Subtest: a stable empty placeholder never counts as an answer, while a verified body permits explicit chapter fallback
+ok 3 - a stable empty placeholder never counts as an answer, while a verified body permits explicit chapter fallback
+  ---
+  duration_ms: 369.62165
+  type: 'test'
+  ...
+# Subtest: a CSS-skipped mapping alias is preparation-only and an ancestor hidden by the page stays untouched
+ok 4 - a CSS-skipped mapping alias is preparation-only and an ancestor hidden by the page stays untouched
+  ---
+  duration_ms: 67.43916
+  type: 'test'
+  ...
+# Subtest: a live partial body can finish in the same shell only when its complete source corroborates it
+ok 5 - a live partial body can finish in the same shell only when its complete source corroborates it
+  ---
+  duration_ms: 191.913061
+  type: 'test'
+  ...
+# Subtest: reordering a unique landmark between identical headings prevents an ordinal-only match
+ok 6 - reordering a unique landmark between identical headings prevents an ordinal-only match
+  ---
+  duration_ms: 15.240362
+  type: 'test'
+  ...
+# Subtest: CSS resumes painting without DOM mutations and a late semantic level is fused without renumbering the requested title
+ok 7 - CSS resumes painting without DOM mutations and a late semantic level is fused without renumbering the requested title
+  ---
+  duration_ms: 71.848019
+  type: 'test'
+  ...
+# Subtest: a stationary jump checks identities at boundaries, not every animation frame
+ok 8 - a stationary jump checks identities at boundaries, not every animation frame
+  ---
+  duration_ms: 771.94909
+  type: 'test'
+  ...
+# {"fixture":"80-mounted-synthetic-messages","frames":10,"elapsedMs":640,"historyMs":0,"bodyWaitMs":0,"landingMs":640,"inventoryScans":2,"bodyChecks":81,"strategy":"dom","nativeStatus":"unused","lineErrorPx":0,"corrections":0}
+# Subtest: combine source chapters with unique mounted structured titles and keep API-only chapters
+ok 9 - combine source chapters with unique mounted structured titles and keep API-only chapters
+  ---
+  duration_ms: 29.497034
+  type: 'test'
+  ...
+# Subtest: non-heading rendering lands on a corroborated unique chapter block, never prose, code, or a duplicate
+ok 10 - non-heading rendering lands on a corroborated unique chapter block, never prose, code, or a duplicate
+  ---
+  duration_ms: 72.998782
+  type: 'test'
+  ...
+# Subtest: far history can pass 12 seconds only with advancing identified windows; a stationary boundary is not repeatedly probed
+ok 11 - far history can pass 12 seconds only with advancing identified windows; a stationary boundary is not repeatedly probed
+  ---
+  duration_ms: 184.397394
+  type: 'test'
+  ...
+# Subtest: new repeated identity containers land on the actual response heading, not the sr-only role marker
+ok 12 - new repeated identity containers land on the actual response heading, not the sr-only role marker
+  ---
+  duration_ms: 70.035917
+  type: 'test'
+  ...
+# Subtest: a new response container with only its 1px role label rendered cannot certify a message landing
+ok 13 - a new response container with only its 1px role label rendered cannot certify a message landing
+  ---
+  duration_ms: 65.257635
+  type: 'test'
+  ...
+# Subtest: message success requires a stable, identified and actually visible destination
+ok 14 - message success requires a stable, identified and actually visible destination
+  ---
+  duration_ms: 40.758472
+  type: 'test'
+  ...
+# Subtest: verified lower landing stays above the composer and adds an isolated, non-scrolling focus cue
+ok 15 - verified lower landing stays above the composer and adds an isolated, non-scrolling focus cue
+  ---
+  duration_ms: 62.496596
+  type: 'test'
+  ...
+# Subtest: focus is cleared before another jump, on caller cancellation, route changes and transcript edits
+ok 16 - focus is cleared before another jump, on caller cancellation, route changes and transcript edits
+  ---
+  duration_ms: 160.754625
+  type: 'test'
+  ...
+# Subtest: a replacement scroll root is resolved again while the same target remains mounted
+ok 17 - a replacement scroll root is resolved again while the same target remains mounted
+  ---
+  duration_ms: 54.398957
+  type: 'test'
+  ...
+# Subtest: initial empty virtual mount waits for identified history instead of returning unmounted
+ok 18 - initial empty virtual mount waits for identified history instead of returning unmounted
+  ---
+  duration_ms: 39.708438
+  type: 'test'
+  ...
+# Subtest: far jumps wait for a delayed virtual window and then verify the actual target
+ok 19 - far jumps wait for a delayed virtual window and then verify the actual target
+  ---
+  duration_ms: 80.000161
+  type: 'test'
+  ...
+# Subtest: negative reverse-flex scrollports land on an earlier mounted section, not the zero bottom boundary
+ok 20 - negative reverse-flex scrollports land on an earlier mounted section, not the zero bottom boundary
+  ---
+  duration_ms: 54.074402
+  type: 'test'
+  ...
+# Subtest: a reverse virtual probe from the newest mounted window reaches and verifies an older ID
+ok 21 - a reverse virtual probe from the newest mounted window reaches and verifies an older ID
+  ---
+  duration_ms: 53.804921
+  type: 'test'
+  ...
+# Subtest: a heading that is not rendered yet is awaited, not treated as a permanent missing target
+ok 22 - a heading that is not rendered yet is awaited, not treated as a permanent missing target
+  ---
+  duration_ms: 52.780114
+  type: 'test'
+  ...
+# Subtest: a layout-zero target can materialize later without a false hidden failure
+ok 23 - a layout-zero target can materialize later without a false hidden failure
+  ---
+  duration_ms: 53.681642
+  type: 'test'
+  ...
+# Subtest: the final awaited frame cannot conceal a route or branch mutation behind success
+ok 24 - the final awaited frame cannot conceal a route or branch mutation behind success
+  ---
+  duration_ms: 74.262804
+  type: 'test'
+  ...
+# Subtest: the final awaited frame must revalidate exact heading visibility, not just its message
+ok 25 - the final awaited frame must revalidate exact heading visibility, not just its message
+  ---
+  duration_ms: 111.142677
+  type: 'test'
+  ...
+# Subtest: geometry moved on the success frame must be stabilized again
+ok 26 - geometry moved on the success frame must be stabilized again
+  ---
+  duration_ms: 49.778387
+  type: 'test'
+  ...
+# Subtest: same-ID concurrent visible nodes are ambiguous, never first-match success
+ok 27 - same-ID concurrent visible nodes are ambiguous, never first-match success
+  ---
+  duration_ms: 22.826931
+  type: 'test'
+  ...
+# Subtest: role evidence must agree with the requested metadata before jump success
+ok 28 - role evidence must agree with the requested metadata before jump success
+  ---
+  duration_ms: 44.318417
+  type: 'test'
+  ...
+# Subtest: trusted manual scroll cancels direct jumps and removes temporary listeners without a late write
+ok 29 - trusted manual scroll cancels direct jumps and removes temporary listeners without a late write
+  ---
+  duration_ms: 22.086273
+  type: 'test'
+  ...
+# Subtest: caller cancellation during deferred rendering produces no late scroll or success
+ok 30 - caller cancellation during deferred rendering produces no late scroll or success
+  ---
+  duration_ms: 21.502005
+  type: 'test'
+  ...
+# Subtest: visible position never returns an offscreen overscan row in another root
+ok 31 - visible position never returns an offscreen overscan row in another root
+  ---
+  duration_ms: 22.330938
+  type: 'test'
+  ...
+# Subtest: nested scrollports must reveal the inner port through its live outer container
+ok 32 - nested scrollports must reveal the inner port through its live outer container
+  ---
+  duration_ms: 46.951086
+  type: 'test'
+  ...
+# Subtest: a remounted partial body is uncertain rendering, not proof of a new branch
+ok 33 - a remounted partial body is uncertain rendering, not proof of a new branch
+  ---
+  duration_ms: 55.752926
+  type: 'test'
+  ...
+# Subtest: an unresolved changed remount never passes by identity and a stable rectangle alone
+ok 34 - an unresolved changed remount never passes by identity and a stable rectangle alone
+  ---
+  duration_ms: 119.412918
+  type: 'test'
+  ...
+# Subtest: visual viewport, composer and attainable scroll boundaries constrain the final visible target
+ok 35 - visual viewport, composer and attainable scroll boundaries constrain the final visible target
+  ---
+  duration_ms: 128.274419
+  type: 'test'
+  ...
+# Subtest: trusted keyboard and touch abort, but a programmatic scroll or untrusted wheel does not
+ok 36 - trusted keyboard and touch abort, but a programmatic scroll or untrusted wheel does not
+  ---
+  duration_ms: 132.246662
+  type: 'test'
+  ...
+# Subtest: late duplicate identity removal is awaited and canonical mapping-node aliases still locate
+ok 37 - late duplicate identity removal is awaited and canonical mapping-node aliases still locate
+  ---
+  duration_ms: 50.85932
+  type: 'test'
+  ...
+# Subtest: a direct jump refuses an already contradicted branch or active generation
+ok 38 - a direct jump refuses an already contradicted branch or active generation
+  ---
+  duration_ms: 42.408342
+  type: 'test'
+  ...
+# Subtest: variable-height virtual far jumps work bidirectionally, including first and last messages
+ok 39 - variable-height virtual far jumps work bidirectionally, including first and last messages
+  ---
+  duration_ms: 667.659197
+  type: 'test'
+  ...
+# Subtest: current section uses the real reading line and retains the duplicate heading ordinal
+ok 40 - current section uses the real reading line and retains the duplicate heading ordinal
+  ---
+  duration_ms: 33.94924
+  type: 'test'
+  ...
+# Subtest: abort and deadline wake a jump even when animation frames are suspended
+ok 41 - abort and deadline wake a jump even when animation frames are suspended
+  ---
+  duration_ms: 44.204915
+  type: 'test'
+  ...
+# Subtest: only a fresh exact source body can corroborate an otherwise uncertain remount
+ok 42 - only a fresh exact source body can corroborate an otherwise uncertain remount
+  ---
+  duration_ms: 45.564937
+  type: 'test'
+  ...
+# Subtest: native history preparation cannot certify a false reply or silently use geometry in an E2 trial
+ok 43 - native history preparation cannot certify a false reply or silently use geometry in an E2 trial
+  ---
+  duration_ms: 146.274047
+  type: 'test'
+  ...
+# Subtest: semantic chapter survives an inserted sibling but never jumps to a relocated parent or another conversation
+ok 44 - semantic chapter survives an inserted sibling but never jumps to a relocated parent or another conversation
+  ---
+  duration_ms: 19.506711
+  type: 'test'
+  ...
+# Subtest: when the only remaining native shell has a non-message key, it can prepare but cannot certify
+ok 45 - when the only remaining native shell has a non-message key, it can prepare but cannot certify
+  ---
+  duration_ms: 72.862538
+  type: 'test'
+  ...
+# Subtest: a fixed overlay covering the landing blocks success even with correct IDs, stable geometry and scrollTop
+ok 46 - a fixed overlay covering the landing blocks success even with correct IDs, stable geometry and scrollTop
+  ---
+  duration_ms: 211.224911
+  type: 'test'
+  ...
+1..46
+# tests 46
+# suites 0
+# pass 46
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5614.003222

@@ -35,6 +35,6 @@
   },
   "readerChanged": false,
   "realAccountAcceptance": false,
-  "ci": "pending",
-  "desktop": "pending"
+  "ci": "success: 47628778994/1 on 5ff10e2ec6f000177739dd0a5bd17618cb59a4a9",
+  "desktop": "replaced 0.3.18; 68 files read back; browser reload pending"
 }

@@ -1,0 +1,62 @@
+{
+  "recordedAt": "2026-12-06T16:41:58.7653222+08:00",
+  "commit": "5ff10e2ec6f000177739dd0a5bd17618cb59a4a9",
+  "ci": {
+    "notice": "Private configured installer steps are inapplicable and skipped; local instance ZIP verified against exact CI reference; Actions Node 20 deprecation notice retained.",
+    "updatedAt": "2026-12-06T08:38:07Z",
+    "exactNeutralCiBytesVerified": true,
+    "createdAt": "2026-12-06T08:36:41Z",
+    "job": 146016228280,
+    "conclusion": "success",
+    "referenceArtifact": 15978562839,
+    "navigation": {
+      "passed": 46,
+      "failed": 0
+    },
+    "tests": {
+      "passed": 590,
+      "failed": 0,
+      "skipped": 63
+    },
+    "attempt": 1,
+    "offscreen": {
+      "passed": 13,
+      "failed": 0
+    },
+    "installerBuiltLocally": true,
+    "run": 47628778994
+  },
+  "package": {
+    "version": "0.3.18",
+    "files": 68,
+    "installSha256": "06f3d1e9afaf213c17ddc07c996f468562a2d6084f891279cc55153fb8ccb18d",
+    "referenceSha256": "9387cbc6b42e3d893996018be7fd74a8906b9e4eb91f3f7d8122cfd9a667e58a"
+  },
+  "desktop": {
+    "at": "2026-12-06T16:40:12.2049431+08:00",
+    "version": "0.3.18",
+    "previous": "0.3.17",
+    "path": "C:\\Users\\86182\\Desktop\\chat-reader-0.2.0",
+    "archive": "C:\\Users\\86182\\Desktop\\chat-reader-0.2.0.zip",
+    "rollback": "C:\\Users\\86182\\Desktop\\wkkk\\chat-reader-plugin-polish-0318-verified\\rollback-0.3.17",
+    "rollbackArchive": "C:\\Users\\86182\\Desktop\\wkkk\\chat-reader-plugin-polish-0318-verified\\chat-reader-0.3.17.zip",
+    "verifiedFiles": 68,
+    "rollbackFiles": 68,
+    "commit": "5ff10e2ec6f000177739dd0a5bd17618cb59a4a9",
+    "ciRun": 47628778994,
+    "ciAttempt": 1,
+    "ciJob": 146016228280,
+    "ciReferenceArtifact": 15978562839,
+    "sha256": "06f3d1e9afaf213c17ddc07c996f468562a2d6084f891279cc55153fb8ccb18d",
+    "referenceSha256": "9387cbc6b42e3d893996018be7fd74a8906b9e4eb91f3f7d8122cfd9a667e58a",
+    "extensionId": "gihbiofiiflkckcmomddkkjkoifkddfi",
+    "permissionsUnchanged": true,
+    "browserStorageChanged": false,
+    "browserReloaded": false,
+    "readerChanged": false,
+    "realChatGPTAcceptance": false
+  },
+  "browserReloaded": false,
+  "realAccountAcceptance": false,
+  "readerChanged": false
+}

@@ -97,30 +97,32 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       if(!await centerPage(s))throw Error("source-changed");
       return {catalog:m.catalog,scope:binding.scope,namesRevision:changed.namesRevision,observed:changed.evidence||{},...names};
     }
-    return navigator.locks.request("reader-start",async()=>{
+    const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","device"]),{device}=snapshot;
+    const plan=ReaderBatch.plans(snapshot).find(p=>p.id===m.plan);
+    if(plan?.id!==m.plan||plan?.device!==device?.id||device?.origin!==READER_ORIGIN||plan.origin!==READER_ORIGIN||plan.user!==device.user||plan.source.kind!=="web")throw Error("owner-changed");
+    const item=plan.items.find(i=>i.key===m.key&&ReaderBatch.executable(i));if(!item)throw Error("plan-invalid");
+    // A cached import frame can outlive slow API/worker calls. Re-read ownership
+    // and the fixed selection, never act on a cancelled or retargeted snapshot.
+    const current=async()=>{
       if(!await centerPage(s))throw Error("source-changed");
-      const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","device","jobs"]),{device,jobs=[]}=snapshot;
-      const plan=ReaderBatch.plans(snapshot).find(p=>p.id===m.plan);
-      if(plan?.id!==m.plan||plan?.device!==device?.id||device?.origin!==READER_ORIGIN||plan.origin!==READER_ORIGIN||plan.user!==device.user||plan.source.kind!=="web")throw Error("owner-changed");
-      const item=plan.items.find(i=>i.key===m.key&&ReaderBatch.executable(i));if(!item)throw Error("plan-invalid");
-      // A cached import frame can outlive slow API/worker calls. Re-read ownership
-      // and the fixed selection, never act on a cancelled or retargeted snapshot.
-      const current=async()=>{
-        if(!await centerPage(s))throw Error("source-changed");
-        const stored=await chrome.storage.local.get(["device","batchPlan","batchBacklog"]),now=stored.device,next=ReaderBatch.plans(stored).find(p=>p.id===m.plan);
-        if(now?.id!==device.id||now.user!==device.user||now.origin!==device.origin||
-          next?.id!==plan.id||next.device!==device.id||next.user!==device.user||next.origin!==READER_ORIGIN)throw Error("owner-changed");
-        const row=next.items.find(i=>i.key===item.key);
-        if(!ReaderBatch.executable(row)||row.id!==item.id||row.group!==item.group||row.project!==item.project||
-          next.attachments!==plan.attachments||next.source.kind!=="web"||next.source.scope!==plan.source.scope||
-          next.source.catalog!==plan.source.catalog)throw Error("plan-invalid");
-      };
+      const stored=await chrome.storage.local.get(["device","batchPlan","batchBacklog"]),now=stored.device,next=ReaderBatch.plans(stored).find(p=>p.id===m.plan);
+      if(now?.id!==device.id||now.user!==device.user||now.origin!==device.origin||
+        next?.id!==plan.id||next.device!==device.id||next.user!==device.user||next.origin!==READER_ORIGIN)throw Error("owner-changed");
+      const row=next.items.find(i=>i.key===item.key);
+      if(!ReaderBatch.executable(row)||row.id!==item.id||row.group!==item.group||row.project!==item.project||
+        next.attachments!==plan.attachments||next.source.kind!=="web"||next.source.scope!==plan.source.scope||
+        next.source.catalog!==plan.source.catalog)throw Error("plan-invalid");
+    };
+    const key=await sourceKey(item.id);
+    return navigator.locks.request("reader-start:"+key,async()=>{
+      await current();
+      const {jobs=[]}=await chrome.storage.local.get("jobs");
       const c=(await chrome.storage.session.get("catalog:"+plan.source.catalog))["catalog:"+plan.source.catalog];
       // Retained plans can still carry a project URL slug from an older client.
       const oldGroup=item.group?.startsWith("project:")&&ReaderRoutes.projectId(item.group.slice(8));
       if(!c||!c.scope||c.scope!==plan.source.scope||!c.rows.some(r=>r.id===item.id&&
         (r.group===item.group||oldGroup&&r.group==="project:"+oldGroup))||!await liveBatch(c))throw Error("source-changed");
-      const key=await sourceKey(item.id),existing=jobs.find(j=>j.device===device.id&&j.sourceKey===key&&j.key!==item.key&&j.mode!=="append"&&pendingSave(j));
+      const existing=jobs.find(j=>j.device===device.id&&j.sourceKey===key&&j.key!==item.key&&j.mode!=="append"&&pendingSave(j));
       if(existing)throw Error("source-busy");
       const read=async path=>{
         try{return await (await ReaderClient.request(device.id,path)).json();}

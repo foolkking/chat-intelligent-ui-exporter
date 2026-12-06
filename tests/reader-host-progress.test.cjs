@@ -422,6 +422,24 @@ test("more than twelve unresolved receipts survive history trimming and an unrel
   await e.tick();assert.equal(e.calls.length,7);assert.equal(new Set(e.calls.map(c=>c.route)).size,7);
 });
 
+test("after host restart two locally queued packages retain their bindings and upload serially without another click",async()=>{
+  const other=webcrypto.randomUUID(),otherId=webcrypto.randomUUID(),finish=[],started=new Set();
+  let inFlight=0,maxInFlight=0;
+  const accepted=new Map(),e=await environment({patch:{phase:"upload-wait",active:true},response(route,opts){
+    const [kind,k,part]=route.split("/");
+    if(kind==="requests")return Response.json({id:accepted.get(k)||null});
+    if(kind==="imports")return Response.json({id:k,status:"committed",conversation_id:k});
+    if(kind!=="transfers")return;
+    if(!part){assert.equal(opts.method,"POST");assert.ok(!started.has(k));started.add(k);
+      maxInFlight=Math.max(maxInFlight,++inFlight);return Response.json({size:3,offset:0,chunk_bytes:3});}
+    if(part==="chunks")return Response.json({size:3,offset:3});
+    if(part==="finish"){inFlight--;finish.push(k);const id=k===key?iid:otherId;accepted.set(k,id);return Response.json({id});}
+  }});
+  e.stage({...e.job(),key:other,sourceKey:"second-source"});
+  await Promise.all([e.tick(),e.tick()]);await e.tick();await e.tick();
+  assert.deepEqual(finish,[key,other]);assert.equal(maxInFlight,1);
+  assert.deepEqual(e.all().map(j=>[j.phase,j.iid]),[["done",iid],["done",otherId]]);
+});
 test("only a genuine other-transfer rejection queues a sealed package and the host finishes it after release",async()=>{
   let blocked=true;
   const e=await environment({patch:{phase:"upload-paused",active:false},response(route,opts){

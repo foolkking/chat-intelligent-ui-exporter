@@ -665,14 +665,16 @@
       const item=plan.items.find(i=>i.key===key);
       if(!ReaderBatch.executable(item))return null;
       const j=(snapshot.jobs||[]).find(j=>j.key===key);
-      if(!j||!j.iid&&!j.packageReady&&!j.active&&!ReaderProgress.scheduledCheck(j)&&!["cancelled","review","result-unavailable"].includes(j.phase))
-        return navigator.locks.request("reader-start",async()=>{
-          const sourceKey=await ReaderProgress.sourceKey(item.id),list=(await storage.get("jobs")).jobs||[];
+      if(!j||!j.iid&&!j.packageReady&&!j.active&&!ReaderProgress.scheduledCheck(j)&&!["cancelled","review","result-unavailable"].includes(j.phase)){
+        const sourceKey=await ReaderProgress.sourceKey(item.id);
+        return navigator.locks.request("reader-start:"+sourceKey,async()=>{
+          const list=(await storage.get("jobs")).jobs||[];
           if(list.some(other=>other.key!==item.key&&other.device===plan.device&&other.sourceKey===sourceKey&&other.mode!=="append"&&ReaderProgress.holdsSource(other))){
             await writeJob(plan,item,{phase:"source-busy",active:false});return null;
           }
           await writeJob(plan,item,{phase:"source-starting",active:false,sourceKey});return item;
         });
+      }
       return item;
     });
   }

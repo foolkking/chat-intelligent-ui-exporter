@@ -1,9 +1,9 @@
 name: Reader private extension contract
 on:
   push:
-    paths: ['reader/**', 'extension/**', 'scripts/package-reader.cjs', 'scripts/verify-reader-distribution.cjs', 'scripts/reader-offscreen-cards-check.cjs', 'tests/**', 'package*.json', '.github/workflows/reader-contract.yml']
+    paths: ['reader/**', 'extension/**', 'scripts/package-reader.cjs', 'scripts/verify-reader-distribution.cjs', 'scripts/reader-offscreen-cards-check.cjs', 'scripts/reader-multitab-check.cjs', 'tests/**', 'package*.json', '.github/workflows/reader-contract.yml']
   pull_request:
-    paths: ['reader/**', 'extension/**', 'scripts/package-reader.cjs', 'scripts/verify-reader-distribution.cjs', 'scripts/reader-offscreen-cards-check.cjs', 'tests/**', 'package*.json', '.github/workflows/reader-contract.yml']
+    paths: ['reader/**', 'extension/**', 'scripts/package-reader.cjs', 'scripts/verify-reader-distribution.cjs', 'scripts/reader-offscreen-cards-check.cjs', 'scripts/reader-multitab-check.cjs', 'tests/**', 'package*.json', '.github/workflows/reader-contract.yml']
 permissions:
   contents: read
 jobs:
@@ -39,6 +39,20 @@ jobs:
         with:
           name: reader-offscreen-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/offscreen-cards-*/result.json
+          if-no-files-found: warn
+      - name: Two-tab source capture, queued upload and foreground widget recovery
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: |
+          node scripts/reader-multitab-check.cjs
+          node scripts/reader-multitab-check.cjs --native
+      - name: Retain two-tab browser receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reader-multitab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/multitab-*/result.json
           if-no-files-found: warn
       - name: Verify reproducible, unpackable ZIP with a synthetic origin
         run: |

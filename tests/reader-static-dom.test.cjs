@@ -26,3 +26,22 @@ test("native cancellation and branch changes propagate, never becoming partial s
  await assert.rejects(ReaderStaticDOM.capture(row,source,{signal:controller.signal}),{name:"AbortError"});
  await assert.rejects(ReaderStaticDOM.capture(row,source,{check:()=>{throw Error("changed");}}),/changed/);
 });
+test("a hidden direct save waits only for a missing native widget and remains cancellable; batch keeps its partial result",async()=>{
+ const {readFileSync}=require("node:fs"),vm=require("node:vm"),document=new EventTarget();
+ document.visibilityState="hidden";
+ const env=vm.createContext({document,location:{pathname:"/c/synthetic"},performance});
+ vm.runInContext(readFileSync(require.resolve("../reader/static-dom.js"),"utf8"),env);
+ const source={mounted:()=>[]},controller=new AbortController(),waiting=Promise.withResolvers();
+ const direct=env.ReaderStaticDOM.session(source,{signal:controller.signal,waitForForeground:true,
+   progress:p=>{if(p.waiting)waiting.resolve();}});
+ const inProgress=direct.capture(row);await waiting.promise;
+ const batch=env.ReaderStaticDOM.session(source,{signal:new AbortController().signal});
+ assert.equal((await batch.capture(row))[0].missing,true);await batch.close();
+ controller.abort();await assert.rejects(inProgress,{name:"AbortError"});await direct.close();
+ const stale=new AbortController();let changed=false;
+ const invalidated=env.ReaderStaticDOM.session(source,{signal:stale.signal,waitForForeground:true,
+   check:()=>{if(changed)throw Error("branch changed");},progress:p=>{if(p.waiting)queueMicrotask(()=>{
+     changed=true;document.visibilityState="visible";document.dispatchEvent(new Event("visibilitychange"));
+   });}});
+ await assert.rejects(invalidated.capture(row),/branch changed/);await invalidated.close();
+});

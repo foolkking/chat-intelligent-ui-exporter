@@ -104,7 +104,17 @@ function displayProgress(key,device,port,initial){
   close(){if(!closed){ui.flush();store.flush();ui.close();store.close();closed=true;}return drain();}};
 }
 async function deliver(job,file,report){
-  return navigator.locks.request("reader-upload-"+job.device,()=>upload(job,file,report));
+  // The sealed package belongs to the host now, even if its source tab closes.
+  // Persist the wait before acquiring the device slot so a host restart can
+  // resume it. No guessed percentage and no second upload while this slot is held.
+  report.update({stage:"upload-wait",packageBytes:file.size});
+  await report.flush();
+  await ledger(job.key,{phase:"upload-wait",active:true,diagnostic:null},job.device);
+  return navigator.locks.request("reader-upload-"+job.device,async()=>{
+    const current=(await rpc("jobs")).find(j=>j.key===job.key&&j.device===job.device);
+    if(await rpc("device")!==job.device||!current?.packageReady||current.phase==="cancelled")return;
+    return upload(job,file,report);
+  });
 }
 async function upload(job,file,report){
   if(job.replacementOf){
@@ -213,7 +223,7 @@ async function advance(job,decision,resume=false,retry=false,observe=false,manua
           else if(job.receiptIssue)await record({});
           return;
         }
-        if(!resume){await record({phase:"upload-paused",active:false,...(job.active&&job.phase==="uploading"?nextCheck(job):{})});return;}
+        if(!resume&&job.phase!=="upload-wait"){await record({phase:"upload-paused",active:false,...(job.active&&job.phase==="uploading"?nextCheck(job):{})});return;}
         const report=displayProgress(job.key,job.device,null,job.stats);
         try{await initialized;const dir=await (await root).getDirectoryHandle(job.key);
           const file=await (await dir.getFileHandle("import.zip")).getFile();
@@ -552,14 +562,14 @@ chrome.runtime.onConnect.addListener(port=>{
         if(t.mode==="append"&&usedAssets.size!==assets.size)throw Error("Only selected resources can be sent");
         meta.partial=!!m.partial;meta.images=m.images;report.update({stage:"package",done:0});
         const zip=await archive.finish(assets,report.update);archive=null;
-        if(closed||await rpc("device")!==t.device||t.mode==="append"&&!await rpc("source-current",{tab:t.tab,doc:t.doc,path:t.path}))throw Error("Source tab or account changed.");
+        if(closed||await rpc("device")!==t.device||!t.batch&&!await rpc("source-current",{tab:t.tab,doc:t.doc,path:t.path}))throw Error("Source tab or account changed.");
         for await(const [name] of dir)if(name!=="import.zip")await dir.removeEntry(name);
         if(closed)throw Error("Source closed before package handoff.");
         const job={key,mode:t.mode,device:t.device,...(t.replacementOf?{replacementOf:t.replacementOf,sourceRef:meta.id}:{}),
           binding:{size:zip.size,sha256:meta.zipDigest,project:t.project||null,excerpt:t.mode==="append"}};
         const c=m.coverage,coverage=c?.version===1&&Number.isSafeInteger(c.files)&&c.files>=0&&typeof c.unidentified==="boolean"?
           {version:1,files:c.files,unidentified:c.unidentified}:null;
-        await ledger(key,{...job,phase:"uploading",active:true,partial:meta.partial,losses:m.losses,coverage,packageReady:true});delivered=true;
+        await ledger(key,{...job,phase:"upload-wait",active:true,partial:meta.partial,losses:m.losses,coverage,packageReady:true});delivered=true;
         try{
           await deliver(job,zip,report);
         }catch(e){try{await report.close();}catch(problem){e=problem;}

@@ -15,53 +15,59 @@ function source(sender){
   if(sender.id!==chrome.runtime.id||!sender.tab||!sender.documentId||sender.frameId!==0||sender.documentLifecycle!=="active"&&sender.documentLifecycle!==undefined)return false;
   try{return new URL(sender.url).origin==="https://chatgpt.com"&&(!sender.origin||sender.origin==="https://chatgpt.com");}catch{return false;}
 }
-async function currentSource(tabId,documentId,path){
+async function currentSource(tabId,documentId,path,requireForeground=true){
   if(!/^\/(?:g\/[\w-]+\/)?c\/[\w-]{1,128}\/?$/.test(path)||!documentId)return false;
   const tab=await chrome.tabs.get(tabId).catch(()=>null);
-  if(!tab?.active||!tab.url)return false;
+  if(!tab?.url||tab.discarded||requireForeground&&!tab.active)return false;
   const u=new URL(tab.url);
   if(u.origin!=="https://chatgpt.com"||u.pathname!==path)return false;
-  const r=await chrome.tabs.sendMessage(tabId,{kind:"reader-confirm-path",path},{documentId}).catch(()=>null);
+  const r=await chrome.tabs.sendMessage(tabId,{kind:"reader-confirm-path",path,requireForeground},{documentId}).catch(()=>null);
   return r?.current===true;
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(s.url===chrome.runtime.getURL(HOST)&&m?.kind==="host-rpc"){
     (async()=>{
       await ReaderClient.trust;
-      if(m.op==="ticket")return navigator.locks.request("reader-start",async()=>{
+      if(m.op==="ticket"){
         const k="ticket:"+m.ticket;
-        const t=(await chrome.storage.session.get(k))[k];await chrome.storage.session.remove(k);
-        const snapshot=await chrome.storage.local.get(["device","batchPlan","batchBacklog"]),{device}=snapshot;
-        if(!t||t.expires<Date.now()||t.tab!==m.tab||!m.doc||t.device!==device?.id)throw Error("Capture expired.");
-        if(t.batch){
-          const plan=ReaderBatch.plans(snapshot).find(p=>p.id===t.batch);
-          const item=plan?.items.find(i=>i.key===t.attempt);
-          if(plan?.id!==t.batch||plan.device!==device.id||plan.user!==device.user||plan.origin!==READER_ORIGIN||
-            !item||item.cancelled||item.skipped||item.id!==t.sourceId||item.project!==t.project||plan.source.scope!==t.scope||
-            !await liveBatch(t))throw Error("Capture expired.");
-          t.doc=m.doc;
-        }
-        else if(t.doc!==m.doc||!await currentSource(t.tab,t.doc,t.path))throw Error("Capture expired.");
-        if(!t.batch)await navigator.locks.request("reader-jobs",async()=>{
-          const {device:owner,jobs=[]}=await chrome.storage.local.get(["device","jobs"]);
-          if(owner?.id!==t.device||owner.user!==t.user||owner.origin!==READER_ORIGIN)throw Error("Capture expired.");
-          const same=jobs.filter(j=>j.device===owner.id&&j.sourceKey===t.sourceKey&&j.mode===t.mode);
-          if(same.some(j=>j.key!==t.attempt&&!j.replacedBy&&ReaderProgress.holdsSource(j)))throw Error("Capture already started.");
-          const reserved=same.find(j=>j.key===t.attempt);
-          if(t.replacementOf&&(!reserved||reserved.phase!=="source-starting"||reserved.replacementOf!==t.replacementOf))throw Error("Capture expired.");
-          if(!reserved)jobs.push({key:t.attempt,mode:t.mode,sourceKey:t.sourceKey,device:t.device,phase:"source-starting",active:false,startedAt:Date.now()});
-          (reserved||jobs.at(-1)).ticketIssuedAt=Date.now();
-          const prior=same.filter(j=>j.key!==t.attempt).at(-1);
-          if(prior&&["attention","capture-interrupted","cancelled"].includes(prior.phase)&&!prior.replacedBy)prior.replacedBy=t.attempt;
-          await chrome.storage.local.set({jobs});
+        const issued=(await chrome.storage.session.get(k))[k];
+        if(!issued||issued.tab!==m.tab||!m.doc||!issued.batch&&issued.doc!==m.doc)throw Error("Capture expired.");
+        return navigator.locks.request("reader-start:"+issued.sourceKey,async()=>{
+          const t=(await chrome.storage.session.get(k))[k];
+          if(!t||t.sourceKey!==issued.sourceKey)throw Error("Capture expired.");
+          await chrome.storage.session.remove(k);
+          const snapshot=await chrome.storage.local.get(["device","batchPlan","batchBacklog"]),{device}=snapshot;
+          if(t.expires<Date.now()||t.tab!==m.tab||!m.doc||t.device!==device?.id)throw Error("Capture expired.");
+          if(t.batch){
+            const plan=ReaderBatch.plans(snapshot).find(p=>p.id===t.batch);
+            const item=plan?.items.find(i=>i.key===t.attempt);
+            if(plan?.id!==t.batch||plan.device!==device.id||plan.user!==device.user||plan.origin!==READER_ORIGIN||
+              !item||item.cancelled||item.skipped||item.id!==t.sourceId||item.project!==t.project||plan.source.scope!==t.scope||
+              !await liveBatch(t))throw Error("Capture expired.");
+            t.doc=m.doc;
+          }
+          else if(t.doc!==m.doc||!await currentSource(t.tab,t.doc,t.path,false))throw Error("Capture expired.");
+          if(!t.batch)await navigator.locks.request("reader-jobs",async()=>{
+            const {device:owner,jobs=[]}=await chrome.storage.local.get(["device","jobs"]);
+            if(owner?.id!==t.device||owner.user!==t.user||owner.origin!==READER_ORIGIN)throw Error("Capture expired.");
+            const same=jobs.filter(j=>j.device===owner.id&&j.sourceKey===t.sourceKey&&j.mode===t.mode);
+            if(same.some(j=>j.key!==t.attempt&&!j.replacedBy&&ReaderProgress.holdsSource(j)))throw Error("Capture already started.");
+            const reserved=same.find(j=>j.key===t.attempt);
+            if(t.replacementOf&&(!reserved||reserved.phase!=="source-starting"||reserved.replacementOf!==t.replacementOf))throw Error("Capture expired.");
+            if(!reserved)jobs.push({key:t.attempt,mode:t.mode,sourceKey:t.sourceKey,device:t.device,phase:"source-starting",active:false,startedAt:Date.now()});
+            (reserved||jobs.at(-1)).ticketIssuedAt=Date.now();
+            const prior=same.filter(j=>j.key!==t.attempt).at(-1);
+            if(prior&&["attention","capture-interrupted","cancelled"].includes(prior.phase)&&!prior.replacedBy)prior.replacedBy=t.attempt;
+            await chrome.storage.local.set({jobs});
+          });
+          return t;
         });
-        return t;
-      });
+      }
       if(m.op==="access")return ReaderClient.access(m.device,m.rejected);
       if(m.op==="device")return (await chrome.storage.local.get("device")).device?.id||null;
       if(m.op==="batch"){const {batchPlan,batchBacklog=[]}=await chrome.storage.local.get(["batchPlan","batchBacklog"]);
         return {id:batchPlan?.id,retained:batchBacklog.map(p=>p.id)};}
-      if(m.op==="source-current")return currentSource(m.tab,m.doc,m.path);
+      if(m.op==="source-current")return currentSource(m.tab,m.doc,m.path,false);
       if(m.op==="jobs")return (await chrome.storage.local.get("jobs")).jobs||[];
       if(m.op==="saveJobs")return navigator.locks.request("reader-device",async()=>{
         const id=(await chrome.storage.local.get("device")).device?.id;
@@ -83,9 +89,11 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   }
   if(["start","start-recovery","resume-source","start-append","open-append","source-state","open-saved","find-saved"].includes(m?.kind)&&source(s)&&
     typeof m.path==="string"&&/^\/(?:g\/[\w-]+\/)?c\/[\w-]{1,128}\/?$/.test(m.path)){
-    // sender.url can remain the original document URL after history.pushState().
-    // The live browser tab AND this exact, visible top-level document must agree.
-    currentSource(s.tab.id,s.documentId,m.path).then(ok=>ok?ReaderSourceAction(m,s,m.path,host):{error:"changed"})
+    // A trusted content script samples visibility at dispatch. An already
+    // foreground click can lose focus during the asynchronous tab round trip.
+    const foregroundClick=s.tab.active===true&&m.visibleAtStart===true&&["start","start-append"].includes(m.kind);
+    const completedAppend=m.kind==="open-append"&&m.afterCapture===true&&saveUuid(m.attempt);
+    currentSource(s.tab.id,s.documentId,m.path,!foregroundClick&&!completedAppend).then(ok=>ok?ReaderSourceAction(m,s,m.path,host):{error:"changed"})
       .then(reply,e=>reply({error:e.status===401?"reconnect":e.status===403?"denied":
       e.status===404?"unavailable":e.readerReason||"offline"}));return true;
   }

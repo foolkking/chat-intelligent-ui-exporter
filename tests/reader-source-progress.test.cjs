@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {JSDOM}=require("jsdom");
 async function fixture(initial,{capture}={}){
   const dom=new JSDOM("<body></body>",{url:"https://chatgpt.com/c/synthetic-progress",runScripts:"outside-only",pretendToBeVisual:true});
-  const w=dom.window,watchers=[],observers=[],requests=[];let backend=initial,root;
+  const w=dom.window,watchers=[],observers=[],requests=[],listeners=[];let backend=initial,root;
   const Observer=w.MutationObserver;
   w.MutationObserver=class extends Observer{constructor(fn){super(fn);observers.push(this);}};
   const attach=w.Element.prototype.attachShadow;
@@ -12,16 +12,44 @@ async function fixture(initial,{capture}={}){
   Object.defineProperty(w.navigator,"clipboard",{value:{async writeText(){assert.fail("No diagnostics may be copied");}}});
   w.Date.now=()=>4000;
   w.ReaderPageIndex={sample:()=>1,observeLayout(fn){fn({bottom:76,edge:720,top:0});}};
-  w.chrome={runtime:{getManifest:()=>({version:"synthetic"}),onMessage:{addListener(){}},
+  w.chrome={runtime:{id:"synthetic",getManifest:()=>({version:"synthetic"}),onMessage:{addListener:f=>listeners.push(f)},
     async sendMessage(message){requests.push(message);return backend;},
     connect(){return {onMessage:{addListener(fn){watchers.push(fn);}},onDisconnect:{addListener(){}},disconnect(){}};}}};
   for(const f of ["glyphs.js","progress.js","source-control.js"])w.eval(fs.readFileSync(path.join(__dirname,"../reader",f),"utf8"));
   w.ReaderSourceControl({pathId:()=>"synthetic-progress",capture:capture||(()=>{throw Error("Capture is outside this presentation test.");}),cancel(){}});
   const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
-  return {root,w,requests,close:()=>{observers.forEach(o=>o.disconnect());w.close();},setBackend:value=>{backend=value;},
+  return {root,w,requests,listeners,close:()=>{observers.forEach(o=>o.disconnect());w.close();},setBackend:value=>{backend=value;},
     async settle(){for(let i=0;i<4;i++)await settle();},
     async update(value){backend=value;await Promise.all(watchers.map(fn=>fn({refresh:true})));await settle();}};
 }
+test("a queued live save shows waiting rather than fake upload progress or a capture-cancel action",async()=>{
+  let publish,finish;
+  const f=await fixture({state:"save"},{capture:async(_start,_excerpt,_batch,onProgress)=>{
+    publish=onProgress;await new Promise(r=>{finish=r;});
+  }});
+  try{
+    f.root.querySelector(".main").onclick({isTrusted:true});await f.settle();
+    publish({stage:"package",done:200,total:200,packageBytes:200});
+    publish({stage:"upload-wait",packageBytes:200});
+    assert.match(f.root.querySelector(".main").textContent,/等待上传/);
+    assert.equal(f.root.querySelector("progress").hidden,true);
+    assert.equal(f.root.querySelector(".toggle").disabled,true);
+    publish({stage:"upload",done:20,total:200});
+    assert.match(f.root.querySelector(".main").textContent,/正在保存/);
+    assert.equal(f.root.querySelector("progress").value,20);
+    f.setBackend({state:"saving",taskPhase:"received"});finish();await f.settle();
+    assert.match(f.root.querySelector(".read-progress>p").textContent,/Reader 已接收/);
+  }finally{finish?.();f.close();}
+});
+test("content attests the exact hidden document only when the worker explicitly waives foreground",async()=>{
+  const f=await fixture({state:"save"});try{
+    Object.defineProperty(f.w.document,"visibilityState",{value:"hidden",configurable:true});
+    const ask=fields=>{let response;for(const listener of f.listeners)listener({kind:"reader-confirm-path",
+      path:"/c/synthetic-progress",...fields},{id:"synthetic"},r=>{response=r;});return response;};
+    assert.equal(ask({}).current,false);assert.equal(ask({requireForeground:false}).current,true);
+    assert.equal(ask({requireForeground:false,path:"/c/not-this-document"}).current,false);
+  }finally{f.close();}
+});
 test("a stopped full save exposes a fresh import and uses no diagnostic controls",async()=>{
   let calls=0;
   const f=await fixture({state:"restart",progressKey:"synthetic",taskPhase:"attention",stats:{},

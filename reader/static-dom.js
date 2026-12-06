@@ -231,15 +231,14 @@ globalThis.ReaderStaticDOM=(()=>{
   // Save-only adaptation of the MIT upstream's progressive viewport sweep:
   // loaded turn geometry, near-target waits, delayed history at the upper edge,
   // then one pass back if hydration moved the target. Never average row heights.
-  function session(source,{signal,check=()=>{},order:readOrder=()=>new Map(),progress=()=>{}}={}){
+  function session(source,{signal,check=()=>{},order:readOrder=()=>new Map(),progress=()=>{},waitForForeground=false}={}){
     const route=location.pathname,inputs=["wheel","touchstart","pointerdown","keydown"];
     let place,scope,root,order,interrupted=false,closed=false,listening=false;
     const stopped=()=>Object.assign(Error("Native capture stopped"),{code:"NATIVE_CAPTURE_STOPPED"});
     const user=e=>{if(e.isTrusted&&(!e.key||["PageUp","PageDown","Home","End","ArrowUp","ArrowDown"," ","Escape"].includes(e.key)))interrupted=true;};
     const guard=()=>{
       signal?.throwIfAborted();check();
-      if(document.visibilityState!=="visible")interrupted=true;
-      if(interrupted||closed||location.pathname!==route)throw stopped();
+      if(interrupted||closed||location.pathname!==route||document.visibilityState!=="visible")throw stopped();
       if(root&&(!root.isConnected||source.scopeInfo()?.scope!==scope))throw stopped();
     };
     const view=()=>root===document.scrollingElement?{top:0,bottom:innerHeight,height:innerHeight}:root.getBoundingClientRect();
@@ -304,46 +303,67 @@ globalThis.ReaderStaticDOM=(()=>{
     }
     async function read(row){
       const results=new Map(),failed=()=>row.nativeWidgets.map(r=>results.get(r.index)||{index:r.index,missing:true});
-      try{
+      const wanted=row.nativeWidgets.filter(r=>r.kind),attempts=new Map(),deadlines=new Map();
+      if(!wanted.length)return failed();
+      let remaining=60000;
+      while(remaining>0){
         signal?.throwIfAborted();check();
-        // Upstream can still copy an already-rendered frame in a background
-        // tab. It must not scroll or wait for new rendering opportunities there.
-        if(!place&&!interrupted&&!closed&&location.pathname===route&&document.visibilityState!=="visible")
-          return capture(row,source,{signal,check,wait:false});
-        start();const started=performance.now(),attempts=new Map(),deadlines=new Map();
-        const wanted=row.nativeWidgets.filter(r=>r.kind);
-        if(!wanted.length)return failed();
-        async function take(){
-          guard();const skip=new Set([...results.keys(),...[...attempts].filter(([,n])=>n>=3).map(([i])=>i)]);
-          const before=blocks(row,source),readyBefore=new Set(row.nativeWidgets.filter(ref=>{
-            const block=matching(row,ref,before);return block&&inView(block)&&ready(block);
-          }).map(r=>r.index));
-          for(const shot of await capture(row,source,{signal,check:guard,inView,skip,deadlines})){
+        if(interrupted||closed||location.pathname!==route)return failed();
+        if(document.visibilityState!=="visible"){
+          // Already painted widgets need no foreground scroll. A direct save
+          // may wait for its own tab to render the rest; batch jobs keep moving.
+          for(const shot of await capture(row,source,{signal,check,wait:false,skip:new Set(results.keys())}))
             if(shot.blob)results.set(shot.index,shot);
-            else if(readyBefore.has(shot.index))attempts.set(shot.index,(attempts.get(shot.index)||0)+1);
-          }
+          if(!waitForForeground||wanted.every(ref=>results.has(ref.index)))return failed();
+          progress({waiting:true,captured:results.size,total:row.nativeWidgets.length});
+          await new Promise((resolve,reject)=>{
+            const cleanup=()=>{document.removeEventListener("visibilitychange",visible);signal?.removeEventListener("abort",abort);};
+            const abort=()=>{cleanup();reject(signal.reason);};
+            const visible=()=>{if(document.visibilityState==="visible"){cleanup();resolve();}};
+            document.addEventListener("visibilitychange",visible);signal?.addEventListener("abort",abort,{once:true});
+            if(signal?.aborted)abort();else visible();
+          });
           progress({captured:results.size,total:row.nativeWidgets.length});
-          return wanted.every(r=>results.has(r.index));
         }
-        if(await take())return failed();
-        const index=order.get(row.id),first=way(index),ways=[first,-first,first];
-        for(const dir of ways){
-          for(let i=0;i<400&&performance.now()-started<60000;i++){
-            guard();if(wanted.every(r=>results.has(r.index)||(attempts.get(r.index)||0)>=3))return failed();
-            // A real target shell beyond the next viewport can be approached
-            // directly. Its identity is rechecked by capture after hydration.
-            const shell=turns().find(n=>identified(n).includes(row.id));
-            const delta=shell?shell.getBoundingClientRect().top-view().top-root.clientHeight*.1:0;
-            if(shell&&Math.sign(delta)===dir&&Math.abs(delta)>root.clientHeight*.8){move(delta);await wait(450);guard();}
-            else {
-              const here=screenRange(),near=!here||index===undefined||index>=here[0]&&index<=here[1]||blocks(row,source).some(inView);
-              if(!await step(dir,near)){if(await take())return failed();break;}
+        const started=performance.now();
+        try{
+          start();
+          async function take(){
+            guard();const skip=new Set([...results.keys(),...[...attempts].filter(([,n])=>n>=3).map(([i])=>i)]);
+            const before=blocks(row,source),readyBefore=new Set(row.nativeWidgets.filter(ref=>{
+              const block=matching(row,ref,before);return block&&inView(block)&&ready(block);
+            }).map(r=>r.index));
+            for(const shot of await capture(row,source,{signal,check:guard,inView,skip,deadlines})){
+              if(shot.blob)results.set(shot.index,shot);
+              else if(readyBefore.has(shot.index))attempts.set(shot.index,(attempts.get(shot.index)||0)+1);
             }
-            if(await take())return failed();
+            progress({captured:results.size,total:row.nativeWidgets.length});
+            return wanted.every(r=>results.has(r.index));
           }
-        }
-        return failed();
-      }catch(e){if(e.code==="NATIVE_CAPTURE_STOPPED")return failed();throw e;}
+          if(await take())return failed();
+          const index=order.get(row.id),first=way(index),ways=[first,-first,first];
+          for(const dir of ways){
+            for(let i=0;i<400&&performance.now()-started<remaining;i++){
+              guard();if(wanted.every(r=>results.has(r.index)||(attempts.get(r.index)||0)>=3))return failed();
+              // A real target shell beyond the next viewport can be approached
+              // directly. Its identity is rechecked by capture after hydration.
+              const shell=turns().find(n=>identified(n).includes(row.id));
+              const delta=shell?shell.getBoundingClientRect().top-view().top-root.clientHeight*.1:0;
+              if(shell&&Math.sign(delta)===dir&&Math.abs(delta)>root.clientHeight*.8){move(delta);await wait(450);guard();}
+              else {
+                const here=screenRange(),near=!here||index===undefined||index>=here[0]&&index<=here[1]||blocks(row,source).some(inView);
+                if(!await step(dir,near)){if(await take())return failed();break;}
+              }
+              if(await take())return failed();
+            }
+          }
+          return failed();
+        }catch(e){
+          if(e.code!=="NATIVE_CAPTURE_STOPPED")throw e;
+          if(document.visibilityState==="visible"||!waitForForeground)return failed();
+        }finally{remaining-=performance.now()-started;}
+      }
+      return failed();
     }
     async function restore(){
       if(!place)return;guard();const started=performance.now();

@@ -38,20 +38,23 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
   phaseLive.setAttribute("role","status");phaseLive.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)";
   progressBox.append(progressText,meter);bar.append(openWorkspace,main,toggle);shadow.append(style,progressBox,bar,menu,phaseLive);
   let step=null,announced="",stats={},taskPhase=null,progressKey=null,chooseTarget=false,automaticPending=false,appendCancelled=false;
+  const handedOff=()=>["upload","upload-wait"].includes(step?.stage);
   function resetProgress(){stats={};taskPhase=null;step=null;announced="";showProgress(null);}
   function showProgress(value){
     const previous=step?.stage;step=ReaderProgress.snapshot(value);stats=ReaderProgress.accumulate(stats,step);
+    if(busy&&step?.stage==="upload-wait"){state="queued-upload";taskPhase="upload-wait";paint();}
+    else if(busy&&state==="queued-upload"&&step?.stage==="upload"){state="saving";taskPhase="uploading";paint();}
     const zh=navigator.language.startsWith("zh"),server=["received","processing","queued","resource-wait"].includes(taskPhase);
     progressText.textContent=state==="saving"?ReaderProgress.currentText({step,stats,phase:taskPhase},zh):
       state==="cancelled"?L("上次导入已取消","Last import cancelled"):state==="restart"?L("上次未能导入","Last import did not finish"):
       state==="uncertain"?L("Reader 尚未确认结果，可先导入其他对话。","Reader has not confirmed yet. You can import other conversations."):"";
     progressBox.hidden=!progressText.textContent;
     meter.hidden=!step?.total||state!=="saving"||server;
-    toggle.disabled=busy&&step?.stage==="upload";
+    toggle.disabled=busy&&handedOff();
     if(step?.total){meter.max=step.total;meter.value=step.done||0;}
     const announcement=state+":"+(step?.stage||"")+":"+(taskPhase||"");
     if(announcement!==announced){announced=announcement;phaseLive.textContent=progressText.textContent||
-      (["saved","copy","partial","current","update","changed-source","append-complete","append-partial"].includes(state)?names[state][0]:"");}
+      (["queued-upload","saved","copy","partial","current","update","changed-source","append-complete","append-partial"].includes(state)?names[state][0]:"");}
     if(!progressBox.hidden)main.setAttribute("aria-describedby",progressText.id);else main.removeAttribute("aria-describedby");
     if(previous!==step?.stage&&!menu.hidden)fillMenu();
   }
@@ -100,7 +103,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
     const aria=[word,state==="save"&&name,hint].filter(Boolean).join(" · ");main.title=aria;main.setAttribute("aria-label",aria);
     main.disabled=busy||state==="saving"||state==="checking"||state==="recovering"||state==="queued-upload";bar.dataset.tone=["partial","append-partial","review","uncertain","failed","reconnect"].includes(state)?"warning":"normal";
     toggle.hidden=state==="project";bar.dataset.project=String(state==="project");
-    toggle.disabled=busy&&step?.stage==="upload";
+    toggle.disabled=busy&&handedOff();
     if(!menu.hidden)fillMenu();
   }
   function closeMenu(focus=false){menu.hidden=true;toggle.setAttribute("aria-expanded","false");if(focus)toggle.focus();}
@@ -113,7 +116,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
     if(path===route&&!r?.ok){hint=messages.panel;paint();note.textContent=hint;note.hidden=false;}
   }
   async function refresh(revisit=false){
-    if(!route||!host.isConnected)return;const path=route,n=++readSequence;
+    if(!route||!host.isConnected||busy||document.visibilityState==="hidden")return;const path=route,n=++readSequence;
     if(projectHome()){state="project";hint=name="";resetProgress();paint();return;}
     let r=await send("source-state",{attempt,revisit}).catch(()=>null);if(path!==route||n!==readSequence||busy)return;
     if(r?.probe&&probe){
@@ -213,7 +216,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
       menuAction("打开已存版本","Open saved version",()=>saved("open-saved"));
     // The host owns delivery after the archive is sealed. Closing this source page
     // must not pretend to cancel a request already acknowledged by Reader.
-    if(busy&&step?.stage!=="upload")menuAction("取消未发送的读取","Cancel capture before delivery",cancel);
+    if(busy&&!handedOff())menuAction("取消未发送的读取","Cancel capture before delivery",cancel);
     if(!busy)menuAction("批量导入…","Batch import…",openImport);
     if(["connect","reconnect"].includes(state))menuAction("连接 Reader","Connect Reader",panel);
     if(!menu.childElementCount){closeMenu();return;}
@@ -265,7 +268,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
   },60000);
   addEventListener("pagehide",()=>{clearInterval(recoveryClock);clearTimeout(sourceChangedTimer);},{once:true});
   chrome.runtime.onMessage.addListener((m,s,reply)=>{if(s.id===chrome.runtime.id&&!s.tab&&m?.kind==="reader-confirm-path"){
-    reply({current:!!pathId()&&location.pathname===m.path&&document.visibilityState==="visible"});}});
+    reply({current:!!pathId()&&location.pathname===m.path&&(m.requireForeground===false||document.visibilityState==="visible")});}});
   ReaderPageIndex.observeLayout(({bottom,edge,top})=>{
     host.style.setProperty("--reader-bottom",bottom+"px");
     host.style.setProperty("--reader-menu-room",Math.max(44,edge-top-host.getBoundingClientRect().height-12)+"px");

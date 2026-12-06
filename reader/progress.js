@@ -1,7 +1,7 @@
 // Only measured counters cross the source/extension boundary. Titles, file names and URLs stay private.
 globalThis.ReaderProgress = (() => {
-  const cardStages = new Set(["card-images", "card-text", "card-render", "card-states", "native", "restore"]);
-  const stages = new Set(["source", "index", "messages", "asset", "package", "upload", ...cardStages]);
+  const cardStages = new Set(["card-images", "card-text", "card-render", "card-states", "native", "native-wait", "restore"]);
+  const stages = new Set(["source", "index", "messages", "asset", "package", "upload", "upload-wait", ...cardStages]);
   const numeric = ["done", "total", "pages", "messages", "files"];
   const cumulative = ["sourceBytes", "sourcePages", "indexedNodes", "messageCount", "textBytes",
     "assetBytes", "filesStarted", "filesSucceeded", "filesFailed", "filesDiscovered", "filesTotal",
@@ -157,11 +157,13 @@ globalThis.ReaderProgress = (() => {
       source: L("读取对话", "Reading conversation"), index: L("核对来源", "Indexing source"),
       messages: L("整理消息", "Preparing messages"), asset: L("接收附件", "Receiving file"),
       package: L("生成导入包", "Preparing archive"), upload: L("上传到 Reader", "Uploading to Reader"),
+      "upload-wait": L("已排队，等待上传", "Queued for upload"),
       "card-images": L("准备本条回答的卡片图片", "Preparing this reply’s card images"),
       "card-text": L("恢复卡片文字", "Recovering card text"),
       "card-render": L("渲染本条回答的卡片", "Rendering this reply’s cards"),
       "card-states": L("读取卡片其他状态", "Reading other card states"),
       native: L("保存本条回答的交互画面", "Capturing this reply’s interactive views"),
+      "native-wait": L("回到此对话页后继续保存交互画面", "Return to this tab to capture its interactive view"),
       restore: L("恢复阅读位置", "Restoring reading position")
     };
     const parts = [labels[step.stage]];
@@ -187,6 +189,7 @@ globalThis.ReaderProgress = (() => {
   }
   function currentText(job,zh){
     const {phase,step}=job,stats=accumulate(job.stats,step);
+    if(phase==="upload-wait")return zh?"已排队，等待上传":"Queued for upload";
     if(["received","processing","queued","resource-wait"].includes(phase)){
       const label=phase==="resource-wait"?(zh?"等待 Reader 可用资源":"Waiting for Reader resources"):
         phase==="received"?(zh?"Reader 已接收":"Received by Reader"):(zh?"Reader 正在处理":"Reader is processing");

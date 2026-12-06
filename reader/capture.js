@@ -37,7 +37,8 @@
     const check=()=>{controller.signal.throwIfAborted();batch?.check();if(location.pathname!==route||(!batch||pathId()===id)&&(generating()||version!==ReaderPageIndex.sample()))throw problem("SOURCE_BRANCH_UNVERIFIED",text("对话或分支发生变化，请重新保存。","Conversation or branch changed. Save again."));};
     cancelCapture=()=>controller.abort();
     check();if(batch)await batch.assert();
-    const start=batch||await chrome.runtime.sendMessage({kind:excerpt?"start-append":automatic?"start-recovery":"start",path:route});check();
+    const start=batch||await chrome.runtime.sendMessage({kind:excerpt?"start-append":automatic?"start-recovery":"start",path:route,
+      visibleAtStart:document.visibilityState==="visible"});check();
     if(!start?.ticket){const e=Error(text("未开始保存。请在侧栏核对目标、连接和实例是否支持网页保存。","Save did not start. Check destination, connection and capture support in the panel."));
       e.displayState=start?.state||(["reconnect","unavailable"].includes(start?.error)?start.error:null);throw e;}
     onStart(start.attempt);
@@ -48,7 +49,8 @@
     cancelCapture=(reason=new DOMException("Capture cancelled","AbortError"))=>{controller.abort(reason);if(!transferred)void stop(reason);};
     const guard=()=>{try{check();}catch(e){cancelCapture?.(e);}};
     const watch=new MutationObserver(()=>{if(generating()||location.pathname!==route)guard();});watch.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["data-current-node-id","data-testid"]});
-    addEventListener("popstate",guard);const clock=setInterval(guard,500);
+    const pageLeft=()=>cancelCapture?.(problem("SOURCE_BRANCH_UNVERIFIED","Source document closed"));
+    addEventListener("popstate",guard);addEventListener("pagehide",pageLeft);const clock=setInterval(guard,500);
     let owner;
     const request=sourceRequest(controller,check,step=>reporter.update(step),async session=>{
       await batch?.validate(session);
@@ -94,12 +96,12 @@
       const verifyOwner=async()=>{if((start.verifyOwner||automatic)&&(!owner||await workspace.current()!==owner))throw problem("SOURCE_BRANCH_UNVERIFIED","Source changed");};
       await sendMessages({api,data,id,excerpt,items,selectedCount:selection?.length,request,controller,check,port,textOnly:!!start.textOnly,reporter,batch,verifyOwner});
       transferred=true;
-      if(excerpt){check();const r=await chrome.runtime.sendMessage({kind:"open-append",path:route,attempt:start.attempt});
+      if(excerpt){check();const r=await chrome.runtime.sendMessage({kind:"open-append",path:route,attempt:start.attempt,afterCapture:true});
         if(!r?.ok)throw Error(text("已交给 Reader，可在资料库任务中继续。","Received by Reader. Continue from library tasks."));}
     }catch(e){
       if(!transferred)await stop(controller.signal.aborted?controller.signal.reason:e);
       throw e;
-    }finally{try{reporter.flush();}finally{reporter.close();watch.disconnect();clearInterval(clock);removeEventListener("popstate",guard);controller.abort();port.close();}}
+    }finally{try{reporter.flush();}finally{reporter.close();watch.disconnect();clearInterval(clock);removeEventListener("popstate",guard);removeEventListener("pagehide",pageLeft);controller.abort();port.close();}}
   }
   // Read only the explicitly opened conversation using the existing bounded Fork adapter.
   function sourceRequest(controller,check,report=()=>{},validateSession){
@@ -228,8 +230,8 @@
           if(textOnly){for(const ref of m.nativeWidgets)body=api.nativePicture(body,ref.index,"");}
           else{
           observe({stage:"native",done:0,total:m.nativeWidgets.length});reporter.flush();
-          if(pathId()===id&&!native)native=ReaderStaticDOM.session(source,{signal:controller.signal,check,
-            order:()=>data.messageOrder?.()||new Map(),progress:p=>observe({stage:"native",done:p.captured,total:p.total})});
+          if(pathId()===id&&!native)native=ReaderStaticDOM.session(source,{signal:controller.signal,check,waitForForeground:!batch,
+            order:()=>data.messageOrder?.()||new Map(),progress:p=>observe({stage:p.waiting?"native-wait":"native",done:p.captured,total:p.total})});
           const shots=native?await native.capture(m):
             m.nativeWidgets.map(ref=>({index:ref.index,missing:true}));
           for(const shot of shots){

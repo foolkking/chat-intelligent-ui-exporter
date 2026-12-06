@@ -358,9 +358,8 @@ test("source control shares real PageIndex semantics: virtual history keeps prog
     assert.match(root.querySelector(".main").textContent, /Check for updates/);
     assert.equal(root.querySelector(".read-progress").hidden,true,"branch change must invalidate the previous attempt, not claim a fresh save");
     backend = {state: "save"};
-    // Reuse the existing menu command instead of exporting internals just for a test.
-    root.querySelector(".toggle").onclick({isTrusted: true});
-    [...root.querySelectorAll(".menu button")].find(button => button.textContent === "Update this conversation").onclick({isTrusted: true});
+    // The main update action now owns capture; its duplicated menu entry was removed.
+    root.querySelector(".main").onclick({isTrusted: true});
     publish({stage: "source", done: 4096});
     answer.textContent = "An actual same-message source edit."; await tick();
     assert.equal(root.querySelector(".read-progress").hidden, true);

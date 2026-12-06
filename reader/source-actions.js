@@ -48,13 +48,17 @@ async function stillHere(s,path,deviceId){
   if(!await currentSource(s.tab.id,s.documentId,path))return false;
   const d=(await chrome.storage.local.get("device")).device;return d?.id===deviceId&&d.origin===READER_ORIGIN;
 }
-async function act(m,s,path,host){
+async function act(m,s,path,host,completedExcerpt=false){
   await ReaderClient.trust;
   const {device,destination,jobs=[],sourceLookupDevice}=await chrome.storage.local.get(["device","destination","jobs","sourceLookupDevice"]);
   if(!device||device.origin!==READER_ORIGIN){manualFinds.delete(s.tab.id);return {state:"connect",progressKey:null};}
   const id=path.split("/").filter(Boolean).at(-1);if(!/^[a-z0-9_-]{1,128}$/i.test(id))return {error:"unavailable"};
   const key=await sourceKey(id),same=jobs.filter(j=>j.device===device.id&&j.sourceKey===key),matches=same.filter(j=>j.mode!=="append");
   let j=m.kind==="source-state"?(same.find(j=>j.key===m.attempt&&!j.replacedBy)||same.at(-1)):matches.at(-1);
+  if(completedExcerpt)j=matches.at(-1);
+  // A completed excerpt is history, not a permanent replacement for the
+  // current conversation's save/update control. Pending reviews keep their exit.
+  if(m.kind==="source-state"&&j?.mode==="append"&&["append-complete","cancelled"].includes(j.phase)&&m.attempt!==j.key)j=matches.at(-1);
   if(j?.phase==="superseded")j=ReaderProgress.effectiveJob(j,same);
   const dest=destination?.device===device.id?destination:null;
   const knownHere=manualFound(s,device.id,key);
@@ -84,6 +88,7 @@ async function act(m,s,path,host){
       const rec=await api("imports/"+j.iid);
       if(!await stillHere(s,path,device.id))return {error:"changed"};
       const observed=ReaderProgress.appendReceipt(rec);if(!observed)return {error:"unavailable"};
+      if(["append-complete","cancelled"].includes(observed.phase)&&m.attempt!==j.key)return act(m,s,path,host,true);
       j={...j,...observed};
       if(observed.active)j.stats=ReaderProgress.accumulate(j.stats,{serverProgress:observed.percent});
       state=sourceDisplay(j,m.attempt);
@@ -101,13 +106,14 @@ async function act(m,s,path,host){
         if(!await stillHere(s,path,device.id))return {error:"changed"};
         const saved=j.sourceSnapshot,current=m.snapshot;
         state=found.conversation_id||found.targets?.length?"previous":found.matches>0?"changed-source":"save";
-        if(accessible&&found.conversation_id===rec.conversation_id&&found.intact&&rec.source_digest&&rec.source_digest===found.source_digest&&ReaderProgress.sourceSnapshotValid(saved)){
+        const sourceBound=found.intact||caps.preserve_local_append===true&&found.can_update===true;
+        if(accessible&&found.conversation_id===rec.conversation_id&&sourceBound&&rec.source_digest&&rec.source_digest===found.source_digest&&ReaderProgress.sourceSnapshotValid(saved)){
           if(!ReaderProgress.sourceSnapshotValid(current))probe={count:saved.count};
           else if(current.scope!==saved.scope)state="changed-source";
           else if(current.digest===saved.digest&&current.count===saved.count)
             state=j.scopeComplete===true&&j.intent?.textOnly===true||rec.result?.completeness==="complete"&&!j.partial&&!Object.values(j.losses||{}).some(Number)?"current":"partial";
           else state=current.count>saved.count&&current.prefix===saved.digest?"update":"changed-source";
-        }else if(accessible&&found.conversation_id&&(!found.intact||found.conversation_id!==rec.conversation_id))state="changed-source";
+        }else if(accessible&&found.conversation_id&&(!sourceBound||found.conversation_id!==rec.conversation_id))state="changed-source";
       }
     }else if(!j&&(sourceLookupDevice===device.id||await ReaderClient.rememberedSource(device,id))){
       // Visiting a source is not consent to report its ID. Unknown local

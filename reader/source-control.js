@@ -47,6 +47,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
       state==="uncertain"?L("Reader 尚未确认结果，可先导入其他对话。","Reader has not confirmed yet. You can import other conversations."):"";
     progressBox.hidden=!progressText.textContent;
     meter.hidden=!step?.total||state!=="saving"||server;
+    toggle.disabled=busy&&step?.stage==="upload";
     if(step?.total){meter.max=step.total;meter.value=step.done||0;}
     const announcement=state+":"+(step?.stage||"")+":"+(taskPhase||"");
     if(announcement!==announced){announced=announcement;phaseLive.textContent=progressText.textContent||
@@ -77,14 +78,14 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
     unavailable:L("此 Reader 未提供该功能。","This Reader does not offer this feature."),denied:L("Reader 未允许此操作。","Reader did not allow this action."),
     reconnect:L("请重新连接 Reader。","Reconnect to Reader."),panel:L("请从工具栏打开 Chat Reader。","Open Chat Reader from the toolbar."),
     "not-found":L("没有可打开的已存版本。","No accessible saved version.")};
-  let route="",hidden="",attempt="",attemptSample=null,state="checking",name="",busy=false,revision=0,readSequence=0,watch=null,hint="",redraw="";
+  let route="",attempt="",attemptSample=null,state="checking",name="",busy=false,revision=0,readSequence=0,watch=null,hint="",redraw="";
   const projectHome=()=>!!globalThis.ReaderRoutes?.projectHome(location.pathname);
   const send=(kind,extra={})=>chrome.runtime.sendMessage({kind,path:location.pathname,...extra});
   const surface=globalThis.ReaderSurfaceState;
   host.toggleAttribute("data-workspace",!!surface);
   function place(){
     const dock=surface?.get(),target=dock?.open&&dock.slot?.isConnected?dock.slot:document.body;
-    if(!target||!route||hidden===route)return;
+    if(!target||!route)return;
     const isDocked=target!==document.body;
     host.toggleAttribute("data-import-view",isDocked&&dock.view==="import");host.toggleAttribute("data-docked",isDocked);openWorkspace.hidden=isDocked;
     if(host.parentNode!==target)target.append(host);
@@ -99,6 +100,7 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
     const aria=[word,state==="save"&&name,hint].filter(Boolean).join(" · ");main.title=aria;main.setAttribute("aria-label",aria);
     main.disabled=busy||state==="saving"||state==="checking"||state==="recovering"||state==="queued-upload";bar.dataset.tone=["partial","append-partial","review","uncertain","failed","reconnect"].includes(state)?"warning":"normal";
     toggle.hidden=state==="project";bar.dataset.project=String(state==="project");
+    toggle.disabled=busy&&step?.stage==="upload";
     if(!menu.hidden)fillMenu();
   }
   function closeMenu(focus=false){menu.hidden=true;toggle.setAttribute("aria-expanded","false");if(focus)toggle.focus();}
@@ -106,6 +108,10 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
   function menuAction(cn,en,action){const b=make("button","");b.textContent=L(cn,en);b.onclick=e=>{if(!e.isTrusted)return;closeMenu(true);action();};menu.append(b);}
   async function panel(){if(globalThis.ReaderOpenLibrary){globalThis.ReaderOpenLibrary();return;}
     const r=await send("open-panel").catch(()=>null);if(!r?.ok){hint=messages.panel;paint();}}
+  async function openImport(){
+    const path=route,r=await send("open-center").catch(()=>null);
+    if(path===route&&!r?.ok){hint=messages.panel;paint();note.textContent=hint;note.hidden=false;}
+  }
   async function refresh(revisit=false){
     if(!route||!host.isConnected)return;const path=route,n=++readSequence;
     if(projectHome()){state="project";hint=name="";resetProgress();paint();return;}
@@ -129,6 +135,11 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
     if(r.stats)stats=ReaderProgress.accumulate(stats,r.stats);
     if(Object.hasOwn(r,"taskPhase"))taskPhase=r.taskPhase;
     showProgress(r.step||step);paint();
+    // Preserve this attempt's final acknowledgement once; subsequent visits
+    // and receipt updates describe the whole conversation again.
+    if(["append-complete","append-partial","append-processed"].includes(state)||state==="cancelled"&&appendCancelled){
+      attempt="";attemptSample=null;
+    }
   }
   function connectWatch(){
     if(watch||!route||projectHome())return;
@@ -154,10 +165,14 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
   async function saved(kind){
     const current=route;const r=await send(kind).catch(()=>null);if(current!==route)return;
     if(r?.state==="previous"){
-      // Opening an acknowledged result is not a new save; do not erase a partial/copy warning.
-      if(kind!=="open-saved"||!["saved","copy","partial","current"].includes(state))state="previous";
+      // Opening an old result is not a new save or freshness check.
       hint="";
-    }else{attempt="";state=r?.error==="reconnect"?"reconnect":"save";hint=messages[r?.error||r?.state]||messages.offline;}
+    }else{
+      if(r?.error==="changed")return;
+      if(r?.state==="not-found"){attempt="";state="save";}
+      else if(r?.error==="reconnect")state="reconnect";
+      hint=messages[r?.error||r?.state]||messages.offline;
+    }
     paint();if(hint){note.textContent=hint;note.hidden=false;}
   }
   async function append(){
@@ -175,9 +190,9 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
   }
   const note=make("div","menu");note.setAttribute("role","status");note.style.padding="10px";note.hidden=true;shadow.append(note);
   main.onclick=e=>{if(!e.isTrusted||busy)return;note.hidden=true;
-    if(["project","replace-source"].includes(state))void send("open-center").then(r=>{if(!r?.ok)throw Error();}).catch(()=>{note.textContent=messages.panel;note.hidden=false;});
+    if(["project","replace-source"].includes(state))void openImport();
     else if(["append-ready","append-complete","append-partial","append-review","append-processed"].includes(state))void openAppend();
-    else if(["previous","saved","copy","update","changed-source"].includes(state))void doSave();
+    else if(["previous","saved","copy","partial","update","changed-source"].includes(state))void doSave();
     else if(state==="current")void saved("open-saved");
     else if(state==="cancelled"&&appendCancelled)void append();
     else if(["resume","paused"].includes(state))void send("resume-source").then(r=>r?.ok?refresh():panel()).catch(()=>refresh());
@@ -191,29 +206,30 @@ globalThis.ReaderSourceControl=({pathId,capture,cancel,probe})=>{
     else void panel();};
   function fillMenu(){
     const focused=menu.contains(shadow.activeElement)?shadow.activeElement.textContent:null;menu.replaceChildren();
-    if(!busy&&!["connect","reconnect","checking","unavailable"].includes(state))menuAction("选择内容并追加到…","Select content and append to…",append);
-    if(!busy&&["previous","saved","copy","partial","current","update","changed-source","failed","append-ready","append-complete","append-partial","append-review","append-processed","cancelled"].includes(state))
-      menuAction("增量更新当前对话","Update this conversation",doSave);
-    if(!busy&&["previous","saved","copy","partial","current","update","changed-source"].includes(state))
+    if(!busy&&["append-ready","append-complete","append-partial","append-review","append-processed"].includes(state))
+      menuAction("保存或更新当前对话","Save or update this conversation",doSave);
+    if(!busy&&!["connect","reconnect","checking","unavailable"].includes(state))menuAction("选择消息追加到…","Select messages and append to…",append);
+    if(!busy&&["previous","saved","copy","partial","update","changed-source"].includes(state))
       menuAction("打开已存版本","Open saved version",()=>saved("open-saved"));
-    if(!busy&&["save","destination"].includes(state))menuAction("查找已存版本","Find saved version",()=>saved("find-saved"));
     // The host owns delivery after the archive is sealed. Closing this source page
     // must not pretend to cancel a request already acknowledged by Reader.
     if(busy&&step?.stage!=="upload")menuAction("取消未发送的读取","Cancel capture before delivery",cancel);
-    if(!busy)menuAction("批量导入…","Batch import…",()=>send("open-center").catch(()=>{hint=messages.panel;paint();}));
-    menuAction("在资料库查看","Open Reader library",panel);menuAction("在此对话隐藏按钮","Hide for this conversation",()=>{hidden=route;mount();});
+    if(!busy)menuAction("批量导入…","Batch import…",openImport);
+    if(["connect","reconnect"].includes(state))menuAction("连接 Reader","Connect Reader",panel);
+    if(!menu.childElementCount){closeMenu();return;}
     if(focused)([...menu.children].find(b=>b.textContent===focused)||menu.firstElementChild)?.focus({preventScroll:true});
   }
   toggle.onclick=e=>{if(!e.isTrusted)return;note.hidden=true;if(!menu.hidden){closeMenu(true);return;}fillMenu();
+    if(!menu.childElementCount){closeMenu(true);return;}
     menu.hidden=false;toggle.setAttribute("aria-expanded","true");menu.querySelector("button")?.focus();};
   shadow.addEventListener("keydown",e=>{if(e.key==="Escape"&&(!menu.hidden||!note.hidden)){e.preventDefault();e.stopPropagation();note.hidden=true;closeMenu(true);}});
   shadow.addEventListener("pointerdown",e=>e.stopPropagation());
   document.addEventListener("pointerdown",e=>{if(e.target!==host){note.hidden=true;closeMenu();}},{passive:true});
   function mount(){
     const path=pathId()?location.pathname:"",changed=path!==route;
-    if(changed){cancel();revision++;route=path;attempt="";attemptSample=null;busy=false;hint=name="";state="checking";hidden="";closeMenu();note.hidden=true;
+    if(changed){cancel();revision++;route=path;attempt="";attemptSample=null;busy=false;hint=name="";state="checking";closeMenu();note.hidden=true;
       if(watch){watch.disconnect();watch=null;}resetProgress();progressKey=null;redraw="";}
-    if(!route||hidden===route){if(host.isConnected)host.remove();surface?.update({hasControl:false});return;}
+    if(!route){if(host.isConnected)host.remove();surface?.update({hasControl:false});return;}
     if(changed||!host.isConnected){place();paint();connectWatch();void refresh(true);}
     surface?.update({hasControl:true});
   }

@@ -90,7 +90,7 @@ test("an append retains its own attempt, final state and counters rather than th
   });
   try{
     f.root.querySelector(".toggle").onclick({isTrusted:true});
-    [...f.root.querySelectorAll(".menu button")].find(b=>b.textContent==="选择内容并追加到…").onclick({isTrusted:true});
+    [...f.root.querySelectorAll(".menu button")].find(b=>b.textContent==="选择消息追加到…").onclick({isTrusted:true});
     await f.settle();
     assert.equal(f.requests.filter(r=>r.kind==="source-state").at(-1).attempt,"synthetic-append-attempt");
     assert.doesNotMatch(f.root.querySelector(".read-progress>p").textContent,/9000|8.8 KiB/);

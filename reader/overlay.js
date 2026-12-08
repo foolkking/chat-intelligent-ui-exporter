@@ -36,6 +36,11 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     .question-preview p{font-size:12px;color:var(--sub);margin:0 0 4px}
     .question-preview .body{max-height:min(160px,25dvh);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere}
     .result{display:grid;width:100%;border-bottom:1px solid var(--line);gap:2px}.result small,.status{color:var(--sub)}
+    .file-entry{padding:8px 7px 3px;border-bottom:1px solid var(--line);min-width:0}.file-name{font-weight:500;overflow-wrap:anywhere}
+    .file-entry small{display:block;color:var(--sub);font-size:12px;margin-top:3px}.file-actions{display:flex;align-items:center;gap:4px}
+    .file-actions .result,.file-actions button{display:inline-flex;align-items:center;justify-content:center;width:auto;border:0;min-width:44px;font-size:12px;color:var(--accent)}
+    .file-entry [role=status]{font-size:12px;color:var(--sub);overflow-wrap:anywhere}.file-entry [role=status]:empty{display:none}
+    button:disabled{cursor:default;opacity:.6}
     mark{background:var(--sel);color:var(--accent)}.status{font-size:12px;margin:4px 11px;overflow-wrap:anywhere}.status:empty{display:none}
     .feedback{display:flex;align-items:center;flex-shrink:0}.feedback .status{flex:1}.feedback button{font-size:12px;color:var(--accent);padding:4px 8px}
     [aria-busy=true]{color:var(--accent)}.frame header,.frame nav,.frame .find,.tools{flex-shrink:0}
@@ -49,6 +54,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   let notice="",readStep=null,compact=false,composing=false,stale=false,changedTimer,revealCurrent=false;
   let loadBody=async id=>ReaderPageIndex.domBody(id),searchCtl,searchTimer,searchResult,searchHits=[],searchStats,searchQuery="",searchStopped=false;
   let chapters,landed=null,landedSection,loadFiles,fileCtl,fileRows=new Map(),fileCursor=0,fileError=false;
+  let downloadFile;const downloads=new Map();
   let diagnosticModel,nativeVerified=false,nativeRetry=0;
   let previewCtl,previewTimer,previewBox,previewOwner,restoringPreview=false;
   let activationFrame=0,activationTimer,activationDone,readingDirty=true,readingId,readingTarget,readingLayout,readingRevision;
@@ -110,7 +116,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
       activationTimer=setTimeout(()=>{activationDone=null;resolve(true);},0);
     });
   });}
-  function hide(focus=false){routeEpoch++;cancelActivation();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frameBox.hidden=true;
+  function hide(focus=false){routeEpoch++;stopDownloads();cancelActivation();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frameBox.hidden=true;
     viewAnimation?.cancel();viewAnimation=null;
     frameState(view,false);
     surface?.update({open:false,slot:saveSlot});handle.hidden=!!surface?.get().hasControl;
@@ -179,6 +185,29 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     finally{if(searchCtl===ctl){searchCtl=null;render();}}
   }
   function stopFiles(){fileCtl?.abort();fileCtl=null;}
+  function stopDownloads(){for(const [key,state] of downloads)if(state.controller){state.controller.abort();downloads.delete(key);}}
+  function fileDownloadState(node,state){
+    const b=node.querySelector(".download-file"),label=node.querySelector("[role=status]");
+    b.disabled=!!state?.controller;
+    b.textContent=state?.controller?L("正在准备…","Preparing…"):L("下载","Download");
+    label.textContent=state?.message||"";
+  }
+  async function downloadOne(id,file,key){
+    if(!downloadFile||stale||downloads.get(key)?.controller)return;
+    const controller=new AbortController(),epoch=routeEpoch,state={controller};downloads.set(key,state);
+    const paint=()=>{for(const node of list.querySelectorAll(".file-entry"))if(node.dataset.downloadKey===key)fileDownloadState(node,state);};
+    paint();
+    try{
+      await downloadFile(id,file,controller);
+      state.message=L("已交给浏览器下载","Sent to browser downloads");
+    }catch(e){
+      state.message=e?.message==="login"?L("请先登录 ChatGPT，再重试下载。","Sign in to ChatGPT, then retry."):
+        e?.message==="source-changed"?L("来源已变化，请重新读取附件。","Source changed. Reload the file list."):
+        L("暂时无法下载，可重试或定位到原文件。","Download unavailable. Retry or locate the original file.");
+    }finally{
+      if(!controller.signal.aborted&&epoch===routeEpoch&&downloads.get(key)===state){state.controller=null;paint();}
+    }
+  }
   async function runFiles(){
     if(!loadFiles||fileCtl||fileCursor>=rows.length||stale)return;
     const ctl=new AbortController(),epoch=routeEpoch,model=chapters;
@@ -198,11 +227,11 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     finally{if(fileCtl===ctl){fileCtl=null;if(!find&&tab==="files")render();}}
   }
   function install(data){
-    chapters?.pause();stopFiles();fileRows=new Map();fileError=false;landed=null;
+    chapters?.pause();stopFiles();stopDownloads();downloads.clear();fileRows=new Map();fileError=false;landed=null;
     readingDirty=true;readingId=readingTarget=null;
     const supplied=new Map(data.rows.map(row=>[row.id,row]));
     rows=data.rows.map(row=>({id:row.id,role:row.role,title:row.title??ReaderPageIndex.metadata(row).title,hasFiles:row.hasFiles,alias:row.alias}));
-    loadBody=data.loadBody;loadFiles=data.loadFiles;
+    loadBody=data.loadBody;loadFiles=data.loadFiles;downloadFile=data.downloadFile;
     fileCursor=loadFiles?0:rows.length;
     if(!loadFiles)for(const row of supplied.values())if(row.files?.length)fileRows.set(row.id,row.files);
     loadedVersion=ReaderPageIndex.sample();partial=!data.complete;
@@ -347,10 +376,19 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     for(const [id,files] of fileRows){
         const row=rows[chapters.order.get(id)],i=chapters.owner.get(id),seq=L(`第 ${i+1} 轮`,`Turn ${i+1}`);
         const role=seq+" · "+(row.role==="user"?L("提问","Question"):L("回答","Answer"));
-        files.forEach((file,k)=>add(()=>{const b=item(file.name||file,{id:row.id,file:k},"result");
+        files.forEach((file,k)=>add(()=>{const node=make("div","file-entry"),name=file.name||file;
+          const b=item(L("定位","Locate"),{id:row.id,file:k},"result");b.setAttribute("aria-label",L("定位 ","Locate ")+name);
           b.dataset.file=String(k);
           const type={image:L("图片","Image"),file:L("文件","File"),table:L("表格","Table")}[file.type];
-          b.append(make("small","",role+(type?" · "+type:"")));return b;}));
+          const size=globalThis.ReaderAttachments?.formatSize(file.size),actions=make("div","file-actions");actions.append(b);
+          node.append(make("div","file-name",name),make("small","",[role,type,size].filter(Boolean).join(" · ")),actions);
+          if(downloadFile&&file.download){
+            const key=JSON.stringify([row.id,file.download.kind,file.download.ref]);node.dataset.downloadKey=key;
+            const download=button(L("下载","Download"),()=>void downloadOne(row.id,file,key),"download-file");
+            download.setAttribute("aria-label",L("下载 ","Download ")+name);actions.append(download);
+            const note=make("div");note.setAttribute("role","status");node.append(note);fileDownloadState(node,downloads.get(key));
+          }
+          return node;}));
     }
     if(start>=count&&start){start=Math.max(0,Math.floor((count-1)/64)*64);render();return;}
     if(start)entries.unshift(button(L("上一页附件","Previous files"),()=>{start=Math.max(0,start-64);render();list.scrollTop=0;}));
@@ -386,7 +424,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     const wasOpen=!frameBox.hidden,previousView=view;
     const nextView=want==="import"?"import":ReaderRoutes.chat(location.pathname)?want:"library";
     if(wasOpen&&nextView===view){if(settings)frameState(view,true,true);return true;}
-    const n=++routeEpoch;cancelActivation();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frame=null;
+    const n=++routeEpoch;stopDownloads();cancelActivation();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frame=null;
     if(view!==want)frameState(view,false);
     for(const f of privateFrames.values())f.hidden=true;
     view=want==="import"?"import":ReaderRoutes.chat(location.pathname)?want:"library";outlineButton.hidden=!ReaderRoutes.chat(location.pathname);
@@ -429,7 +467,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   function mount(){
     if(path!==location.pathname)ReaderPageIndex.clearFocus();
     const p=location.pathname;if(p!==path){path=p;hide();for(const f of privateFrames.values())f.remove();privateFrames.clear();frame=null;rows=[];turns=[];loadBody=async id=>ReaderPageIndex.domBody(id);searchResult=null;searchHits=[];searchQuery="";
-      chapters=null;readingDirty=true;readingId=readingTarget=null;fileRows.clear();loadFiles=null;landed=null;render.outline?.destroy();render.outline=null;render.treeRows=null;
+      chapters=null;readingDirty=true;readingId=readingTarget=null;fileRows.clear();loadFiles=downloadFile=null;downloads.clear();landed=null;render.outline?.destroy();render.outline=null;render.treeRows=null;
       positions.clear();query.value="";find=false;tab="outline";start=0;limit=64;stale=false;
       if(!ReaderRoutes.chat(p)){host.remove();return;}}
     if(ReaderRoutes.chat(p)&&!host.isConnected){document.body?.append(host);geometry();}
@@ -453,7 +491,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   // Background tabs cannot truthfully confirm a visible destination. Do not
   // resume an abandoned jump or a read when this document is shown again.
   document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelActivation();chapters?.pause();stopPreview();if(jumpCtl||readCtl||searchCtl||fileCtl)cancelWork();}});
-  addEventListener("pagehide",()=>{cancelActivation();ReaderPageIndex.clearFocus();chapters?.pause();stopFiles();readCtl?.abort();readCtl=null;stopPreview();stopSearch();stopJump();});
+  addEventListener("pagehide",()=>{stopDownloads();cancelActivation();ReaderPageIndex.clearFocus();chapters?.pause();stopFiles();readCtl?.abort();readCtl=null;stopPreview();stopSearch();stopJump();});
   ReaderPageIndex.observeLayout(geometry);
   addEventListener("resize",()=>{readingDirty=true;});globalThis.visualViewport?.addEventListener("resize",()=>{readingDirty=true;});
   document.addEventListener("load",e=>{if(e.target.closest?.("[data-message-id],[data-chatgpt-search-message-ids]"))readingDirty=true;},true);
@@ -471,7 +509,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
       if(loadedVersion===ReaderPageIndex.sample()){
         if(!jumpCtl&&!stale&&chapters){chapters.refresh();activeRow();}return;
       }
-      ReaderPageIndex.clearFocus();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();stale=partial=true;
+      stopDownloads();ReaderPageIndex.clearFocus();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();stale=partial=true;
       notice=L("对话已变化，请重新读取目录。","The conversation changed. Reload the outline.");paintStatus();
     },160);
   }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["data-current-node-id","data-talvt-turn-state","data-chatgpt-search-message-ids"]});

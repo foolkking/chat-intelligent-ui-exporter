@@ -116,7 +116,8 @@ globalThis.ReaderPageIndex = (() => {
   function assetFiles(m){return files([
         ...(m.images||[]).map(a=>({...a,type:"image"})),...(m.attachments||[]).map(a=>({...a,type:"file"})),
         ...(m.tables||[]).map(a=>({...a,type:"table"}))
-      ].map(a=>({name:a.name||a.alt||a.title||a.fileId,id:a.fileId||"",type:a.type})).filter(a=>a.name));}
+      ].map(a=>({name:a.name||a.alt||a.title||a.fileId,id:a.fileId||"",type:a.type,
+        ...(Number.isSafeInteger(a.size)&&a.size>=0?{size:a.size}:{})})).filter(a=>a.name));}
   function fromBranch(data){
     return data.messages.map(m=>{
       const body=ReaderVisible(m,FastTextExporter).body||"";corroborate(m,body);
@@ -149,7 +150,8 @@ globalThis.ReaderPageIndex = (() => {
   function metadata(row){
     const entry={id:copy(row.id),role:row.role,title:copy((row.title??tidy(row.body)).slice(0,220)),
       headings:(row.headings||[]).map(h=>({level:h.level,text:copy(h.text)})),
-      files:(row.files||[]).map(f=>typeof f==="string"?copy(f):{name:copy(f.name),id:copy(f.id),type:f.type,occurrence:f.occurrence})};
+      files:(row.files||[]).map(f=>typeof f==="string"?copy(f):{name:copy(f.name),id:copy(f.id),type:f.type,occurrence:f.occurrence,
+        ...(Number.isSafeInteger(f.size)&&f.size>=0?{size:f.size}:{}),...(f.download?{download:{...f.download}}:{})})};
     entry.sections=sections(entry);return entry;
   }
   // Anchor DOM-only chapters against shared titles in document order. Ambiguous duplicate

@@ -1,4 +1,4 @@
-importScripts("config.js","client.js","progress.js","batch-model.js","routes.js","surfaces.js","source-actions.js","batch-worker.js");
+importScripts("config.js","client.js","progress.js","batch-model.js","routes.js","surfaces.js","source-actions.js","batch-worker.js","attachment-actions.js");
 const HOST="host.html";
 async function host(){
   return navigator.locks.request("reader-host",async()=>{
@@ -25,6 +25,16 @@ async function currentSource(tabId,documentId,path,requireForeground=true){
   return r?.current===true;
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
+  if(m?.kind==="source-attachment-download"){
+    if(!source(s))return false;
+    (async()=>{
+      if(!await currentSource(s.tab.id,s.documentId,m.path))return {error:"changed"};
+      const url=ReaderAttachments.downloadUrl(m.url),filename=ReaderAttachments.filename(m.filename);
+      // Chrome owns the file stream; no whole-file Blob, bearer header, or new host permission.
+      const downloadId=await chrome.downloads.download({url,filename,conflictAction:"uniquify",saveAs:true});
+      return {ok:true,downloadId};
+    })().then(reply,()=>reply({error:"unavailable"}));return true;
+  }
   if(s.url===chrome.runtime.getURL(HOST)&&m?.kind==="host-rpc"){
     (async()=>{
       await ReaderClient.trust;

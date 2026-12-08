@@ -244,7 +244,11 @@
       }
     }
     if(!hasText&&!image&&(!attached||content.content_type&&!['text','multimodal_text','code'].includes(content.content_type)))return undefined;
-    return {id:m.id,role,title:Array.from(title).join(''),hasFiles:!!(image||attached)};
+    const linked=parts.some(p=>(typeof p==='string'?p:p?.text)?.includes('sandbox:/mnt/data/'))
+      ||dil?.fallbackMarkdown?.includes('sandbox:/mnt/data/')
+      ||(typeof dil?.code==='string'&&dil.code.includes('sandbox:/mnt/data/'))
+      ||(dil?.constants!=null&&JSON.stringify(dil.constants).includes('sandbox:/mnt/data/'));
+    return {id:m.id,role,title:Array.from(title).join(''),hasFiles:!!(image||attached||linked)};
   }
   function records(messages, {allowEmpty=false}={}) {
     const warnings = [], result = [], seen = new Set();let imageWarnings=0;

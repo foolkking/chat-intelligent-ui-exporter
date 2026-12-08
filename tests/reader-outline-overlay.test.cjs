@@ -10,7 +10,7 @@ async function fixture({complete=true,current={id:"a",heading:1},provider={},jum
   const Observer=w.MutationObserver;w.MutationObserver=class extends Observer {constructor(callback){super(callback);observers.push(this);}};
   w.addEventListener("error",event=>errors.push(event.error?.message||event.message));
   w.chrome={runtime:{sendMessage:async()=>({view:"outline"}),onMessage:{addListener(){}}}};
-  for(const file of ["extension/source-dom.js","reader/routes.js","reader/glyphs.js","reader/progress.js","reader/page-index.js","reader/outline-tree.js","reader/overlay.js"])
+  for(const file of ["extension/source-dom.js","reader/routes.js","reader/glyphs.js","reader/progress.js","reader/page-index.js","reader/attachment-actions.js","reader/outline-tree.js","reader/overlay.js"])
     w.eval(fs.readFileSync(path.join(repo,file),"utf8"));
   w.ReaderPageIndex.observeLayout=()=>{};w.ReaderPageIndex.layout=()=>({height:900,edge:800,top:0,compact:false});
   w.ReaderPageIndex.visible=()=>current?.id;w.ReaderPageIndex.currentSection=()=>current;
@@ -54,6 +54,28 @@ test("file message fallback stays explicit and cannot manufacture a current chap
     assert.equal(f.item("a").getAttribute("aria-current"),"location");
     assert.equal(f.root.querySelector('[data-heading][aria-current]'),null);
     assert.match(f.root.querySelector(".status").textContent,/At the owning message/,"A list render must retain the real degraded navigation outcome.");
+  }finally{f.close();}
+});
+test("file download and locate are independent; download state stays in the row and blocks duplicate clicks",async()=>{
+  let finish;const calls=[],file={name:"source.pdf",id:"file-source",type:"file",size:2048,download:{kind:"file",ref:"file-source"}};
+  const f=await fixture({provider:{loadFiles:async()=>[file],downloadFile:async(...args)=>{calls.push(args);return new Promise(r=>{finish=r;});}}});
+  try{
+    f.click(f.root.querySelectorAll("nav button")[1]);await tick();
+    const row=f.root.querySelector(".file-entry"),download=row.querySelector(".download-file");
+    assert.match(row.textContent,/2.0 KiB/);f.click(download);f.click(download);
+    assert.equal(calls.length,1);assert.equal(f.jumps.length,0);assert.equal(download.disabled,true);
+    finish({ok:true});await tick();assert.match(row.textContent,/Sent to browser downloads/);assert.equal(download.disabled,false);
+    f.click(row.querySelector(".result"));await tick();assert.equal(f.jumps.length,1);assert.equal(calls.length,1);
+  }finally{f.close();}
+});
+test("closing the workspace cancels an unresolved download and ignores its late result",async()=>{
+  let finish,signal;
+  const f=await fixture({provider:{loadFiles:async()=>[{name:"x",type:"file",download:{kind:"file",ref:"file-x"}}],
+    downloadFile:async(_id,_file,ctl)=>{signal=ctl.signal;return new Promise(r=>{finish=r;});}}});
+  try{
+    f.click(f.root.querySelectorAll("nav button")[1]);await tick();f.click(f.root.querySelector(".download-file"));
+    f.w.ReaderCloseOverlay();assert.equal(signal.aborted,true);finish({ok:true});await tick();
+    assert.ok(!f.root.textContent.includes("Sent to browser downloads"));
   }finally{f.close();}
 });
 test("question previews remain demand-driven after tree integration and abort/release on switching list",async()=>{

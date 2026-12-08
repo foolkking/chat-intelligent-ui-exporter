@@ -323,11 +323,12 @@
       return turn.then(()=>{check();deadline=performance.now()+10;});
     }
     const started=performance.now(),cost={sourceBytes:0,sourcePages:0,rows:0,indexConversions:0,bodyReads:0,chapterParses:0,fileReads:0};
+    let owner;
     const request=sourceRequest(controller,()=>verifyVersion(true),step=>{
       if(step.sourceBytes!==undefined)cost.sourceBytes=step.sourceBytes;
       if(step.sourcePages!==undefined)cost.sourcePages=step.sourcePages;
       onProgress(step);
-    });
+    },session=>{owner=globalThis.ReaderAttachments?.sessionIdentity(session);});
     const data=await readBranch(id,controller,(...args)=>{onProgress({stage:"source"});return request(...args);},check,onProgress,false,checkpoint,true);
     verifyVersion(true);if(source.identities().some(key=>!(data.identities||data.ids).has(key)))throw changed();
     const rows=[];let count=0;
@@ -351,7 +352,20 @@
       loadFiles:async(id,signal)=>{
         signal?.throwIfAborted();verifyVersion();cost.fileReads++;const m=await data.rawMessage(id);
         signal?.throwIfAborted();verifyVersion();if(!m)throw Error("Message unavailable");
-        return ReaderPageIndex.assetFiles(FastTextExporter.assetsOf(m));
+        return globalThis.ReaderAttachments?ReaderAttachments.list(m):ReaderPageIndex.assetFiles(FastTextExporter.assetsOf(m));
+      },downloadFile:async(messageId,file,downloadController)=>{
+        const signal=downloadController.signal;
+        const current=()=>{signal.throwIfAborted();verifyVersion(true);};
+        current();const raw=await data.rawMessage(messageId);current();
+        const target=ReaderAttachments.list(raw).find(f=>f.download?.kind===file.download?.kind&&f.download?.ref===file.download?.ref);
+        if(!target||!owner)throw Error("source-changed");
+        const value=await ReaderAttachments.resolve({file:target,messageId,conversationId:id,signal,check:current,
+          request:sourceRequest(downloadController,current),validateSession:session=>{
+            if(ReaderAttachments.sessionIdentity(session)!==owner)throw Error("source-changed");
+          }});
+        current();const result=await chrome.runtime.sendMessage({kind:"source-attachment-download",path:route,...value});
+        if(!result?.ok)throw Error(result?.error==="changed"?"source-changed":"unavailable");
+        return result;
       }};
   }});
   async function probeCurrent(prefixAt,{force=false}={}){

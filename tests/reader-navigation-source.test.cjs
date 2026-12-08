@@ -3,34 +3,54 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {JSDOM}=require("jsdom");
 const root=path.resolve(__dirname,"..");
-function fixture(){
+function fixture({attachments=false}={}){
   const long="x".repeat(2*1024*1024+17)+"\n"+Array.from({length:111},(_,i)=>`Long ${i} targetneedle`).join("\n");
   const mapping={};
   for(let i=0;i<129;i++){
     const message={id:`m${i}`,author:{role:i%2?"assistant":"user"},content:{content_type:"text",parts:[i?`Message ${i} targetneedle`:long]}};
     if(i===3)message.metadata={model_dil_v2:{fallbackMarkdown:"Static UI targetneedle",compiled:"RAW_PROGRAM_NOT_FOR_NAVIGATION"}};
+    if(attachments&&i===6)message.metadata={attachments:[{id:"file-test",name:"report.pdf",size:4096}]};
     mapping[`n${i}`]={parent:i?`n${i-1}`:null,children:i<128?[`n${i+1}`]:[],message};
   }
   const raw=JSON.stringify({conversation_id:"synthetic-navigation",title:"Synthetic navigation source",current_node:"n128",mapping});
   const dom=new JSDOM('<main data-current-node-id="n128"><article data-testid="conversation-turn-0"><div data-message-id="m0" data-message-author-role="user"><p>Mounted leading text</p></div></article></main>',
     {url:"https://chatgpt.com/c/synthetic-navigation",pretendToBeVisual:true,runScripts:"outside-only"});
-  const w=dom.window,requests=[],progress=[];let overlay;
+  const w=dom.window,requests=[],progress=[],downloads=[];let overlay,account="synthetic-user";
   Object.assign(w,{TextEncoder,TextDecoder,Blob,Response,Headers,ReadableStream,TransformStream,AbortController,
     ReaderOverlay(options){overlay=options;},ReaderSourceControl(){},
-    chrome:{runtime:{sendMessage(){throw Error("Navigation must not contact Reader.");},connect(){throw Error("Navigation must not upload.");}}},
+    chrome:{runtime:{async sendMessage(message){if(attachments&&message.kind==="source-attachment-download"){downloads.push(message);return {ok:true,downloadId:7};}throw Error("Navigation must not contact Reader.");},connect(){throw Error("Navigation must not upload.");}}},
     fetch:async input=>{
       const u=new URL(input,"https://chatgpt.com");requests.push(u.pathname);
-      if(u.pathname==="/api/auth/session")return Response.json({accessToken:"synthetic-test-only"});
+      if(u.pathname==="/api/auth/session")return Response.json({accessToken:"synthetic-test-only",user:{id:account}});
+      if(attachments&&u.pathname==="/backend-api/files/download/file-test")return Response.json({download_url:"https://files.oaiusercontent.com/synthetic.pdf"});
       if(u.pathname==="/backend-api/conversation/synthetic-navigation")
         return new Response(raw,{headers:{"Content-Length":String(Buffer.byteLength(raw))}});
       throw Error("Unexpected synthetic request: "+u.pathname);
     }});
   w.Element.prototype.getClientRects=function(){return [{top:0,left:0,bottom:40,right:300,width:300,height:40}];};
   for(const file of ["extension/locales/en.js","extension/i18n.js","extension/fast-text.js","extension/source-dom.js",
-                    "reader/progress.js","reader/visible.js","reader/source-file.js","reader/page-index.js","reader/capture.js"])
+                    "reader/progress.js","reader/visible.js","reader/source-file.js","reader/page-index.js","reader/attachment-actions.js","reader/capture.js"])
     w.eval(fs.readFileSync(path.join(root,file),"utf8"));
-  return {w,long,requests,progress,rawBytes:Buffer.byteLength(raw),read:(ctl,observe)=>overlay.read(ctl,step=>{progress.push(step);observe?.(step);}),close:()=>w.close()};
+  return {w,long,requests,progress,downloads,setAccount:value=>{account=value;},rawBytes:Buffer.byteLength(raw),read:(ctl,observe)=>overlay.read(ctl,step=>{progress.push(step);observe?.(step);}),close:()=>w.close()};
 }
+
+test("actual navigation download verifies the source descriptor and session before one browser handoff",async()=>{
+  const f=fixture({attachments:true});try{
+    const data=await f.read(new AbortController()),files=await data.loadFiles("m6");
+    assert.equal(files[0].size,4096);assert.equal(f.downloads.length,0);
+    await assert.rejects(data.downloadFile("m6",{download:{kind:"file",ref:"file-other"}},new AbortController()),/source-changed/);
+    assert.equal(f.downloads.length,0);
+    assert.equal((await data.downloadFile("m6",files[0],new AbortController())).downloadId,7);
+    assert.equal(f.downloads.length,1);assert.equal(f.downloads[0].path,"/c/synthetic-navigation");
+    assert.ok(!JSON.stringify(f.downloads).includes("synthetic-test-only"),"no source token crosses the background handoff");
+    f.setAccount("other-user");
+    await assert.rejects(data.downloadFile("m6",files[0],new AbortController()),/source-changed/);
+    assert.equal(f.downloads.length,1);
+    f.setAccount("synthetic-user");f.w.history.pushState({},"","/c/other");
+    await assert.rejects(data.downloadFile("m6",files[0],new AbortController()),/changed/i);
+    assert.equal(f.downloads.length,1);
+  }finally{f.close();}
+});
 
 test("global navigation indexes the branch without full conversions; chapter and file reads stay independent",async t=>{
   const f=fixture();try{

@@ -1,0 +1,95 @@
+{
+  "at": "2026-12-08T15:32:57.158Z",
+  "checks": [
+    {
+      "name": "normal sandbox iframe isolation is enabled, not bypassed",
+      "pass": true
+    },
+    {
+      "name": "real offscreen capture creates a PNG with normal isolation",
+      "pass": true
+    },
+    {
+      "name": "searchable text and numeric rendering stages survive",
+      "pass": true
+    },
+    {
+      "name": "both rendering frames are released",
+      "pass": true
+    },
+    {
+      "name": "single: uploaded archive retains the raster bytes and message ownership",
+      "pass": true
+    },
+    {
+      "name": "append: uploaded archive retains the raster bytes and message ownership",
+      "pass": true
+    },
+    {
+      "name": "batch: uploaded archive retains the raster bytes and message ownership",
+      "pass": true
+    },
+    {
+      "name": "text-only: uploaded archive retains the raster bytes and message ownership",
+      "pass": true
+    },
+    {
+      "name": "all twelve card segments complete without lost frames or assets",
+      "pass": true
+    },
+    {
+      "name": "script-free AppBlock also works offscreen",
+      "pass": true
+    },
+    {
+      "name": "static AppBlock preserves body classes, selectors and background",
+      "pass": true
+    },
+    {
+      "name": "static layout has no script/network privilege and reports stripped content",
+      "pass": true
+    },
+    {
+      "name": "cancellation remains bounded and releases all frames",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "hostDebugger": false,
+  "boundary": "Synthetic unpacked extension and real offscreen raster/OPFS; local upload-wire test receipts, not personal ChatGPT acceptance or production committed",
+  "browser": "Chrome/158.0.8127.88",
+  "featureArgs": [
+    "--disable-features=Translate,AcceptCHFrame,MediaRouter,OptimizationHints,WebUIReloadButton,WebUIOmniboxPopup,WebUIOmniboxAimPopup",
+    "--enable-features=PdfOopif,IsolateSandboxedIframes"
+  ],
+  "raster": {
+    "bytes": 17466,
+    "ms": 1000.8000000000029
+  },
+  "uploads": [
+    {
+      "mode": "single",
+      "images": 1,
+      "bytes": 18997,
+      "phase": "received"
+    },
+    {
+      "mode": "append",
+      "images": 1,
+      "bytes": 18998,
+      "phase": "append-ready"
+    },
+    {
+      "mode": "batch",
+      "images": 1,
+      "bytes": 18997,
+      "phase": "received"
+    },
+    {
+      "mode": "text-only",
+      "images": 0,
+      "bytes": 1062,
+      "phase": "received"
+    }
+  ]
+}

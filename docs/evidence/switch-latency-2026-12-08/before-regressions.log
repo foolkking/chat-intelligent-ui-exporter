@@ -1,0 +1,118 @@
+✖ warm navigation shows the retained tree before source validation or geometry work (122.3162ms)
+✖ partial and empty completed indexes survive warm switches without restarting a whole source read (85.8356ms)
+✖ returning to an unchanged reading position does not rescan all mounted messages (45.0954ms)
+✖ rapid switches and close revoke deferred outline work; same selected tab is a no-op (59.4658ms)
+✖ a changed branch cannot navigate using the retained tree before deferred validation (33.583ms)
+✖ an explicit retry remains available for a retained partial outline (56.2023ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 0
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1258.7672
+
+✖ failing tests:
+
+test at tests\reader-switch-latency.test.cjs:24:1
+✖ warm navigation shows the retained tree before source validation or geometry work (122.3162ms)
+  AssertionError [ERR_ASSERTION]: Showing a cached tab must not synchronously drain the source observer.
+  
+  13 !== 10
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-switch-latency-1208\plugin\tests\reader-switch-latency.test.cjs:30:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 13,
+    expected: 10,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-switch-latency.test.cjs:36:1
+✖ partial and empty completed indexes survive warm switches without restarting a whole source read (85.8356ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  4 !== 1
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-switch-latency-1208\plugin\tests\reader-switch-latency.test.cjs:41:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-switch-latency.test.cjs:46:1
+✖ returning to an unchanged reading position does not rescan all mounted messages (45.0954ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  7 !== 6
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-switch-latency-1208\plugin\tests\reader-switch-latency.test.cjs:49:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 7,
+    expected: 6,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-switch-latency.test.cjs:55:1
+✖ rapid switches and close revoke deferred outline work; same selected tab is a no-op (59.4658ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  13 !== 10
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-switch-latency-1208\plugin\tests\reader-switch-latency.test.cjs:58:40)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 13,
+    expected: 10,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-switch-latency.test.cjs:65:1
+✖ a changed branch cannot navigate using the retained tree before deferred validation (33.583ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-switch-latency-1208\plugin\tests\reader-switch-latency.test.cjs:69:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\reader-switch-latency.test.cjs:73:1
+✖ an explicit retry remains available for a retained partial outline (56.2023ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  3 !== 2
+  
+      at TestContext.<anonymous> (E:\chat-reader-temp\plugin-switch-latency-1208\plugin\tests\reader-switch-latency.test.cjs:77:70)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

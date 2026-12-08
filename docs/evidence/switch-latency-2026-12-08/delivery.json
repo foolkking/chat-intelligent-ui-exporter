@@ -1,0 +1,329 @@
+{
+  "at": "2026-12-08T23:37:47.383201+08:00",
+  "version": "0.3.22",
+  "commit": "48413e46067b8e2e74bd9293f72627d82f6f1977",
+  "ciRun": 48094723458,
+  "ciAttempt": 1,
+  "target": "C:\\Users\\86182\\Desktop\\chat-reader-0.2.0",
+  "extensionId": "gihbiofiiflkckcmomddkkjkoifkddfi",
+  "origin": "https://chat.king.2bd.net",
+  "zipSHA256": "5699425fd493adf4c4801a0797097bee365e142e769e1a502fae869132557367",
+  "neutralCiSHA256": "509c3d40764660dd8c53f4a1b8cac458d52219559c8d9a054ef25c87a949132d",
+  "rollback": "E:\\chat-reader-temp\\plugin-switch-latency-1208\\desktop-rollback-0.3.21",
+  "rollbackZip": "E:\\chat-reader-temp\\plugin-switch-latency-1208\\desktop-rollback-0.3.21.zip",
+  "fileCount": 69,
+  "desktopZipMembersMatch": true,
+  "browserStorageUntouched": true,
+  "chromeReload": "user action pending",
+  "operatorFailures": [
+    "Initial replacement stopped because the existing desktop ZIP container hash changed; all 69 extracted members independently matched the prior installed receipt and directory. Preserved this exact repacked ZIP before replacement."
+  ],
+  "priorZipSHA256": "03b93e14d02f4cb397bd316103ee562d400fd1b47f29c36f8a516be6e3d70f95",
+  "files": [
+    {
+      "path": "append-picker.js",
+      "sha256": "aa1712a5a2ad48ae4c97e2a05858d0bffa83cfa0ee9ae68b15a8c41cc9d940d6"
+    },
+    {
+      "path": "archive-source.js",
+      "sha256": "2b4382e3b33ec9277e80b765d6a699c0eacd044838f7eaae32804290454e126d"
+    },
+    {
+      "path": "background.js",
+      "sha256": "42e5582f8cb8765656b0b4df531d209bfa95e7c7ce2436f3997a9406ef161db7"
+    },
+    {
+      "path": "batch-model.js",
+      "sha256": "49d60571972b50711bed0b2090d5da6b51b04c96e7d5e7819da89397decf0a70"
+    },
+    {
+      "path": "batch-worker.js",
+      "sha256": "31a96fb65d01f6e23b997b79526d058f9539d07e186e78c2dd5c01e79c978d40"
+    },
+    {
+      "path": "capture.js",
+      "sha256": "0a1d15ca6afc0a54bf590df441f035f9caa7087145714be6fde86cefefc19f64"
+    },
+    {
+      "path": "center-projects.js",
+      "sha256": "d5b66d39c348676983f10728778731238a2eb2ff49a7d6a464c87bf9e6b42525"
+    },
+    {
+      "path": "center-selection.js",
+      "sha256": "b7a3461fd83ef5401f03e3cb1124389defae17d6457f73275ecf72f1acfe40f8"
+    },
+    {
+      "path": "center.css",
+      "sha256": "f380f13c69ed21d13512b00137b65158274a20227a332a4c3be7d8e05cea3d98"
+    },
+    {
+      "path": "center.html",
+      "sha256": "0d019313ecb970f61bb4e67326ee9080ef8ba73bfc96f10090f58b18f2db7593"
+    },
+    {
+      "path": "center.js",
+      "sha256": "f9d810dcf4b3c90316a716b6ee1fa7ddf5b169309671a7f3c2e68b59ae66fbbe"
+    },
+    {
+      "path": "client.js",
+      "sha256": "8bc61f30ac4bab9f968642188633095382fb42df4cbebb711d530cc0aa5add1a"
+    },
+    {
+      "path": "config.js",
+      "sha256": "413c4b42cf28a718f600c6af99150b944f391d6e66042fff2bb2371cd538c774"
+    },
+    {
+      "path": "dil-render.js",
+      "sha256": "5d9374891f58c5a4fdc80d15a07af66568b1a350414f70680cf482eed0c9e4ef"
+    },
+    {
+      "path": "fast-text.js",
+      "sha256": "96eb15933fcc21642e545bffb06cf614dcb849dc619a23b2fec3399725a687cb"
+    },
+    {
+      "path": "frame.html",
+      "sha256": "744c7a2c221016b3348a71be88d260ef4b16e9f1fc9f9a98ebe3e59939aac95a"
+    },
+    {
+      "path": "frame.js",
+      "sha256": "64a4dda470b63d7c4894f3d81251448047d68efff2350c16db0f03214afc612d"
+    },
+    {
+      "path": "glyphs.js",
+      "sha256": "f54acfefd6aa182d1b3d79a66a10bd38e153204058c2ca3b6282746e509753c5"
+    },
+    {
+      "path": "host.html",
+      "sha256": "2df2cf000786b20cd4e94aaa9509a1ce002ecf76e254b67af8603124dc1d9331"
+    },
+    {
+      "path": "host.js",
+      "sha256": "2608fa097b7955a0ba38fa52fa7ea4bfed1d6c4f5a9f37b4a9d6622313c0d48c"
+    },
+    {
+      "path": "i18n.js",
+      "sha256": "71c776151b7eff621f768131aff3c9ea503fda0cb6c6e870a78f8d75fd25d0af"
+    },
+    {
+      "path": "icons/icon128.png",
+      "sha256": "75cc760f4362998a26644b9dd06d2b6fa37ee8257f63de735a47d4fdc3cd2dd3"
+    },
+    {
+      "path": "icons/icon16.png",
+      "sha256": "5485d3c170463390e92e1d365c477a68a4912a0e4a5abe819c98dd0efc817a0b"
+    },
+    {
+      "path": "icons/icon32.png",
+      "sha256": "af00d4fa6c9e7d34ee632738f96de0b56a23b88582ae3bb458a5544d5b638f12"
+    },
+    {
+      "path": "icons/icon48.png",
+      "sha256": "29d9732b824d3e51e85e981984516fd7aa25f98f2e205b35e9217c190100225f"
+    },
+    {
+      "path": "launcher.js",
+      "sha256": "d8dd6545b76a983188dff1232bd5b3fe2f00c9c12bdd9e6294d7be768f65f19b"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "664c44eb8eb099d1d137bbf21d4101efeb213489937bc55c9b2f3b4a3b2ffc48"
+    },
+    {
+      "path": "licenses/JSZip-LICENSE.md",
+      "sha256": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4"
+    },
+    {
+      "path": "licenses/lucide-LICENSE.txt",
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+    },
+    {
+      "path": "licenses/marked-LICENSE.md",
+      "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
+    },
+    {
+      "path": "licenses/otaliptus-MIT.txt",
+      "sha256": "b4665e15ad69c7c444e2e9214c10b45f139c221255510b867ef7fb071654f010"
+    },
+    {
+      "path": "locales/en.js",
+      "sha256": "ccfb7c94cb751407c130b15c7114560309d95c5042fd723e024799844c54bcd5"
+    },
+    {
+      "path": "locales/zh_CN.js",
+      "sha256": "fd879cb715d074415a210887e522e58e1eee773961f09b91aad7c8772f365179"
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "acb5e416411ffbe91c14fd89a6ddcdc1912dd500af42ff2b25adacdee331d22e"
+    },
+    {
+      "path": "native-scroll-main.js",
+      "sha256": "5d6bb3288843efaacf783f1016bc77be942260f1ad88ae326569d1d2fac64b9b"
+    },
+    {
+      "path": "native-scroll.js",
+      "sha256": "c069f33973905b290430b48d4ae70b25c2616f3c242fa0dd788fd20c012c3145"
+    },
+    {
+      "path": "outline-tree.js",
+      "sha256": "e3091853868ec2d8a75dfa61e39eaa90cc7270789fc38f7c4680d12cbaa2e343"
+    },
+    {
+      "path": "overlay.js",
+      "sha256": "233ad76fb981c5056ec36a6cac0cd8a82239f7b23fa17b774598e4805f02371c"
+    },
+    {
+      "path": "package.js",
+      "sha256": "c7d5ae51df5689bfe9b209041c292f1e29466b21e5ac401353587eaf680d5222"
+    },
+    {
+      "path": "page-index.js",
+      "sha256": "a278f79b3c15ceb4b8bb40344210b500d240ac58135fc605e112e7c9a348650c"
+    },
+    {
+      "path": "panel-export.js",
+      "sha256": "8873164e37bd5e046f034995c294edce64ca731d9fc1d569e8d1496b2b1a9205"
+    },
+    {
+      "path": "panel-jobs.js",
+      "sha256": "b15ef3f25b86fb7696c931d59046051468a7ad4f517d53aa69bd70c2ba166309"
+    },
+    {
+      "path": "panel.css",
+      "sha256": "2f54ab2248bb40e3dafc90c1ecb57ecaeed0c71916bc0269b05add335978b7d1"
+    },
+    {
+      "path": "panel.html",
+      "sha256": "db839f5e50efefbbc0d274ba70cb038c00cdad9b9ddd275296d66b5ba453d22c"
+    },
+    {
+      "path": "panel.js",
+      "sha256": "535ac73fbc05853db96fdd98574361ffa82059ca05b2fe835f9a8e945d917932"
+    },
+    {
+      "path": "progress.js",
+      "sha256": "d52f68d1c804c0fcf0defefb33f278c79e4f5cefb95f452a98da7e368d642860"
+    },
+    {
+      "path": "project-manager.js",
+      "sha256": "2f1be93c367cbb2f613f77bb42810680ef9aec03495871a96fd38f47dcbb12d6"
+    },
+    {
+      "path": "routes.js",
+      "sha256": "cf1d3aa03fa8f58f9d48de212db5f35b79c74f23d85e96239b808916347b5bef"
+    },
+    {
+      "path": "sha256.js",
+      "sha256": "b4a619895d7d843bf77bdd6a700cc1bdc99a1b5da942248aeb398fc355105d26"
+    },
+    {
+      "path": "site-diagnostics.js",
+      "sha256": "3444bd60396a0efe324f7c322e36f3d5796940aabb587602399cbf9b61b1f730"
+    },
+    {
+      "path": "source-actions.js",
+      "sha256": "ce35e58eec7975db7cb7341a8e2db89db3ebd9f843c90a82f81064554e1e4e39"
+    },
+    {
+      "path": "source-control.js",
+      "sha256": "b571386e1b5d59fb42304558eb1fc460b560dbbc093949d74fa948e7ac0185af"
+    },
+    {
+      "path": "source-dom.js",
+      "sha256": "05dc1852771aedcea388adab43958391eee9b465697369ead46a2d4c81a79491"
+    },
+    {
+      "path": "source-file.js",
+      "sha256": "df1fca58fe15e86756a94cd1d6cb2de72df860522f606aada8a7a339f5a5e585"
+    },
+    {
+      "path": "static-capture.js",
+      "sha256": "cce18ae94e58a5c20c5045761e0c2d36dd1d0023c2c522014347b43ee5375d3c"
+    },
+    {
+      "path": "static-dom.js",
+      "sha256": "cbff5a0d1979332b6669b30a2ed0ec8d91b6d3677ca5e20381ecdf24561c072a"
+    },
+    {
+      "path": "static-raster.js",
+      "sha256": "68914d66c82278a399d984615479ff7b4967dd31cd97420d76cc1b99dfd4da04"
+    },
+    {
+      "path": "static-sandbox.html",
+      "sha256": "5e792b653e2bf05b0626b31c9bbd2ecbeff730d6f2f5ecc1cfbcc7fe64000043"
+    },
+    {
+      "path": "static-sandbox.js",
+      "sha256": "88c675824cedabfd8583b0f7c80038175e21fe2b2309dd4c9b18d03889643201"
+    },
+    {
+      "path": "surface-state.js",
+      "sha256": "8754f5a93ba4061897e6c78c6aecd0fc99e8d10af90e04656ecb40a04f74298f"
+    },
+    {
+      "path": "surfaces.js",
+      "sha256": "3a1422f91091c0470404edaa44ab7b5c792ac6c85521544aee3b9d22d8bc7cab"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "ad8960b86c472e226985ac6bdb78b9355af99c752b3539ea88c0dbf3d3fe7efe"
+    },
+    {
+      "path": "transfer-state.js",
+      "sha256": "5b0e2f4f1f14990dd0cd20781b1704579bcc9fd9e376e8ee60bb26b1ec9ff49e"
+    },
+    {
+      "path": "upload.js",
+      "sha256": "8aa575ca3906125f6352f4ac2891ebcc3ae80ba501a137213e11888a94dfb607"
+    },
+    {
+      "path": "vendor/fflate-0.8.3.js",
+      "sha256": "462ef8041fc970e3615a20a9dd2b2e3047a073b2da729ef4f02b634bba8b7b83"
+    },
+    {
+      "path": "vendor/fflate-LICENSE.txt",
+      "sha256": "0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551"
+    },
+    {
+      "path": "visible.js",
+      "sha256": "1d5c5288d4e471b2365acf22660c38bd1c572692542d977517656a869145bb00"
+    },
+    {
+      "path": "workspace.js",
+      "sha256": "c42757c6fcb26f876593a3240c44609d6721653fc8d5e449af0b067504b0f4b5"
+    },
+    {
+      "path": "zip-source.js",
+      "sha256": "0df02a3e216d33fa5d4f1f19685be47ebb87bad65ac08a82d8284e35db6a5870"
+    }
+  ],
+  "independentReadback": {
+    "at": "2026-12-09T00:05:08.7974408+08:00",
+    "filesVerified": 69,
+    "desktopZipVerified": true,
+    "rollbackZipVerified": true,
+    "manifestVersion": "0.3.22",
+    "distributionVerifierExit": 0,
+    "source": "Local receipts, downloaded exact-run artifacts and fresh file hashes; no new GitHub API status query."
+  },
+  "ciEvidence": {
+    "run": "ci-run.json",
+    "jobId": 147577604693,
+    "conclusion": "success",
+    "headSha": "48413e46067b8e2e74bd9293f72627d82f6f1977",
+    "updatedAt": "2026-12-08T15:33:39Z",
+    "tests": {
+      "failed": 0,
+      "passed": 636,
+      "skipped": 63
+    },
+    "navigation": {
+      "failed": 0,
+      "passed": 46,
+      "skipped": 0
+    },
+    "conditionalPrivateInstallerSteps": "skipped under existing public-repository conditions",
+    "rawLogPath": "E:\\chat-reader-temp\\plugin-switch-latency-1208\\ci-48094723458.log",
+    "rawLogSHA256": "92c0272c9c220bb1f870d8604307711fb410200ee1e25e27d2b6a9dab04cea13"
+  }
+}

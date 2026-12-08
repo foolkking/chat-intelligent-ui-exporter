@@ -1,0 +1,29 @@
+✔ window clips at both ends, prioritizes the clicked answer and evicts only departed chapter models (174.2894ms)
+✔ aborted reads and a changed branch cannot populate the old or the new chapter window (69.5315ms)
+✔ native animation values do not change the semantic branch, while surrounding prose and identity still do (166.3295ms)
+✔ new turn IDs resolve by API role evidence, not order; every answer retains its own identity (51.6498ms)
+✔ hidden history cannot supply messages, branch hints, composers or generation state (43.0842ms)
+✔ new and old visible stop controls refuse a snapshot, hidden controls do not (65.655ms)
+✔ copy feedback and known virtual slot reuse do not invalidate; real body and branch edits do (50.8155ms)
+✔ a virtual ancestor is only a read hint, never a version-changing branch end (26.5336ms)
+✔ render-only mutations invalidate cached reading positions without becoming semantic edits (29.0859ms)
+✔ multiple same-role identities stay unresolved instead of choosing the last answer (10.3027ms)
+✔ nested legacy identities and bare new IDs use real roles; contradictory role evidence is refused (26.1724ms)
+✔ warm navigation shows the retained tree before source validation or geometry work (175.2277ms)
+✔ partial and empty completed indexes survive warm switches without restarting a whole source read (252.7398ms)
+✔ returning to an unchanged reading position does not rescan all mounted messages (90.1304ms)
+✔ rapid switches and close revoke deferred outline work; same selected tab is a no-op (120.4547ms)
+✔ a changed branch cannot navigate using the retained tree before deferred validation (60.2495ms)
+✔ an explicit retry remains available for a retained partial outline (76.0804ms)
+✔ a source read interrupted by a view switch stays resumable without restarting on each return (126.4348ms)
+✔ route changes revoke pending activation and capture stays ahead of warm outline checks (86.2513ms)
+✔ render-only changes while hidden refresh the reading marker without rebuilding the source (75.6964ms)
+✔ warm view changes keep outline scroll, search input and rendered result identity (107.4659ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1740.6333

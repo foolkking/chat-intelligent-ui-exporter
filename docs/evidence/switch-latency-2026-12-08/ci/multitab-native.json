@@ -1,0 +1,46 @@
+{
+  "at": "2026-12-08T15:33:17.335Z",
+  "baseline": false,
+  "checks": [
+    "A is hidden and B is visible in one window",
+    "B reaches the upload independently",
+    "the missing native widget does not block the other source",
+    "each source has exactly one commit and its own verified package and receipt"
+  ],
+  "errors": [],
+  "boundary": "Unpacked extension, two browser tabs and real local ZIP uploads. Synthetic source and Reader receipts.",
+  "native": true,
+  "browser": "Chrome/158.0.8127.88",
+  "tabState": [
+    {
+      "window": 1139664507,
+      "active": false,
+      "path": "/c/synthetic-A"
+    },
+    {
+      "window": 1139664507,
+      "active": true,
+      "path": "/c/synthetic-B"
+    }
+  ],
+  "visibility": [
+    "hidden",
+    "visible"
+  ],
+  "receipts": [
+    {
+      "source": "synthetic-B",
+      "bytes": 1009,
+      "chunksVerified": true,
+      "commitPosts": 1
+    },
+    {
+      "source": "synthetic-A",
+      "bytes": 8542,
+      "pngBytes": 6989,
+      "chunksVerified": true,
+      "commitPosts": 1
+    }
+  ],
+  "maxSimultaneousUploads": 1
+}

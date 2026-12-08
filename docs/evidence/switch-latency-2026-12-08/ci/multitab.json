@@ -1,0 +1,45 @@
+{
+  "at": "2026-12-08T15:33:10.719Z",
+  "baseline": false,
+  "checks": [
+    "A is hidden and B is visible in one window",
+    "B reaches the upload independently",
+    "only one transfer starts while B holds the slot",
+    "each source has exactly one commit and its own verified package and receipt"
+  ],
+  "errors": [],
+  "boundary": "Unpacked extension, two browser tabs and real local ZIP uploads. Synthetic source and Reader receipts.",
+  "native": false,
+  "browser": "Chrome/158.0.8127.88",
+  "tabState": [
+    {
+      "window": 744112204,
+      "active": false,
+      "path": "/c/synthetic-A"
+    },
+    {
+      "window": 744112204,
+      "active": true,
+      "path": "/c/synthetic-B"
+    }
+  ],
+  "visibility": [
+    "hidden",
+    "visible"
+  ],
+  "receipts": [
+    {
+      "source": "synthetic-B",
+      "bytes": 1009,
+      "chunksVerified": true,
+      "commitPosts": 1
+    },
+    {
+      "source": "synthetic-A",
+      "bytes": 1009,
+      "chunksVerified": true,
+      "commitPosts": 1
+    }
+  ],
+  "maxSimultaneousUploads": 1
+}

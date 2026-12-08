@@ -76,6 +76,20 @@ test("a virtual ancestor is only a read hint, never a version-changing branch en
     assert.equal(p.index.leaf(),"b");assert.equal(p.index.sample(),before);
   }finally{p.close();}
 });
+test("render-only mutations invalidate cached reading positions without becoming semantic edits",()=>{
+  const p=fixture('<main><div data-message-id="a" data-message-author-role="assistant"><p>Answer</p></div></main>');
+  try{
+    assert(p.dom.verify({ids:new Set(['a','b'])}));const semantic=p.index.sample(),start=p.index.renderRevision();
+    p.w.document.querySelector('main').style.paddingTop='300px';assert.equal(p.index.sample(),semantic);
+    const styled=p.index.renderRevision();assert.ok(styled>start);
+    p.w.document.querySelector('main').innerHTML='<div data-message-id="b" data-message-author-role="assistant"><p>History</p></div>';
+    assert.equal(p.index.sample(),semantic);assert.ok(p.index.renderRevision()>styled);
+    const remounted=p.index.renderRevision();p.index.sample();assert.equal(p.index.renderRevision(),remounted);
+    const privateHost=p.w.document.createElement('div');p.w.document.body.append(privateHost);p.index.sample();
+    const privateStart=p.index.renderRevision(),shadow=privateHost.attachShadow({mode:'closed'});shadow.innerHTML='<button>Library</button>';
+    p.index.sample();assert.equal(p.index.renderRevision(),privateStart,'Private workspace DOM is not conversation evidence.');
+  }finally{p.close();}
+});
 test("multiple same-role identities stay unresolved instead of choosing the last answer",()=>{
   const p=fixture('<main><div data-chatgpt-search-message-ids="a1 a2" data-message-author-role="assistant">Answer</div></main>');
   try{

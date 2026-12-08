@@ -51,6 +51,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   let chapters,landed=null,landedSection,loadFiles,fileCtl,fileRows=new Map(),fileCursor=0,fileError=false;
   let diagnosticModel,nativeVerified=false,nativeRetry=0;
   let previewCtl,previewTimer,previewBox,previewOwner,restoringPreview=false;
+  let activationFrame=0,activationTimer,activationDone,readingDirty=true,readingId,readingTarget,readingLayout,readingRevision;
   const positions=new Map();
   const frameBox=make("section","frame"),work=make("div","work"),nav=make("nav"),query=make("input"),finder=make("div","find");
   const list=make("div","list"),status=make("p","status");status.setAttribute("role","status");
@@ -100,7 +101,16 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     if(!el?.animate||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
     viewAnimation=el.animate([{opacity:.55,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:140,easing:"ease-out"});
   }
-  function hide(focus=false){routeEpoch++;readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frameBox.hidden=true;
+  function cancelActivation(){cancelAnimationFrame(activationFrame);activationFrame=0;clearTimeout(activationTimer);
+    const done=activationDone;activationDone=null;done?.(false);}
+  function afterPaint(){return new Promise(resolve=>{
+    activationDone=resolve;activationFrame=requestAnimationFrame(()=>{activationFrame=0;
+      // A microtask (or a single rAF callback) would still validate the source
+      // before this frame can paint. Keep the cached view's first frame cheap.
+      activationTimer=setTimeout(()=>{activationDone=null;resolve(true);},0);
+    });
+  });}
+  function hide(focus=false){routeEpoch++;cancelActivation();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frameBox.hidden=true;
     viewAnimation?.cancel();viewAnimation=null;
     frameState(view,false);
     surface?.update({open:false,slot:saveSlot});handle.hidden=!!surface?.get().hasControl;
@@ -109,6 +119,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   surface?.subscribe(s=>{handle.hidden=s.open||s.hasControl;footer.hidden=!s.hasControl||s.view!=="outline";placeLauncher?.();});
   function geometry(state=ReaderPageIndex.layout()){
     const {height,edge,top:offset}=state;compact=state.compact;
+    const key=[height,edge,offset,state.width,compact].join(":");if(key!==readingLayout){readingLayout=key;readingDirty=true;}
     const top=Math.max(offset+8,Math.min(offset+height*.08,edge-440));
     host.style.setProperty("--reader-top",top+"px");host.style.setProperty("--reader-room",Math.max(44,edge-top)+"px");
     placeLauncher?.();
@@ -135,12 +146,14 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     status.textContent=copy;cancel.hidden=!readCtl&&!jumpCtl&&!searchCtl&&!fileCtl;reload.hidden=!!readCtl||!!searchCtl||!partial&&!stale&&!searchStopped&&!fileError;
   }
   function cancelWork(){
+    cancelActivation();
     const returnFocus=shadow.activeElement===cancel;
     readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopSearch();stopJump();
     notice=L("已停止；保留已读取的目录。","Stopped; the available outline is retained.");paintStatus();
     if(returnFocus)(reload.hidden?close:reload).focus({preventScroll:true});
   }
   function pauseForCapture(){
+    cancelActivation();
     readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();
     notice=L("正在保存；目录保留，完成后可重新读取。","Saving; the outline is retained. Reload it after the save.");
     paintStatus();
@@ -186,6 +199,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   }
   function install(data){
     chapters?.pause();stopFiles();fileRows=new Map();fileError=false;landed=null;
+    readingDirty=true;readingId=readingTarget=null;
     const supplied=new Map(data.rows.map(row=>[row.id,row]));
     rows=data.rows.map(row=>({id:row.id,role:row.role,title:row.title??ReaderPageIndex.metadata(row).title,hasFiles:row.hasFiles,alias:row.alias}));
     loadBody=data.loadBody;loadFiles=data.loadFiles;
@@ -197,6 +211,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     const model=ReaderChapterWindow({rows,load:data.loadChapters||((id)=>supplied.get(id).headings||[]),
       valid:()=>chapters===model&&route===location.pathname&&!frameBox.hidden&&view==="outline"&&!stale&&loadedVersion===ReaderPageIndex.sample(),
       patch:(updates,window)=>{
+        if(updates.size||window)readingDirty=true;
         if(landed?.heading!==undefined&&updates.has(landed.id)){
           const changed=updates.get(landed.id),at=changed&&ReaderPageIndex.chapterIndex(changed.headings,landedSection?.target.chapter);
           if(at==null||at<0)landed={id:landed.id};else{landed=changed.sections[at].target;landedSection=changed.sections[at];}
@@ -242,6 +257,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     container.addEventListener("focusout",e=>{if(!container.contains(e.relatedTarget))stopPreview();});
   }
   async function locate(target,owner,{trial=false}={}){
+    cancelActivation();
     ReaderPageIndex.clearFocus();
     stopPreview();stopJump();chapters?.pause();stopFiles();if(busy()){notice=L("请等待当前保存完成后定位。","Finish the current save before jumping.");paintStatus();return;}
     if(stale||loadedVersion!==ReaderPageIndex.sample()){
@@ -276,11 +292,18 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   }
   function activeRow(confirmed){
     if(frameBox.hidden||view!=="outline"||jumpCtl&&!confirmed)return;
-    confirmed??=landed;const id=confirmed?.id||ReaderPageIndex.visible();
+    confirmed??=landed;
+    if(readingRevision!==ReaderPageIndex.renderRevision())readingDirty=true;
+    if(!confirmed&&readingDirty){
+      readingId=ReaderPageIndex.visible();
+      const row=rows[chapters?.order.get(readingId)],detail=chapters?.detail(readingId);
+      readingTarget=row?(detail&&ReaderPageIndex.currentSection({...row,...detail},readingId))||{id:readingId}:null;
+      readingDirty=false;readingRevision=ReaderPageIndex.renderRevision();
+    }
+    const id=confirmed?.id||readingId;
     if(!find&&tab==="outline"&&render.outline){
       if(id&&chapters?.center()===-1)void chapters.move(id);
-      const row=rows[chapters?.order.get(id)],detail=chapters?.detail(id);
-      const target=confirmed||(row?(detail&&ReaderPageIndex.currentSection({...row,...detail},id))||{id}:null);
+      const target=confirmed||readingTarget;
       render.outline.setActive(target,{reveal:!!target&&revealCurrent,follow:!!confirmed});if(target)revealCurrent=false;return;
     }
     list.querySelectorAll("[data-mid]").forEach(n=>{const active=n.dataset.mid===id&&!!confirmed&&
@@ -340,6 +363,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   }
   async function loadRows(){
     if(frameBox.hidden||view!=="outline")return;
+    cancelActivation();
     if(busy()){pauseForCapture();return;}
     readCtl?.abort();stopPreview();stopSearch();stopJump();const ctl=new AbortController();readCtl=ctl;readStep=null;stale=false;notice="";
     searchResult=null;searchHits=[];searchQuery="";searchStopped=false;
@@ -361,14 +385,16 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     if(!host.isConnected)document.body?.append(host);
     const wasOpen=!frameBox.hidden,previousView=view;
     const nextView=want==="import"?"import":ReaderRoutes.chat(location.pathname)?want:"library";
-    if(wasOpen&&nextView===view&&view!=="outline"){if(settings)frameState(view,true,true);return true;}
-    if(want==="outline"&&view==="outline"&&!frameBox.hidden&&readCtl)return;
-    const n=++routeEpoch;readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frame=null;
+    if(wasOpen&&nextView===view){if(settings)frameState(view,true,true);return true;}
+    const n=++routeEpoch;cancelActivation();readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frame=null;
     if(view!==want)frameState(view,false);
     for(const f of privateFrames.values())f.hidden=true;
     view=want==="import"?"import":ReaderRoutes.chat(location.pathname)?want:"library";outlineButton.hidden=!ReaderRoutes.chat(location.pathname);
     if(remember)void send("surface-tab",{view});
-    frameBox.hidden=false;handle.hidden=true;handle.setAttribute("aria-expanded","true");geometry();
+    // Layout is already kept current by observeLayout. Re-measuring after
+    // hiding frames forces a transient, empty layout on every warm switch.
+    if(!wasOpen)geometry();
+    frameBox.hidden=false;handle.hidden=true;handle.setAttribute("aria-expanded","true");
     for(const [name,b] of Object.entries(viewButtons)){b.setAttribute("aria-selected",String(view===name));b.tabIndex=view===name?0:-1;}
     if(!settings&&(!wasOpen||previousView!==view))viewButtons[view].focus({preventScroll:true});
     work.hidden=view!=="outline";surface?.update({open:true,view,wide,slot:saveSlot});
@@ -385,15 +411,25 @@ globalThis.ReaderOverlay = ({read,busy}) => {
       privateFrames.set(chosenView,frame);frameBox.insertBefore(frame,footer);frameState(chosenView,true,settings);return true;
     }
     if(previousView!==view||!wasOpen)enterView(work);
-    if(rows.length&&!stale&&loadedVersion===ReaderPageIndex.sample()){render();if(!partial){
-      if(tab==="files"&&!find)void runFiles();else if(!find&&chapters.centerId())void chapters.request(chapters.centerId());return;}}
+    paintStatus();
+    if(chapters){
+      if(!await afterPaint()||n!==routeEpoch||frameBox.hidden||view!=="outline")return false;
+      if(busy()){pauseForCapture();return true;}
+      if(!stale&&loadedVersion===ReaderPageIndex.sample()){
+        // Partial/empty are valid cached states, not instructions to re-read a
+        // whole conversation on each tab click. Explicit Reload remains offered.
+        chapters.refresh();activeRow();
+        if(tab==="files"&&!find)void runFiles();else if(!find&&chapters.centerId())void chapters.request(chapters.centerId());
+        return true;
+      }
+    }
     await loadRows();
   }
   async function toggle(){if(!frameBox.hidden){hide(true);return;}const r=await send("surface-tab");await open(["library","import"].includes(r?.view)?r.view:"outline",false);}
   function mount(){
     if(path!==location.pathname)ReaderPageIndex.clearFocus();
     const p=location.pathname;if(p!==path){path=p;hide();for(const f of privateFrames.values())f.remove();privateFrames.clear();frame=null;rows=[];turns=[];loadBody=async id=>ReaderPageIndex.domBody(id);searchResult=null;searchHits=[];searchQuery="";
-      chapters=null;fileRows.clear();loadFiles=null;landed=null;render.outline?.destroy();render.outline=null;render.treeRows=null;
+      chapters=null;readingDirty=true;readingId=readingTarget=null;fileRows.clear();loadFiles=null;landed=null;render.outline?.destroy();render.outline=null;render.treeRows=null;
       positions.clear();query.value="";find=false;tab="outline";start=0;limit=64;stale=false;
       if(!ReaderRoutes.chat(p)){host.remove();return;}}
     if(ReaderRoutes.chat(p)&&!host.isConnected){document.body?.append(host);geometry();}
@@ -412,19 +448,24 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   shadow.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();
       if(jumpCtl||readCtl||searchCtl)cancelWork();else if(previewBox)stopPreview(true);else if(find){switchList(tab,false);tabs[2].focus({preventScroll:true});}else hide(true);}});
   const userMove=e=>{if(e.isTrusted&&!e.composedPath().includes(host)&&(!e.key||["PageUp","PageDown","Home","End","ArrowUp","ArrowDown"," "].includes(e.key))){
-      landed=null;if(jumpCtl){stopJump();notice=L("已停止定位，保留当前位置。","Jump stopped. Your reading position is retained.");paintStatus();}}};
+      landed=null;readingDirty=true;if(jumpCtl){stopJump();notice=L("已停止定位，保留当前位置。","Jump stopped. Your reading position is retained.");paintStatus();}}};
   for(const event of ["wheel","touchstart","pointerdown","keydown"])document.addEventListener(event,userMove,{capture:true,passive:true});
   // Background tabs cannot truthfully confirm a visible destination. Do not
   // resume an abandoned jump or a read when this document is shown again.
-  document.addEventListener("visibilitychange",()=>{if(document.hidden){chapters?.pause();stopPreview();if(jumpCtl||readCtl||searchCtl||fileCtl)cancelWork();}});
-  addEventListener("pagehide",()=>{ReaderPageIndex.clearFocus();chapters?.pause();stopFiles();readCtl?.abort();readCtl=null;stopPreview();stopSearch();stopJump();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelActivation();chapters?.pause();stopPreview();if(jumpCtl||readCtl||searchCtl||fileCtl)cancelWork();}});
+  addEventListener("pagehide",()=>{cancelActivation();ReaderPageIndex.clearFocus();chapters?.pause();stopFiles();readCtl?.abort();readCtl=null;stopPreview();stopSearch();stopJump();});
   ReaderPageIndex.observeLayout(geometry);
-  addEventListener("scroll",()=>{if(frameBox.hidden||view!=="outline"||updateTimer)return;
+  addEventListener("resize",()=>{readingDirty=true;});globalThis.visualViewport?.addEventListener("resize",()=>{readingDirty=true;});
+  document.addEventListener("load",e=>{if(e.target.closest?.("[data-message-id],[data-chatgpt-search-message-ids]"))readingDirty=true;},true);
+  addEventListener("scroll",e=>{if(e.composedPath().includes(host))return;
+    readingDirty=true;if(frameBox.hidden||view!=="outline"||updateTimer)return;
     updateTimer=setTimeout(()=>{updateTimer=null;activeRow();},90);},{capture:true,passive:true});
   new MutationObserver(changes=>{
     if(path!==location.pathname||!host.isConnected&&ReaderRoutes.chat(path))mount();
-    if(frameBox.hidden||view!=="outline"||!changes.some(c=>c.target.closest?.("[data-message-id],[data-chatgpt-search-message-ids],[data-current-node-id]")||
+    if(!changes.some(c=>c.target.closest?.("[data-message-id],[data-chatgpt-search-message-ids],[data-current-node-id]")||
       [...c.addedNodes,...c.removedNodes].some(n=>n.matches?.("[data-message-id],[data-chatgpt-search-message-ids],[data-current-node-id]")||n.querySelector?.("[data-message-id],[data-chatgpt-search-message-ids]"))))return;
+    readingDirty=true;
+    if(frameBox.hidden||view!=="outline")return;
     clearTimeout(changedTimer);changedTimer=setTimeout(()=>{
       if(frameBox.hidden||view!=="outline")return;
       if(loadedVersion===ReaderPageIndex.sample()){

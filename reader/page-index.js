@@ -247,25 +247,29 @@ globalThis.ReaderPageIndex = (() => {
   let observer,inventoryDirty=true,identityVersion=-1,inventory=[],scans=0,bodyChecks=0;
   let sourceCost,lastJump,jumpNumber=0,outcomes={},measurement;
   let hydrating=new WeakSet(),overflow=false;
-  const dirty=new Set(),renderStamp=new WeakMap();
+  const dirty=new Set(),renderStamp=new WeakMap();let renderRevision=0;
   const evidenceSelector=[source.identitySelector,source.roleSelector,source.timelineSelector,source.conversationSelector,source.unitSelector,
     "[data-turn-key],[data-current-node-id],[data-testid=stop-button],[data-talvt-turn-state],button[aria-label]"].join(",");
   function mutations(records){
+    let changed=false;
     for(const r of records){
       const node=r.target.nodeType===1?r.target:r.target.parentElement,owner=node?.closest(source.identitySelector);
       const elements=[...r.addedNodes,...r.removedNodes].filter(n=>n.nodeType===1);
-      if(elements.some(n=>n.matches(evidenceSelector)||n.querySelector(evidenceSelector)))inventoryDirty=true;
+      if(elements.some(n=>n.matches(evidenceSelector)||n.querySelector(evidenceSelector)))inventoryDirty=changed=true;
       if(r.type==="attributes"){
         if(!owner&&node?.querySelector(evidenceSelector)||node===owner||node.matches(source.roleSelector)||node.matches(evidenceSelector)||
-            /^data-(message|conversation|chatgpt|current-node|talvt)|^aria-label$/.test(r.attributeName))inventoryDirty=true;
+            /^data-(message|conversation|chatgpt|current-node|talvt)|^aria-label$/.test(r.attributeName))inventoryDirty=changed=true;
         if(owner)hydrating.add(owner);
       }
       for(let el=owner;el;el=el.parentElement?.closest(source.identitySelector)){
-        dirty.add(el);renderStamp.set(el,(renderStamp.get(el)||0)+1);
+        changed=true;dirty.add(el);renderStamp.set(el,(renderStamp.get(el)||0)+1);
         if(elements.length)hydrating.add(el);
       }
       if(dirty.size>256){dirty.clear();overflow=true;}
     }
+    // Presentation changes invalidate the reading highlight, not the verified
+    // semantic branch. Reuse this observer instead of adding a second DOM scan.
+    if(changed)renderRevision++;
   }
   function sample(force=false,targetId){
     if(!observer&&typeof MutationObserver==="function"){
@@ -891,7 +895,7 @@ globalThis.ReaderPageIndex = (() => {
     return {node,version:node?renderStamp.get(node.closest(source.identitySelector))||0:0};}
   // Available in the extension's isolated DevTools context for manual timing.
   // Counters stay in memory and contain no targets, text, URLs or credentials.
-  return {mounted,idOf,domRows,domBody,mountedFiles,fromBranch,corroborate,headings,assetFiles,localHeadings,renderState,metadata,mergeMounted,sections,chapterIndex,tree,search,leaf,sample,revision:()=>revision,visible,currentSection,jump,inspectLanding,inspectTarget,clearFocus,matches,textTarget,destination,layout,observeLayout,generating,
+  return {mounted,idOf,domRows,domBody,mountedFiles,fromBranch,corroborate,headings,assetFiles,localHeadings,renderState,renderRevision:()=>renderRevision,metadata,mergeMounted,sections,chapterIndex,tree,search,leaf,sample,revision:()=>revision,visible,currentSection,jump,inspectLanding,inspectTarget,clearFocus,matches,textTarget,destination,layout,observeLayout,generating,
     measure:listener=>{measurement=listener;},recordSource:cost=>{sourceCost=cost;},
     metrics:()=>({source:{...sourceCost},outcomes:{...outcomes},last:lastJump?{...lastJump}:null})};
 })();

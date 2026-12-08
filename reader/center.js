@@ -5,7 +5,7 @@
   const el=(tag,copy,cls)=>{const n=document.createElement(tag);if(copy!=null)n.textContent=copy;if(cls)n.className=cls;return n;};
   const btn=(copy,fn)=>{const b=el("button",copy);b.onclick=()=>work(fn);return b;};
   const text=(id,c,e)=>$(id).textContent=L(c,e);
-  let tasksOpen=false,choosingSource=true,lookupCap=false,source=null,chosen=new Set(),page=0,selectionModel,device=null,projects=[],plan=null,running=false,stop=false,reading=false,readVersion=0,ownerChanged=false;
+  let tasksOpen=false,choosingSource=true,sourceStarting=true,lookupCap=false,source=null,chosen=new Set(),page=0,selectionModel,device=null,projects=[],plan=null,running=false,stop=false,reading=false,readVersion=0,ownerChanged=false;
   let pairTimer,taskTimer,sourceDirName,mappings={},mappingScope="",bindingRun=0,targetRun=0,taskPage=0;
   let targetsReady=false,webProject=false,projectManagement=false,bindingDetails=false,mappingRevision=0,submitting=false,offlineTargets=false,managingProjects=false;
   const temporary=e=>e?.message==="reader-offline"||["TypeError","TimeoutError"].includes(e?.name)||[408,429,500,502,503,504].includes(e?.status);
@@ -28,7 +28,7 @@
   }
   ChatExportI18n.setLocale("en");document.documentElement.lang=zh?"zh-CN":"en";
   const labels={
-    heading:["导入","Import"],"library-link":["资料库","Library"],
+    heading:["导入","Import"],"library-link":["资料库","Library"],"source-loading":["正在读取对话…","Loading conversations…"],
     "source-heading":["从哪里导入？","Where are your conversations?"],"web-heading":["ChatGPT 网页","ChatGPT webpage"],
     "web-note":["显示所选标签页中已发现的对话。","Shows conversations discovered in the selected tab."],
     "web-source":["选择 ChatGPT 标签页","Choose ChatGPT tab"],"archive-heading":["官方导出包","Official data export"],
@@ -128,7 +128,8 @@
     }
   }
   function updateWorkspace(){
-    $("source-step").hidden=!!source&&!choosingSource;
+    $("source-loading").hidden=!sourceStarting||!!selectionModel;
+    $("source-step").hidden=sourceStarting||!!source&&!choosingSource;
     $("selection-step").hidden=!selectionModel;$("target-step").hidden=!selectionModel||!chosen.size||!device||source?.kind==="web"&&!source.scope;
     $("tasks-step").hidden=!tasksOpen;$("tasks-toggle").hidden=!plan;
     $("tasks-toggle").setAttribute("aria-expanded",String(tasksOpen));
@@ -1293,6 +1294,7 @@
   addEventListener("pagehide",()=>{closed=true;clearTimeout(rowsTimer);stop=true;authorizedQueue=null;clearTimeout(recoveryTimer);sourceRun++;readVersion++;nameRequest++;clearTimeout(nameTimer);clearInterval(pairTimer);clearInterval(taskTimer);
     const previous=sourceDirName;sourceDirName=null;void releaseDir(previous);
   });
-  updateWorkspace();work(resumeBox);work(async()=>{await targets();if(!device&&ReaderClient.pair)await pairing("status");});work(()=>chooseWeb($("web-tabs"),acceptWeb,true));
+  updateWorkspace();work(resumeBox);work(async()=>{await targets();if(!device&&ReaderClient.pair)await pairing("status");});
+  work(async()=>{try{await chooseWeb($("web-tabs"),acceptWeb,true);}finally{sourceStarting=false;if(!closed)updateWorkspace();}});
   taskTimer=setInterval(()=>{if(tasksOpen&&!running)work(renderTasks);},3000);
 })();

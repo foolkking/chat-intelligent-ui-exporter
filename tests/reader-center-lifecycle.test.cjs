@@ -9,7 +9,7 @@ const sleep=n=>new Promise(r=>setTimeout(r,n));
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await sleep(5);}assert(fn(),"UI did not reach the expected state");}
 async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one",title:"One",group:"unknown"}],
-  projects=[],sourceLookup=false,webCreate=false,frame,web,wide=true,archive={}}={}){
+  projects=[],sourceLookup=false,webCreate=false,frame,web,discover,wide=true,archive={}}={}){
   const dir=path.join(__dirname,"../reader"),dom=new JSDOM(fs.readFileSync(path.join(dir,"center.html"),"utf8"),{
     url:"https://extension.example.test/center.html"+search,runScripts:"outside-only"
   }),w=dom.window,calls=[],requests=[],messages=[],removed=[],created=[];
@@ -22,7 +22,7 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
   shared||={changes:[],locks:new Map(),state:{device:structuredClone(device),batchPlan:structuredClone(plan),jobs:structuredClone(jobs)}};
   const {changes,locks,state}=shared;
   const clone=x=>x===undefined?undefined:structuredClone(x);
-  const backend={projects:clone(projects),sourceLookup,webCreate,status:async()=>({conversation_id:null}),discover:async()=>clone(web)};
+  const backend={projects:clone(projects),sourceLookup,webCreate,status:async()=>({conversation_id:null}),discover:discover||(async()=>clone(web))};
   const storage={
     async get(keys){return Object.fromEntries((typeof keys==="string"?[keys]:keys).map(k=>[k,clone(state[k])]))},
     async set(patch){const c={};for(const [k,v] of Object.entries(patch)){c[k]={oldValue:clone(state[k]),newValue:clone(v)};state[k]=clone(v);}
@@ -75,6 +75,31 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
 
   }};
 }
+test("first import activation shows source loading, never the old source-selection step before discovery",async()=>{
+  const gate=deferred(),f=await fixture({plan:null,frame:{view:"import",tab:7},tabs:[{id:7,active:true,sameWindow:true}],discover:()=>gate.promise});
+  try{
+    const d=f.w.document;await until(()=>f.calls.includes("batch-discover"));
+    assert.equal(d.querySelector("#source-step").hidden,true);
+    assert.equal(d.querySelector("#source-loading")?.hidden,false);
+    gate.resolve({scope:"test-scope",groups:{},rows:[{id:"first",title:"Current source",group:"unknown"}]});
+    await until(()=>!d.querySelector("#selection-step").hidden);
+    assert.equal(d.querySelector("#source-step").hidden,true);
+    assert.equal(d.querySelector("#source-loading").hidden,true);
+    assert.equal(f.calls.filter(c=>c==="batch-discover").length,1);
+  }finally{gate.resolve({error:"source-unavailable"});f.close();}
+});
+test("failed initial discovery leaves a usable source chooser rather than a permanent loading surface",async()=>{
+  const gate=deferred(),f=await fixture({plan:null,frame:{view:"import",tab:7},tabs:[{id:7,active:true,sameWindow:true}],discover:()=>gate.promise});
+  try{
+    const d=f.w.document;await until(()=>f.calls.includes("batch-discover"));
+    gate.resolve({error:"source-unavailable"});
+    await until(()=>!d.querySelector("#source-step").hidden);
+    assert.equal(d.querySelector("#source-loading").hidden,true);
+    assert.equal(d.querySelector("#error").textContent,"The selected ChatGPT page could not be read. Keep its signed-in tab open and retry.");
+    assert.equal(d.querySelector("#source-file").disabled,false);
+    assert.equal(f.messages.some(m=>m.kind==="panel-host"),false);
+  }finally{gate.resolve({error:"source-unavailable"});f.close();}
+});
 test("task history preserves an unchanged review row while a sibling publishes progress",async()=>{
   const target="00000000-0000-4000-8000-000000000021",sibling="00000000-0000-4000-8000-000000000022";
   const plan={...old,items:[...old.items,{id:"two",title:"Two",group:"unknown",project:null,key:sibling}]};

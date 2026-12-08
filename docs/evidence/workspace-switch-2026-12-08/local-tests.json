@@ -1,0 +1,57 @@
+[
+  {
+    "file": "switch-regression-before.log",
+    "sha256": "6c9f1eea45800f325f3f7cdf23df950db62518f77374c4eb3afde233d9003377",
+    "summary": [
+      "ℹ tests 3",
+      "ℹ pass 0",
+      "ℹ fail 3",
+      "ℹ skipped 0",
+      "ℹ duration_ms 11071.1936"
+    ]
+  },
+  {
+    "file": "switch-regression-after.log",
+    "sha256": "afbc56b6bbfe4ebe6d47ca93f181dc13ee42a9597a63787916432c9bb7d0d3d9",
+    "summary": [
+      "ℹ tests 84",
+      "ℹ pass 84",
+      "ℹ fail 0",
+      "ℹ skipped 0",
+      "ℹ duration_ms 10238.707"
+    ]
+  },
+  {
+    "file": "switch-full-suite.log",
+    "sha256": "4be87ae123e1ae2348cb142a0ca108bc86a64d042174bdfedfc3a0adee183506",
+    "summary": [
+      "ℹ tests 688",
+      "ℹ pass 624",
+      "ℹ fail 1",
+      "ℹ skipped 63",
+      "ℹ duration_ms 28669.7331"
+    ]
+  },
+  {
+    "file": "switch-full-suite-final.log",
+    "sha256": "669bb86202b85653de8530ed8e0894cd027346b67fa9babc4cf97f465c44218a",
+    "summary": [
+      "ℹ tests 688",
+      "ℹ pass 624",
+      "ℹ fail 1",
+      "ℹ skipped 63",
+      "ℹ duration_ms 29131.0965"
+    ]
+  },
+  {
+    "file": "switch-full-suite-recheck.log",
+    "sha256": "a6f92928389b098367a144ba12f4ce5c2d6e01255a1e7e70f157d2758a797a4a",
+    "summary": [
+      "ℹ tests 688",
+      "ℹ pass 625",
+      "ℹ fail 0",
+      "ℹ skipped 63",
+      "ℹ duration_ms 27901.5642"
+    ]
+  }
+]

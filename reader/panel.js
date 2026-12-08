@@ -8,6 +8,8 @@ const opt=(value,title)=>new Option(title,value);
 let device,projects=[],caps={},epoch=0,bootEpoch=0,next=0,timer,composing=false,menuOwner,settingsOwner,historyOwner,catalogController;
 let surfaceActive=true,refreshTimer,refreshNeeded=false,preferences=null,preferencesRun=0,surfaceGeneration=0;
 const pendingRows=new Set();
+const rowSignatures=new WeakMap();
+const rowSignature=item=>JSON.stringify([item,$("filter").value,projects.find(p=>p.id===item.project_id)?.name,new Date().toDateString()]);
 const setText=(id,cn,en)=>$(id).textContent=L(cn,en);
 document.documentElement.lang=zh?"zh-CN":"en";
 document.querySelectorAll("[data-glyph]").forEach(x=>x.append(glyph(x.dataset.glyph)));
@@ -160,7 +162,7 @@ function row(item){
   }
   if(item.attachment_count>0){const clip=node("span","clip");clip.append(glyph("file"),String(item.attachment_count));label(clip,L(`${item.attachment_count} 个附件`,`${item.attachment_count} attachments`));meta.append(clip);}
   if(item.attachment_match||item.match_kind==="attachment")meta.append(node("span","hit",L("附件匹配","File match")));
-  a.append(copy);const b=node("button","icon row-more");icon(b,"more",L("更多：","More: ")+title);b.setAttribute("aria-expanded","false");b.setAttribute("aria-controls","row-menu");b.onclick=()=>openMenu(item,b);li.append(a,b);if(pendingRows.has(item.id))rowPending(b);return li;
+  a.append(copy);const b=node("button","icon row-more");icon(b,"more",L("更多：","More: ")+title);b.setAttribute("aria-expanded","false");b.setAttribute("aria-controls","row-menu");b.onclick=()=>openMenu(item,b);li.append(a,b);if(pendingRows.has(item.id))rowPending(b);rowSignatures.set(li,rowSignature(item));return li;
 }
 function emptyActions(q,filter,view){
   const actions=$("recover"),pinned=view==="pinned";
@@ -195,7 +197,12 @@ async function load(reset,preserve=false){
     }
     await session();if(n!==epoch)return;
     const first=$("view").options[0];first.textContent=q?L("搜索结果","Search results"):!caps.catalog_details?L("对话","Conversations"):s.listing==="updated"?L("最近更新","Recently updated"):L("最近的对话","Recent conversations");
-    if(preserve){$("rows").replaceChildren(...items.map(row));next=items.length;
+    if(preserve){
+      const container=$("rows"),existing=new Map([...container.children].map(n=>[n.dataset.cid,n]));
+      const updated=items.map(item=>{const old=existing.get(item.id);return old&&rowSignatures.get(old)===rowSignature(item)&&!old.querySelector(".row-notice")?old:row(item);});
+      const keep=new Set(updated);for(const child of [...container.children])if(!keep.has(child))child.remove();
+      let cursor=container.firstChild;for(const child of updated){if(cursor===child)cursor=cursor.nextSibling;else container.insertBefore(child,cursor);}
+      next=items.length;
       const restored=[...$("rows").children].find(r=>r.dataset.cid===anchorId);scroll.scrollTop=restored?restored.offsetTop-anchorOffset:top;
       if(focusRow&&document.activeElement===document.body)focus(document.querySelector(`[data-cid="${focusRow}"] ${focusClass}`)||$("q"));
     }else{$("rows").append(...items.map(row));next+=items.length;}

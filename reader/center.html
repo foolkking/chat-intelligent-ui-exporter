@@ -19,7 +19,8 @@
   <p id="error" role="alert"></p><p id="activity" role="status" aria-live="polite"></p>
     <section id="connection"><button id="pair-start" class="primary" hidden></button>
       <div id="pair-info" hidden><output id="short-code"></output><p id="pair-help"></p><a id="pair-reader" target="_blank" rel="noopener noreferrer"></a><button id="pair-cancel"></button></div></section>
-  <section id="source-step" aria-labelledby="source-heading">
+  <p id="source-loading" role="status" aria-live="polite"></p>
+  <section id="source-step" hidden aria-labelledby="source-heading">
     <h2 id="source-heading"></h2><div class="source-choices">
       <section><h3 id="web-heading"></h3><p id="web-note"></p><button id="web-source" class="primary"></button><div id="web-tabs" hidden></div></section>
       <section><h3 id="archive-heading"></h3><p id="archive-note"></p><label id="file-label" class="file-pick"><span id="file-copy"></span><input id="source-file" type="file" accept=".zip,.json,application/zip,application/json"></label></section>

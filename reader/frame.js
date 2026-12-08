@@ -25,12 +25,13 @@
   // Do not briefly show the untranslated, unwired form during first activation.
   document.body.hidden=true;
   document.body.replaceChildren(...doc.body.childNodes);
-  for (const item of doc.querySelectorAll("head script[src]")) {
-    await new Promise((resolve, reject) => {
-      const script=document.createElement("script");script.src=new URL(item.getAttribute("src"),url).href;script.onload=resolve;script.onerror=reject;
+  // Fetch fixed, packaged resources together; async=false retains insertion
+  // order for classic scripts, so dependent modules still execute in order.
+  await Promise.all([...doc.querySelectorAll("head script[src]")].map(item =>
+    new Promise((resolve, reject) => {
+      const script=document.createElement("script");script.async=false;script.src=new URL(item.getAttribute("src"),url).href;script.onload=resolve;script.onerror=reject;
       document.head.append(script);
-    });
-  }
+    })));
   document.body.hidden=false;
   if(document.body.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
     document.body.animate([{opacity:.55},{opacity:1}],{duration:140,easing:"ease-out"});

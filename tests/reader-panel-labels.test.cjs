@@ -75,6 +75,18 @@ test("popup: reactivation refreshes the catalog while retaining filter and focus
     assert.equal(d.querySelector("#filter").value,pid);assert.equal(d.activeElement.id,"q");
   }finally{f.close();}
 });
+test("popup: a warm switch rechecks remotely without replacing unchanged catalog rows",async()=>{
+  const f=await fixture();try{
+    const d=f.w.document,row=d.querySelector("#rows li"),count=f.requests.length;
+    d.querySelector("#catalog-scroll").scrollTop=37;row.querySelector(".row-title").focus();
+    f.w.dispatchEvent(new f.w.CustomEvent("reader-surface-state",{detail:{active:false}}));
+    f.w.dispatchEvent(new f.w.CustomEvent("reader-surface-state",{detail:{active:true}}));
+    await settle(()=>f.requests.length>count&&!d.querySelector("#rows").hasAttribute("aria-busy"));
+    assert.equal(d.querySelector("#rows li"),row,"unchanged remote results must retain their actual nodes");
+    assert.equal(d.activeElement,row.querySelector(".row-title"));
+    assert.equal(d.querySelector("#catalog-scroll").scrollTop,37);
+  }finally{f.close();}
+});
 test("popup: lookup permission can be saved without enabling unavailable capture or changing its destination",async()=>{
   const f=await fixture({}, {capture:false,source_lookup:true});try{
     const d=f.w.document,previous={...f.saved.destination};d.querySelector("#settings-label").click();await new Promise(r=>setTimeout(r,10));

@@ -8,7 +8,7 @@ async function fixture({view="import",claim={ok:true,view,tab:7},search="",hash=
   w.document.head.append=node=>{append(node);if(node.tagName==="SCRIPT"){scripts.push(node.src);queueMicrotask(()=>node.onload());}};
   const window={},c=vm.createContext({window,top:top?window:{},document:w.document,DOMParser:w.DOMParser,URL,
     location:{search,hash},navigator:{language:"en"},addEventListener:(name,fn)=>{events[name]=fn;},
-    chrome:{runtime:{getURL:n=>base+n,sendMessage:async m=>{messages.push(m);return claim;}}},
+    chrome:{runtime:{id:"a".repeat(32),onMessage:{addListener:f=>{events.runtime=f;}},getURL:n=>base+n,sendMessage:async m=>{messages.push(m);return m.kind==="frame-claim"?claim:{};}}},
     fetch:async url=>{fetched.push(url);return {text:async()=>read(url.slice(base.length))};}});
   await vm.runInContext(read("frame.js"),c);
   return {c,w,messages,fetched,scripts,events,close:()=>w.close()};

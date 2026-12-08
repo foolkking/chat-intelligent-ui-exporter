@@ -1,5 +1,50 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {JSDOM}=require("jsdom"),root=path.resolve(__dirname,".."),tick=()=>new Promise(r=>setTimeout(r,0));
+test("popup: explicit library opens on home without leaving a floating launcher after collapse",async()=>{
+  const f=await fixture({pagePath:"/"});try{
+    const nav=f.shadows[0];assert.equal(nav.host.isConnected,false);
+    await f.w.ReaderOpenLibrary();assert.equal(nav.host.isConnected,true);
+    assert.ok(nav.querySelector('iframe[data-view="library"]'));
+    assert.equal(nav.querySelector(".frame").hidden,false);
+    f.w.ReaderCloseOverlay();assert.equal(nav.host.isConnected,false);
+  }finally{f.close();}
+});
+test("popup: library and batch import never expose the current-chat save footer",async()=>{
+  const f=await fixture();try{
+    const nav=f.shadows[0];for(const view of ["library","import"]){
+      await f.w.ReaderOpenWorkspace(view);assert.equal(nav.querySelector(".tools").hidden,true);
+    }
+    await f.w.ReaderOpenWorkspace("outline");assert.equal(nav.querySelector(".tools").hidden,false);
+    assert.equal(f.captures(),0);
+  }finally{f.close();}
+});
+test("popup: cached private views receive activation and suspension without replacement",async()=>{
+  const f=await fixture();try{
+    await f.w.ReaderOpenLibrary();const first=f.shadows[0].querySelector("iframe");
+    await f.w.ReaderOpenWorkspace("import");f.w.ReaderCloseOverlay();await f.w.ReaderOpenLibrary();
+    assert.equal(f.shadows[0].querySelector('iframe[data-view="library"]'),first);
+    const states=f.messages.filter(m=>m.kind==="surface-state");
+    assert.ok(states.some(m=>m.view==="library"&&m.active===false));
+    assert.ok(states.filter(m=>m.view==="library"&&m.active===true).length>=2);
+  }finally{f.close();}
+});
+test("popup: view tabs retain focus, support arrows, cancel old animation and honor reduced motion",async()=>{
+  const f=await fixture();try{
+    const nav=f.shadows[0],animations=[];
+    f.w.Element.prototype.animate=function(frames,options){const a={node:this,frames,options,cancelled:false,cancel(){this.cancelled=true;}};animations.push(a);return a;};
+    let reduced=false;f.w.matchMedia=()=>({matches:reduced});
+    await f.w.ReaderOpenLibrary();const library=nav.querySelector('iframe[data-view="library"]');library.dispatchEvent(new f.w.Event("load"));
+    const lib=nav.querySelector('[role=tab][aria-controls="reader-view-library"]');
+    assert.equal(nav.activeElement,lib);assert.equal(lib.getAttribute("aria-selected"),"true");
+    await f.w.ReaderOpenWorkspace("import");nav.querySelector('iframe[data-view="import"]').dispatchEvent(new f.w.Event("load"));
+    assert.equal(animations[0].cancelled,true);assert.equal(animations.at(-1).options.duration,140);
+    nav.activeElement.dispatchEvent(new f.w.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}));await tick();
+    assert.equal(nav.activeElement,lib);assert.equal(library.hidden,false);assert.equal(animations.at(-1).node,library);
+    const before=animations.length;reduced=true;await f.w.ReaderOpenWorkspace("import");assert.equal(animations.length,before);
+    f.w.ReaderCloseOverlay();assert.equal(animations.at(-1).cancelled,true);
+    assert.equal(f.captures(),0);assert.equal(f.messages.filter(m=>m.kind==="frame-ticket").length,2);
+  }finally{f.close();}
+});
 async function fixture({busy=()=>false,read=async()=>({rows:[],complete:true,loadBody:async()=>""}),capture=async()=>{},position,saveControl=true,pagePath="/c/synthetic-workspace"}={}){
   const dom=new JSDOM("<main></main>",{url:"https://chatgpt.com"+pagePath,runScripts:"outside-only",pretendToBeVisual:true}),w=dom.window;
   const shadows=[],attach=w.Element.prototype.attachShadow,observers=[],events=[],messages=[];

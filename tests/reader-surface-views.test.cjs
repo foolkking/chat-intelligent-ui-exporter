@@ -104,16 +104,41 @@ test("background tab hiding does not revoke a live-parent import frame; real nav
   f.pages.get(1).url="https://chatgpt.com/c/other";
   assert.deepEqual(json(await f.send({kind:"frame-view",view:"library"},g.sender)),{});
 });
-test("non-ChatGPT toolbar opens native sidePanel synchronously, with fixed center fallback only on failure",async()=>{
-  const f=fixture(),pending=f.action(2);assert.deepEqual(json(f.opened),[{windowId:9}]);
-  await pending;assert.deepEqual(f.created,[]);assert.equal(f.sent.length,0);
-  f.sideError();await f.action(2);assert.deepEqual(json(f.created),[{url:base+"center.html"}]);
-  const missing=fixture({sidePanel:false});await missing.action(2);assert.deepEqual(json(missing.created),[{url:base+"center.html"}]);
+test("popup: other webpages open the fixed private library without invoking sidePanel",async()=>{
+  const f=fixture();await f.action(2);assert.deepEqual(f.opened,[]);
+  assert.deepEqual(json(f.created),[{url:base+"panel.html"}]);assert.equal(f.sent.length,0);
+  const missing=fixture({sidePanel:false});await missing.action(2);assert.deepEqual(json(missing.created),[{url:base+"panel.html"}]);
 });
-test("ChatGPT toolbar opens without relying on an injected source script and closing a private frame replies with no private data",async()=>{
-  const f=fixture();await f.action(1);assert.deepEqual(f.created,[]);assert.deepEqual(json(f.opened),[{windowId:8}]);assert.equal(f.sent.length,0);
+test("popup: unavailable source falls back once, reuses only its own live library window",async()=>{
+  const f=fixture(),windows=new Map(),made=[],focused=[];
+  f.c.chrome.tabs.sendMessage=async()=>{throw Error("source not ready");};
+  f.c.chrome.windows={get:async id=>windows.get(id),update:async(id,opts)=>focused.push({id,...opts}),create:async opts=>{
+    const win={id:100+made.length,type:opts.type,tabs:[{id:200,url:opts.url}]};made.push(opts);windows.set(win.id,win);return win;
+  }};
+  await f.action(1);await f.action(1);assert.equal(made.length,1);assert.deepEqual(json(focused),[{id:100,focused:true}]);
+  assert.equal(made[0].url,base+"panel.html");assert.equal(made[0].type,"popup");assert.equal(f.session["launch-tab:100"],1);
+  await f.action(2);assert.equal(made.length,1);assert.equal(f.session["launch-tab:100"],2,"reuse updates only the source hint, not an existing import plan");
+  windows.get(100).tabs[0].url="https://other.example.test/";await f.action(1);assert.equal(made.length,2,"do not reuse or navigate a repurposed window");
+  assert.deepEqual(f.opened,[]);assert.deepEqual(f.created,[]);
+});
+test("popup: ChatGPT toolbar explicitly opens library and private close never returns catalog data",async()=>{
+  const f=fixture();await f.action(1);assert.deepEqual(f.created,[]);assert.deepEqual(f.opened,[]);
+  assert.deepEqual(json(f.sent[0]),{tab:1,message:{kind:"reader-open-library"},options:{frameId:0}});
   const g=await f.grant();assert.deepEqual(json(await f.send({kind:"frame-close"},g.sender)),{});
   assert.deepEqual(json(f.sent.at(-1)),{tab:1,message:{kind:"reader-collapse"},options:{documentId:"source-doc"}});
+});
+test("popup: lifecycle reaches only the claimed view and stale revisions/parents cannot reopen settings",async()=>{
+  const f=fixture(),a=await f.grant("library"),b=await f.grant("import");f.sent.length=0;
+  await f.send({kind:"surface-state",path:"/c/synthetic",view:"library",active:true,settings:true,revision:3});
+  const states=f.sent.filter(x=>x.message.kind==="reader-surface-state");
+  assert.deepEqual(json(states),[{tab:1,message:{kind:"reader-surface-state",active:true,settings:true,revision:3},options:{documentId:"library-doc"}}]);
+  assert.deepEqual(json(await f.send({kind:"frame-ready"},a.sender)),{active:true,settings:true,revision:3});
+  assert.deepEqual(json(await f.send({kind:"frame-ready"},b.sender)),{});
+  await f.send({kind:"surface-state",path:"/c/synthetic",view:"library",active:false,revision:4});
+  await f.send({kind:"surface-state",path:"/c/synthetic",view:"library",active:true,settings:true,revision:2});
+  assert.deepEqual(json(await f.send({kind:"frame-ready"},a.sender)),{active:false,settings:false,revision:4});
+  for(const sender of [f.top,{...a.sender,documentId:"forged"},{...a.sender,id:"other"}])assert.deepEqual(json(await f.send({kind:"frame-ready"},sender)),{});
+  f.pages.get(1).doc="replacement";assert.deepEqual(json(await f.send({kind:"frame-ready"},a.sender)),{});
 });
 test("batch requests await import-frame authorization, reject library/source senders and retain standalone center compatibility",async()=>{
   const f=fixture({batch:true}),g=await f.grant(),library=await f.grant("library"),gate=deferred();f.hold(gate);f.calls.length=0;

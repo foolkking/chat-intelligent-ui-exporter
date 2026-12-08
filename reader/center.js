@@ -7,7 +7,7 @@
   const text=(id,c,e)=>$(id).textContent=L(c,e);
   let tasksOpen=false,choosingSource=true,lookupCap=false,source=null,chosen=new Set(),page=0,selectionModel,device=null,projects=[],plan=null,running=false,stop=false,reading=false,readVersion=0,ownerChanged=false;
   let pairTimer,taskTimer,sourceDirName,mappings={},mappingScope="",bindingRun=0,targetRun=0,taskPage=0;
-  let targetsReady=false,webProject=false,bindingDetails=false,mappingRevision=0,submitting=false,offlineTargets=false;
+  let targetsReady=false,webProject=false,projectManagement=false,bindingDetails=false,mappingRevision=0,submitting=false,offlineTargets=false,managingProjects=false;
   const temporary=e=>e?.message==="reader-offline"||["TypeError","TimeoutError"].includes(e?.name)||[408,429,500,502,503,504].includes(e?.status);
   let authorizedQueue=null,recoveryTimer,recoveryDelay=5000;const attemptedHere=new Set();
   function clearRecovery(){clearTimeout(recoveryTimer);recoveryTimer=null;}
@@ -18,7 +18,7 @@
   const unnamedGroups=new Map();
   let aliasNames={},aliasEdit=null,nameTimer,nameRequest=0,nextOwnerCheck=0;
   let activeGroup="",projectPage=0,collapsed=false,sourceRun=0,refreshing=false,sourceBlocked=false,selectedOnly=false;
-  const projectNodes=new Map(),wide=matchMedia("(min-width:661px)");
+  const projectNodes=new Map(),wide=matchMedia("(min-width:601px)");
   const root=navigator.storage.getDirectory();
   const frame=globalThis.ReaderFrameContext,embedded=frame?.view==="import"&&Number.isSafeInteger(frame.tab)&&frame.tab>=0;
   const tabHint=embedded?frame.tab:Number(new URLSearchParams(location.search).get("tab")||-1);
@@ -41,7 +41,7 @@
     "source-more":["下一页","Next page"],"back-source":["重新选择来源","Choose another source"],
     "target-heading":["确认 Reader 保存位置","Confirm Reader destination"],"mode-label":["项目对应方式","Project mapping"],
     "include-files-label":["正文及可取得的附件原文件","Messages and available original files"],
-    "new-project":["在 Reader 管理项目","Manage projects in Reader"],"reload-projects":["刷新项目","Refresh projects"],
+    "new-project":["管理项目","Manage projects"],"reload-projects":["刷新项目","Refresh projects"],
     "append-policy":["已有相同内容会跳过。只有验证共同前缀后才在末尾追加；分支变化、缺件、原文修改或实时分享需单独核对，不覆盖原件。","Identical content is skipped. Only a verified common prefix permits append-only updates. Branch changes, missing files, modified originals and live shares need review; originals are not overwritten."],
     "tasks-heading":["导入任务","Import tasks"],
     "pause-queue":["暂停后续读取","Pause next conversations"],"continue-queue":["继续队列","Resume queue"],"retry-failed":["仅重试未完成项","Retry incomplete items"],
@@ -57,16 +57,21 @@
   $("source-prev").textContent=L("上一页","Previous page");
   $("source-rows").setAttribute("aria-label",L("来源对话","Source conversations"));
   $("task-filter").setAttribute("aria-label",L("任务状态","Task state"));
-  text("tasks-toggle","查看任务","Tasks");text("clear-map","忘记此来源的项目对应关系","Forget this source’s saved destinations");
-  text("destination-options-label","项目管理","Manage projects");
+  text("tasks-toggle","查看任务","Tasks");text("clear-map","忘记保存位置","Forget destinations");
+  $("clear-map").title=L("仅清除此来源记住的保存位置，不移动已保存的对话。","Forget this source’s saved destinations. Saved conversations will not move.");
+  text("tasks-close","关闭","Close");
+  $("tasks-close").onclick=()=>$("tasks-dialog").close();
+  $("tasks-dialog").onclose=()=>{tasksOpen=false;updateWorkspace();if(!$("tasks-toggle").hidden)$("tasks-toggle").focus({preventScroll:true});};
+  text("destination-title","保存位置","Save to");text("destination-close","收起","Close");
   $("chat-query").placeholder=L("搜索对话…","Find conversations…");$("chat-query").setAttribute("aria-label",$("chat-query").placeholder);
   $("project-query").placeholder=L("查找来源项目…","Find source project…");
-  $("pair-reader").href=READER_ORIGIN+"/extension/devices";$("new-project").href=READER_ORIGIN+"/";
+  $("pair-reader").href=READER_ORIGIN+"/extension/devices";
+  text("project-manager-back","返回","Back");
   $("library-link").onclick=()=>embedded?work(async()=>{
     const r=await chrome.runtime.sendMessage({kind:"frame-view",view:"library"});
     if(!r?.ok)throw Error("source-changed");
   }):chrome.tabs.create({url:chrome.runtime.getURL("panel.html")});
-  $("target-mode").replaceChildren(new Option(L("全部保存到一个项目","One destination for all"),"one"),new Option(L("按来源项目分别选择","Map source projects separately"),"groups"));
+  $("target-mode").replaceChildren(new Option(L("统一保存","One destination"),"one"),new Option(L("分别选择","Per project"),"groups"));
   const errors={
     "reader-offline":L("选择已保留，连接 Reader 后可继续。","Your selection is queued. Resume when Reader is available."),
     "archive-format":L("导出包损坏或含不安全的归档条目，未发送。","The archive is damaged or contains unsafe members. Nothing was sent."),
@@ -127,8 +132,10 @@
     $("selection-step").hidden=!selectionModel;$("target-step").hidden=!selectionModel||!chosen.size||!device||source?.kind==="web"&&!source.scope;
     $("tasks-step").hidden=!tasksOpen;$("tasks-toggle").hidden=!plan;
     $("tasks-toggle").setAttribute("aria-expanded",String(tasksOpen));
+    if(tasksOpen&&!$("tasks-dialog").open)$("tasks-dialog").showModal();
+    else if(!tasksOpen&&$("tasks-dialog").open)$("tasks-dialog").close();
     $("source-tools").hidden=$("selected-count").hidden=!selectionModel;
-    $("mapping-tools").hidden=!selectionModel||!chosen.size||!device;
+    if($("target-step").hidden)setDestinations(false);
     $("activity").hidden=!reading&&!tasksOpen;
   }
   $("tasks-toggle").onclick=()=>work(async()=>{
@@ -504,7 +511,7 @@
       await storage.set({importTargets:{device:owner.id,user:owner.user,origin:owner.origin,clearedSourceRebind:caps.cleared_source_rebind===true,projects:projects.map(({id,name})=>({id,name}))}});
     });
     if(n!==targetRun||source!==snapshot)return;
-    lookupCap=caps.source_lookup===true;bindingDetails=caps.cleared_source_rebind===true;webProject=caps.web_import_project===true;
+    lookupCap=caps.source_lookup===true;bindingDetails=caps.cleared_source_rebind===true;webProject=caps.web_import_project===true;projectManagement=caps.project_management===true;
     const saved=batchMappings.find(m=>m.origin===READER_ORIGIN&&m.user===device.user&&m.source===source.scope);
     if(mappingScope!==ownerScope){
       mappings=saved?.targets?rememberedTargets(saved.targets):{};
@@ -548,7 +555,14 @@
       const exact=matches[0];
       if(exact&&(!draft.result||draft.result===exact.id)){mappings[group]=exact.id;projectDrafts.delete(group);renderTargets(group);return;}
       renderTargets();
-      if(webProject){
+      if(projectManagement){
+        const permissions=await (await ReaderClient.request(owner.id,"project-management")).json();
+        if(!live())return;
+        if(!permissions.allowed){draft.note=L("请先在「管理项目」中授权，再创建项目。","Authorize project management before creating a project.");return;}
+        draft.requestId=draft.requestId||crypto.randomUUID();
+        const created=await (await ReaderClient.request(owner.id,"project-management/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:draft.requestId,name:wanted})})).json();
+        if(!live()||!uuid(created.id))return;draft.result=created.id;
+      }else if(webProject){
         const result=await ReaderClient.confirmProject(owner,wanted);
         if(!live()||!uuid(result))return;
         draft.result=result;
@@ -573,13 +587,21 @@
   }
   function renderTargets(focus,selector){
     mappingRevision++;
-    const samples=new Map();
-    for(const r of source.rows)if(chosen.has(r.id)&&!sourceBindings.get(r.id)&&!samples.has(r.group))samples.set(r.group,r.title);
+    const samples=new Map(),counts=new Map();
+    for(const r of source.rows)if(chosen.has(r.id)&&!sourceBindings.get(r.id)){
+      if(!samples.has(r.group))samples.set(r.group,r.title);
+      counts.set(r.group,(counts.get(r.group)||0)+1);
+    }
     const groups=$("target-mode").value==="one"&&samples.size?["*"]:[...samples.keys()];
+    $("mapping-tools").hidden=managingProjects||samples.size<2;
+    $("destination-summary").hidden=!samples.size;
+    if(!samples.size)setDestinations(false);
+    $("clear-map").hidden=!Object.keys(mappings).length;
     $("target-mappings").replaceChildren(...groups.map((g,i)=>{
       const name=g.startsWith("project:")?projectLabel(g):"";
       const value=Object.hasOwn(mappings,g)?mappings[g]||"":undefined;
-      const draft=projectDrafts.get(g),line=ReaderProjectRow({id:"mapping-"+i,name,projects,value,draft,webCreate:webProject,L,
+      const count=g==="*"?[...counts.values()].reduce((n,v)=>n+v,0):counts.get(g);
+      const draft=projectDrafts.get(g),line=ReaderProjectRow({id:"mapping-"+i,name,count,projects,value,draft,webCreate:webProject,inlineCreate:projectManagement,L,
         label:g==="*"?L("全部已选对话","All selected conversations"):groupName(g),
         sample:g.startsWith("project:")&&!name?ReaderRoutes.projectName(samples.get(g),g.slice(8)):"",
         selectValue:next=>{if(!targetsReady||!line.isConnected||next==="unset"||next==="unavailable")return;projectDrafts.delete(g);mappings[g]=next;renderTargets(g);},
@@ -597,7 +619,10 @@
     const unchecked=lookupCap&&rows.some(r=>!sourceBindings.has(r.id));
     $("confirm-import").disabled=!canTarget()||!targetsReady||!(n||unchecked);
     $("confirm-import").textContent=offlineTargets&&n?L(`加入队列（${n} 条）`,`Queue ${n}`):n&&rows.filter(destinationReady).every(r=>sourceBindings.get(r.id))?L(`更新 ${n} 条`,`Update ${n} conversations`):n?L(`导入 ${n} 条`,`Import ${n}`):unchecked?L("核对已有对话","Check existing conversations"):L("导入","Import");
-    $("confirm-summary").textContent=n<rows.length?L(`${rows.length-n} 条待选择保存位置。`,`${rows.length-n} need a destination.`):"";
+    $("confirm-summary").textContent="";
+    const missing=rows.filter(r=>!destinationReady(r)).length;
+    $("destination-summary").textContent=missing?L(`保存位置 · ${missing} 条待选择`,`Destinations · ${missing} to choose`):L("保存位置","Destinations");
+    $("destination-settings").dataset.unresolved=missing?"true":"";
     $("append-policy").hidden=true;$("check-bindings").hidden=true;
   }
   async function checkBindings(forClick=false){
@@ -633,7 +658,39 @@
     }finally{if(n===bindingRun)$("check-bindings").disabled=false;}
   }
   $("check-bindings").onclick=()=>work(checkBindings);
+  function setDestinations(open,focus=false){
+    if(!open&&managingProjects)closeProjectManager();
+    $("destination-options").hidden=!open;
+    $("destination-summary").setAttribute("aria-expanded",String(open));
+    if(focus)(open?$("target-mappings").querySelector("select"):$("destination-summary"))?.focus({preventScroll:true});
+  }
+  $("destination-summary").onclick=()=>setDestinations($("destination-options").hidden,true);
+  $("destination-close").onclick=()=>setDestinations(false,true);
+  document.addEventListener("pointerdown",e=>{if(!$("destination-options").hidden&&!$("destination-settings").contains(e.target))setDestinations(false);});
+  document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("destination-options").hidden||document.querySelector("dialog[open]"))return;
+    e.preventDefault();e.stopImmediatePropagation();if(managingProjects){closeProjectManager();$("new-project").focus();}else setDestinations(false,true);},true);
+  addEventListener("reader-surface-state",e=>{if(e.detail?.active!==false)return;
+    setDestinations(false);
+    for(const d of document.querySelectorAll("dialog[open]"))d.close();
+  });
   $("target-mode").onchange=()=>{releaseProjectWindows();renderTargets();};$("reload-projects").onclick=()=>work(()=>targets(true));
+  const manager=ReaderProjectManager({root:$("project-manager"),L,current,onReconnect:()=>work(()=>pairing("reconnect")),
+    onChange:(items,owner)=>{
+      if(device?.id!==owner.id||device.user!==owner.user)return;
+      projects=items.filter(p=>uuid(p.id)&&!p.default).map((p,i)=>({id:p.id,name:ReaderRoutes.projectName(p.name,p.id),label:ReaderRoutes.projectName(p.name,p.id)||L(`名称未知的项目 ${i+1}`,`Unnamed project ${i+1}`)}));
+      if(selectionModel&&source){renderTargets();$("mapping-tools").hidden=true;}
+    }});
+  function closeProjectManager(){
+    managingProjects=false;manager.close();$("project-manager").hidden=true;$("mapping-body").hidden=false;$("target-tools").hidden=false;$("project-manager-back").hidden=true;
+    text("destination-title","保存位置","Save to");if(targetsReady&&source&&chosen.size)renderTargets();
+  }
+  $("project-manager-back").onclick=()=>{closeProjectManager();$("new-project").focus({preventScroll:true});};
+  $("new-project").onclick=()=>work(async()=>{
+    if(!device)return;
+    if(!projectManagement){$("bindings-status").textContent=L("请先更新 Reader，才能在插件内管理项目。","Update Reader to manage projects inside the extension.");return;}
+    managingProjects=true;$("mapping-body").hidden=true;$("target-tools").hidden=true;$("mapping-tools").hidden=true;$("project-manager").hidden=false;$("project-manager-back").hidden=false;
+    text("destination-title","管理项目","Manage projects");$("project-manager-back").focus();await manager.open(device);
+  });
   async function pairing(action){
     const p=await ReaderClient.pair(action);$("pair-info").hidden=!p||!!p.connected;$("pair-start").hidden=!!p;
     $("short-code").textContent=p?.code||"";
@@ -1219,6 +1276,7 @@
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=="local")return;
     if(changes.device&&(changes.device.oldValue?.id!==changes.device.newValue?.id||changes.device.oldValue?.user!==changes.device.newValue?.user)){
+      if(managingProjects)closeProjectManager();
       sourceRun++;cancelRefresh();projectDrafts.clear();sourceBindings.clear();mappingScope="";targetsReady=false;
       $("target-mappings").replaceChildren();
       stop=true;ownerChanged=true;if(changes.device.oldValue&&changes.device.newValue&&changes.device.oldValue.user!==changes.device.newValue.user){chosen.clear();mappings={};}

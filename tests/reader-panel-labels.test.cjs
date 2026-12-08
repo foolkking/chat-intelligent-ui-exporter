@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {JSDOM}=require("jsdom");
 const dir=path.join(__dirname,"../reader"),pid="00000000-0000-4000-8000-000000000001";
 async function settle(check){for(let i=0;i<80;i++){if(check())return;await new Promise(r=>setTimeout(r,5));}assert.ok(check());}
-async function fixture(account={}){
+async function fixture(account={},capabilities={}){
   const dom=new JSDOM(fs.readFileSync(path.join(dir,"panel.html"),"utf8"),{url:"https://extension.example.test/panel.html",runScripts:"outside-only",pretendToBeVisual:true}),w=dom.window;
   const device={id:"device",user:"synthetic-user",name:"Test",origin:"https://reader.example.test",...account};
   const saved={device,destination:{device:"device",project:null}};
@@ -14,10 +14,11 @@ async function fixture(account={}){
   w.Element.prototype.matches=function(s){return s===":popover-open"?false:matches.call(this,s);};
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  w.navigator.locks={request:async(_name,fn)=>fn()};
   const requests=[];
   w.ReaderClient={trust:Promise.resolve(),request:async(d,p)=>{
     requests.push(p);
-    return {json:async()=>p==="capabilities"?{capture:true,catalog_names:true,context_settings:true}:
+    return {json:async()=>p==="capabilities"?{capture:true,catalog_names:true,context_settings:true,...capabilities}:
       p==="projects"?[{id:pid,name:pid}]:p==="context/options"?{attachments:"include",continuation:"auto"}:{items,has_more:false}};
   }};
   let onChanged;
@@ -29,6 +30,61 @@ async function fixture(account={}){
   catch(e){const message=w.document.querySelector("#boot-status").textContent+" "+w.document.querySelector("#status").textContent;w.close();throw Error(message,{cause:e});}
   return {w,items,saved,requests,changed:(...args)=>onChanged(...args),close:()=>w.close()};
 }
+test("popup: closing an unsaved preferences draft restores the effective value on reopening",async()=>{
+  const f=await fixture();try{
+    const d=f.w.document;d.querySelector("#settings-label").onclick();
+    d.querySelector("#text-only").checked=true;
+    d.querySelector("#text-only").dispatchEvent(new f.w.Event("change",{bubbles:true}));
+    d.querySelector("#settings").close();d.querySelector("#settings-label").onclick();
+    await settle(()=>d.querySelector("#text-only").checked===false);
+    assert.ok(!f.saved.destination.textOnly);await new Promise(r=>setTimeout(r,10));
+  }finally{f.close();}
+});
+test("popup: suspension closes transient settings and history without changing preferences",async()=>{
+  const f=await fixture();try{
+    const d=f.w.document;d.querySelector("#settings-label").onclick();
+    f.w.dispatchEvent(new f.w.CustomEvent("reader-surface-state",{detail:{active:false}}));
+    assert.equal(d.querySelector("#settings").open,false);
+    assert.equal(d.querySelector("#history").open,false);
+    assert.equal(f.saved.destination.project,null);await new Promise(r=>setTimeout(r,10));
+  }finally{f.close();}
+});
+test("popup: save commits the complete preferences group once and reopening shows effective values",async()=>{
+  const f=await fixture();try{
+    const {w,saved}=f,d=w.document;d.querySelector("#settings-label").onclick();await new Promise(r=>setTimeout(r,10));
+    d.querySelector("#text-only").checked=true;d.querySelector("#share-label").checked=true;d.querySelector("#target").value=pid;
+    d.querySelector("#text-only").dispatchEvent(new w.Event("change",{bubbles:true}));
+    assert.equal(d.querySelector("#preferences-status").textContent,"Unsaved changes");
+    d.querySelector("#dest").dispatchEvent(new w.Event("submit",{cancelable:true}));await settle(()=>saved.destination.textOnly);
+    assert.equal(saved.destination.project,pid);assert.equal(saved.destination.showName,true);
+    assert.equal(d.querySelector("#preferences-status").textContent,"Saved");
+    d.querySelector("#settings").close();d.querySelector("#settings-label").onclick();await new Promise(r=>setTimeout(r,10));
+    assert.equal(d.querySelector("#text-only").checked,true);assert.equal(d.querySelector("#target").value,pid);
+    assert.equal(f.requests.some(p=>p.startsWith("imports")),false);
+  }finally{f.close();}
+});
+test("popup: reactivation refreshes the catalog while retaining filter and focus",async()=>{
+  const f=await fixture();try{
+    const d=f.w.document;d.querySelector("#filter").value=pid;d.querySelector("#filter").onchange();
+    await settle(()=>f.requests.some(p=>p.includes("project_id="))&&!d.querySelector("#rows").hasAttribute("aria-busy"));
+    f.items.push({...f.items[0],id:"00000000-0000-4000-8000-000000000003",title:"Newly saved"});
+    d.querySelector("#q").focus();
+    f.w.dispatchEvent(new f.w.CustomEvent("reader-surface-state",{detail:{active:false}}));
+    f.w.dispatchEvent(new f.w.CustomEvent("reader-surface-state",{detail:{active:true}}));
+    await settle(()=>d.querySelectorAll("#rows li").length===2);
+    assert.equal(d.querySelector("#filter").value,pid);assert.equal(d.activeElement.id,"q");
+  }finally{f.close();}
+});
+test("popup: lookup permission can be saved without enabling unavailable capture or changing its destination",async()=>{
+  const f=await fixture({}, {capture:false,source_lookup:true});try{
+    const d=f.w.document,previous={...f.saved.destination};d.querySelector("#settings-label").click();await new Promise(r=>setTimeout(r,10));
+    assert.equal(d.querySelector("#target").disabled,true);assert.equal(d.querySelector("#choose").disabled,false);
+    d.querySelector("#source-lookup").checked=true;d.querySelector("#source-lookup").dispatchEvent(new f.w.Event("change",{bubbles:true}));
+    assert.equal(f.saved.sourceLookupDevice,undefined);
+    d.querySelector("#dest").dispatchEvent(new f.w.Event("submit",{cancelable:true}));await settle(()=>f.saved.sourceLookupDevice==="device");
+    assert.deepEqual(f.saved.destination,previous);assert.equal(d.querySelector("#preferences-status").textContent,"Saved");
+  }finally{f.close();}
+});
 test("settings show only the verified email; same-device grant refresh updates it without losing the current form",async()=>{
   const f=await fixture({name:"Administrator",email:"reader@example.test"});try{
     const d=f.w.document;assert.equal(d.querySelector("#identity").textContent,"reader@example.test");

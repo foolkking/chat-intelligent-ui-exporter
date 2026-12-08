@@ -110,6 +110,19 @@ globalThis.ReaderClient=(()=>{
       throw Error("Project confirmation was not received.");
     return params.get("project");
   }
+  async function authorizeProjects(device){
+    await trust;
+    const state=crypto.randomUUID(),path=`/extension/project-access/${encodeURIComponent(device.id)}/${encodeURIComponent(device.user)}/${state}`;
+    const response=await chrome.identity.launchWebAuthFlow({interactive:true,url:new URL(path,READER_ORIGIN).href});
+    const callback=new URL(response),params=new URLSearchParams(callback.hash.slice(1));
+    if(callback.origin+callback.pathname!==chrome.identity.getRedirectURL("reader-project-access")||
+      params.get("state")!==state||params.get("device")!==device.id)throw Error("Project permission unconfirmed.");
+    const live=(await storage.get("device")).device;
+    if(!sameOwner(live,device))throw Error("owner-changed");
+    // Callback is not authority. Read the live device-scoped permission again.
+    const result=await (await request(device.id,"project-management")).json();
+    if(result.allowed!==true)throw Error("Project permission unconfirmed.");
+  }
   // Remember only explicitly submitted source identities, not browsing history,
   // bodies, Reader conversation IDs or authority to append. Re-query the live
   // server binding on later visits; never treat this hint as a commit receipt.
@@ -135,5 +148,5 @@ globalThis.ReaderClient=(()=>{
       await storage.set({sourceChecks:{id:device.id,user:device.user,origin:device.origin,keys:[...all]}});
     });
   }
-  return {connect,pair,disconnect,request,json,trust,access,confirmProject,rememberSources,rememberedSource};
+  return {connect,pair,disconnect,request,json,trust,access,confirmProject,authorizeProjects,rememberSources,rememberedSource};
 })();

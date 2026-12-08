@@ -18,3 +18,20 @@ test("only the registered Reader opens for project confirmation; state, project 
   for(result of [callback+"/extra"+fields,"https://elsewhere.example/reader-project"+fields,callback+fields.replace(state,project),callback+fields.replace("project="+project,"project=missing")])
     await assert.rejects(w.ReaderClient.confirmProject(device,"Synthetic"),/not received/);
 });
+test("optional project authorization checks exact callback, owner and live server permission",async()=>{
+  const device={origin:reader,id:project,user:state,refresh:"synthetic-private"};
+  let now=device,allowed=true,result,reads=0;
+  const redirect=callback+"-access",fields=`#state=${state}&device=${project}`,launch=[];
+  const store={setAccessLevel:async()=>{},get:async()=>({device:now,access:{origin:reader,device:project,token:"synthetic",until:Date.now()+60000}}),remove:async()=>{},clear:async()=>{}};
+  const w=vm.createContext({READER_ORIGIN:reader,TextEncoder,URL,URLSearchParams,navigator:{locks:{request:(_k,fn)=>fn()}},
+    fetch:async(url,opts)=>{reads++;assert.equal(url,reader+"/api/extension/v1/project-management");assert.equal(opts.method,undefined);return {ok:true,json:async()=>({allowed})};},
+    crypto:{randomUUID:()=>state},chrome:{storage:{local:store,session:store},identity:{getRedirectURL:()=>redirect,launchWebAuthFlow:async o=>{launch.push(o);return result;}}}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"../reader/client.js"),"utf8"),w);await w.ReaderClient.trust;
+  result=redirect+fields;await w.ReaderClient.authorizeProjects(device);assert.equal(reads,1);
+  assert.equal(launch[0].url,`${reader}/extension/project-access/${project}/${state}/${state}`);
+  assert(!launch[0].url.includes(device.refresh));
+  for(result of [redirect+"/extra"+fields,"https://elsewhere.example/reader-project-access"+fields,redirect+fields.replace("state="+state,"state="+project),redirect+fields.replace("device="+project,"device="+state)])
+    await assert.rejects(w.ReaderClient.authorizeProjects(device),/unconfirmed/);
+  assert.equal(reads,1);result=redirect+fields;now={...device,user:"other"};await assert.rejects(w.ReaderClient.authorizeProjects(device),/owner-changed/);
+  assert.equal(reads,1);now=device;allowed=false;await assert.rejects(w.ReaderClient.authorizeProjects(device),/unconfirmed/);assert.equal(reads,2);
+});

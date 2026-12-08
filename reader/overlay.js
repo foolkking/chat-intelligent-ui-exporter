@@ -11,6 +11,11 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     *,*::before{box-sizing:border-box}[hidden]{display:none!important}button,input{font:inherit;color:var(--fg)}
     button{border:0;background:transparent;cursor:pointer;min-height:44px;border-radius:5px}button:hover,button[aria-pressed=true],
     .active{background:var(--sel);color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+    .modes button{position:relative;transition:color 120ms ease,background-color 120ms ease}
+    .modes button[aria-selected=true]{background:var(--sel);color:var(--accent)}
+    .modes button:after{content:"";position:absolute;inset:auto 10px 0;height:2px;border-radius:2px;background:var(--accent);transform:scaleX(0);transition:transform 140ms ease}
+    .modes button[aria-selected=true]:after{transform:scaleX(1)}
+    @media(prefers-reduced-motion:reduce){.modes button,.modes button:after{transition:none}}
     .handle{width:24px;height:54px;position:absolute;right:0;top:0;background:transparent;display:grid;place-items:center;touch-action:none;user-select:none;cursor:grab}
     .handle:active{cursor:grabbing}.handle[data-launcher-position]{position:fixed;inset:var(--launcher-y) auto auto var(--launcher-x)}
     .handle:before{content:"";width:7px;height:36px;border-radius:6px 0 0 6px;background:var(--accent);justify-self:end}
@@ -20,7 +25,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
       box-shadow:0 3px 16px #1328191c;overflow:hidden}
     header,.modes,nav,.find{display:flex;align-items:center;gap:3px;padding:3px 8px}header{border-bottom:1px solid var(--line)}
     header strong{display:flex;align-items:center;gap:8px;flex:1;font-size:16px}.modes{min-width:0;padding:0 8px;border-bottom:1px solid var(--line);flex-shrink:0}.modes button{font-weight:600;white-space:normal;line-height:1.25;padding:4px 10px}.icon{display:grid;place-items:center;min-width:44px}
-    .frame[data-wide=true]{width:min(820px,calc(100vw - 16px))}.save-slot{width:100%;min-width:0}
+    .frame[data-wide=true]{width:min(640px,calc(100vw - 16px))}.save-slot{width:100%;min-width:0}
     svg{width:17px;height:17px;fill:none}.work{min-height:0;flex:1;display:flex;flex-direction:column}
     nav{border-bottom:1px solid var(--line)}nav .icon{margin-inline-start:auto}.find input{min-width:0;flex:1;padding:7px 9px;background:var(--p);border:1px solid var(--line);border-radius:6px}
     .list{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:3px 7px;scrollbar-width:thin}
@@ -40,7 +45,7 @@ globalThis.ReaderOverlay = ({read,busy}) => {
     @media(pointer:coarse){button,.icon{min-height:44px;min-width:44px}.handle{min-width:44px}}
   `;
   let path="",view="",tab="outline",find=false,rows=[],limit=64,start=0,turns=[],partial=true,routeEpoch=0,readCtl,jumpCtl,frame,updateTimer,loadedVersion=0;
-  const surface=globalThis.ReaderSurfaceState,privateFrames=new Map();let wide=false;
+  const surface=globalThis.ReaderSurfaceState,privateFrames=new Map();let wide=false,surfaceRevision=0,viewAnimation;
   let notice="",readStep=null,compact=false,composing=false,stale=false,changedTimer,revealCurrent=false;
   let loadBody=async id=>ReaderPageIndex.domBody(id),searchCtl,searchTimer,searchResult,searchHits=[],searchStats,searchQuery="",searchStopped=false;
   let chapters,landed=null,landedSection,loadFiles,fileCtl,fileRows=new Map(),fileCursor=0,fileError=false;
@@ -65,7 +70,18 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   expand.setAttribute("aria-label",L("扩大工作区","Expand workspace"));expand.setAttribute("aria-pressed","false");
   const brand=make("strong","", "Chat Reader");brand.prepend(ReaderGlyph("book"));
   const outlineButton=button(L("导航","Navigation"),()=>open("outline")),libraryButton=button(L("资料库","Library"),()=>open("library")),importButton=button(L("导入","Import"),()=>open("import"));
-  modes.append(outlineButton,libraryButton,importButton);heading.append(brand,expand,close);
+  const settingsButton=icon("settings",L("设置","Settings"),()=>open("library",true,true));
+  modes.append(outlineButton,libraryButton,importButton);heading.append(brand,settingsButton,expand,close);
+  modes.setAttribute("role","tablist");modes.setAttribute("aria-label",L("工作区","Workspace"));
+  const viewButtons={outline:outlineButton,library:libraryButton,import:importButton};
+  for(const [name,b] of Object.entries(viewButtons)){b.id="reader-tab-"+name;b.setAttribute("role","tab");b.setAttribute("aria-controls","reader-view-"+name);b.tabIndex=-1;}
+  modes.addEventListener("keydown",e=>{
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+    const buttons=Object.values(viewButtons).filter(b=>!b.hidden),i=buttons.indexOf(shadow.activeElement);if(i<0)return;
+    e.preventDefault();e.stopPropagation();const next=buttons[e.key==="Home"?0:e.key==="End"?buttons.length-1:(i+(e.key==="ArrowRight"?1:buttons.length-1))%buttons.length];
+    next.focus({preventScroll:true});void open(Object.keys(viewButtons).find(k=>viewButtons[k]===next));
+  });
+  work.id="reader-view-outline";work.setAttribute("role","tabpanel");work.setAttribute("aria-labelledby",outlineButton.id);
   const tabs=[
     button(L("目录","Outline"),()=>switchList("outline",false)),
     button(L("附件","Files"),()=>switchList("files",false)),
@@ -75,13 +91,22 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   query.oncompositionstart=()=>{composing=true;stopSearch();};query.oncompositionend=()=>{composing=false;queueSearch();};finder.append(query);
   footer.append(saveSlot);
   work.append(nav,finder,treeTools,list,feedback);frameBox.append(heading,modes,work,footer);frameBox.hidden=true;
-  frameBox.setAttribute("aria-label",L("Chat Reader 导航","Chat Reader navigation"));frameBox.setAttribute("role","region");
+  frameBox.setAttribute("aria-label",L("Chat Reader 工作区","Chat Reader workspace"));frameBox.setAttribute("role","region");
   shadow.append(style,handle,frameBox);
   function send(kind,extra={}){return chrome.runtime.sendMessage({kind,path:location.pathname,...extra});}
+  function frameState(want,active,settings=false){if(!["library","import"].includes(want))return;
+    void send("surface-state",{view:want,active,settings,revision:++surfaceRevision}).catch(()=>{});}
+  function enterView(el){viewAnimation?.cancel();viewAnimation=null;
+    if(!el?.animate||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
+    viewAnimation=el.animate([{opacity:.55,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:140,easing:"ease-out"});
+  }
   function hide(focus=false){routeEpoch++;readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frameBox.hidden=true;
+    viewAnimation?.cancel();viewAnimation=null;
+    frameState(view,false);
     surface?.update({open:false,slot:saveSlot});handle.hidden=!!surface?.get().hasControl;
-    handle.setAttribute("aria-expanded","false");placeLauncher?.();if(focus&&!globalThis.ReaderFocusWorkspace?.())handle.focus({preventScroll:true});}
-  surface?.subscribe(s=>{handle.hidden=s.open||s.hasControl;footer.hidden=!s.hasControl;placeLauncher?.();});
+    handle.setAttribute("aria-expanded","false");placeLauncher?.();if(focus&&!globalThis.ReaderFocusWorkspace?.())handle.focus({preventScroll:true});
+    if(!ReaderRoutes.chat(location.pathname))host.remove();}
+  surface?.subscribe(s=>{handle.hidden=s.open||s.hasControl;footer.hidden=!s.hasControl||s.view!=="outline";placeLauncher?.();});
   function geometry(state=ReaderPageIndex.layout()){
     const {height,edge,top:offset}=state;compact=state.compact;
     const top=Math.max(offset+8,Math.min(offset+height*.08,edge-440));
@@ -331,25 +356,35 @@ globalThis.ReaderOverlay = ({read,busy}) => {
       notice=[reason,L("完整目录未读取，可重试。","The full outline could not be read. Retry.")].filter(Boolean).join(" · ");}}
     finally{try{progress.flush();}finally{progress.close();if(readCtl===ctl){readCtl=null;if(find&&query.value.trim())void runSearch();else paintStatus();}}}
   }
-  async function open(want,remember=true){
-    if(!ReaderRoutes.chat(location.pathname))return;
+  async function open(want,remember=true,settings=false){
+    if(!ReaderRoutes.eligible(location.pathname))return false;
+    if(!host.isConnected)document.body?.append(host);
+    const wasOpen=!frameBox.hidden,previousView=view;
+    const nextView=want==="import"?"import":ReaderRoutes.chat(location.pathname)?want:"library";
+    if(wasOpen&&nextView===view&&view!=="outline"){if(settings)frameState(view,true,true);return true;}
     if(want==="outline"&&view==="outline"&&!frameBox.hidden&&readCtl)return;
     const n=++routeEpoch;readCtl?.abort();readCtl=null;chapters?.pause();stopFiles();stopPreview();stopSearch();stopJump();frame=null;
+    if(view!==want)frameState(view,false);
     for(const f of privateFrames.values())f.hidden=true;
     view=want==="import"?"import":ReaderRoutes.chat(location.pathname)?want:"library";outlineButton.hidden=!ReaderRoutes.chat(location.pathname);
     if(remember)void send("surface-tab",{view});
-    frameBox.hidden=false;handle.hidden=true;handle.setAttribute("aria-expanded","true");geometry();close.focus({preventScroll:true});
-    outlineButton.setAttribute("aria-pressed",String(view==="outline"));libraryButton.setAttribute("aria-pressed",String(view==="library"));importButton.setAttribute("aria-pressed",String(view==="import"));
+    frameBox.hidden=false;handle.hidden=true;handle.setAttribute("aria-expanded","true");geometry();
+    for(const [name,b] of Object.entries(viewButtons)){b.setAttribute("aria-selected",String(view===name));b.tabIndex=view===name?0:-1;}
+    if(!settings&&(!wasOpen||previousView!==view))viewButtons[view].focus({preventScroll:true});
     work.hidden=view!=="outline";surface?.update({open:true,view,wide,slot:saveSlot});
     globalThis.ReaderCloseSaveMenu?.();
     if(view!=="outline"){
-      if(privateFrames.has(view)){frame=privateFrames.get(view);frame.hidden=false;return;}
+      if(privateFrames.has(view)){frame=privateFrames.get(view);frame.hidden=false;enterView(frame);frameState(view,true,settings);return true;}
       const chosenView=view,result=await send("frame-ticket",{view:chosenView});if(n!==routeEpoch)return;
-      if(!result?.ticket){work.hidden=false;status.textContent=L("工作区未打开，请收起后重试。","Workspace unavailable. Reopen to retry.");return;}
+      if(!result?.ticket){work.hidden=false;status.textContent=L("工作区未打开，请收起后重试。","Workspace unavailable. Reopen to retry.");return false;}
       frame=make("iframe");frame.title=chosenView==="import"?L("Reader 导入","Reader import"):L("Reader 资料库","Reader library");
+      frame.id="reader-view-"+chosenView;frame.setAttribute("aria-labelledby",viewButtons[chosenView].id);
       frame.referrerPolicy="no-referrer";frame.src=chrome.runtime.getURL("frame.html")+"#"+result.ticket;frame.dataset.view=chosenView;
-      privateFrames.set(chosenView,frame);frameBox.insertBefore(frame,footer);return;
+      const created=frame;
+      frame.addEventListener("load",()=>{if(privateFrames.get(chosenView)===created&&view===chosenView&&!frameBox.hidden){enterView(created);frameState(chosenView,true,settings);}});
+      privateFrames.set(chosenView,frame);frameBox.insertBefore(frame,footer);frameState(chosenView,true,settings);return true;
     }
+    if(previousView!==view||!wasOpen)enterView(work);
     if(rows.length&&!stale&&loadedVersion===ReaderPageIndex.sample()){render();if(!partial){
       if(tab==="files"&&!find)void runFiles();else if(!find&&chapters.centerId())void chapters.request(chapters.centerId());return;}}
     await loadRows();
@@ -402,8 +437,8 @@ globalThis.ReaderOverlay = ({read,busy}) => {
   addEventListener("popstate",mount);addEventListener("pageshow",mount);
   chrome.runtime.onMessage.addListener((m,s,reply)=>{if(s.id!==chrome.runtime.id||s.tab)return;
     if(m?.kind==="reader-toggle"){mount();void toggle();reply({ok:true});}
-    if(m?.kind==="reader-open-import"){mount();void open("import");reply({ok:true});}
-    if(m?.kind==="reader-open-library"){mount();void open("library");reply({ok:true});}
+    if(m?.kind==="reader-open-import"||m?.kind==="reader-open-library"){
+      mount();open(m.kind==="reader-open-import"?"import":"library").then(ok=>reply({ok:ok===true}),()=>reply({ok:false}));return true;}
     if(m?.kind==="reader-collapse"){hide(true);reply({ok:true});}
     if(m?.kind==="reader-surface-path")reply({current:ReaderRoutes.eligible(location.pathname)&&location.pathname===m.path});
   });mount();

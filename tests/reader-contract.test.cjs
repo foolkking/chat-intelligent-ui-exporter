@@ -58,7 +58,7 @@ test("private package is origin-bound, has no generic tab/cookie permissions, an
   const text=name=>fs.readFileSync(path.join(out,name),"utf8");
   // Revised G5 contract: ordinary webpages may explicitly open an extension-
   // private native surface. They still have no content script or host grant.
-  assert.deepEqual(m.side_panel,{default_path:"center.html"});assert.ok(m.permissions.includes("sidePanel"));
+  assert.equal(m.side_panel,undefined);assert.equal(m.permissions.includes("sidePanel"),false);
   const pages=["panel.html","host.html","frame.html","center.html"];
   const included=[m.background.service_worker,...m.content_scripts.flatMap(x=>x.js),...pages];
   for(const doc of pages)

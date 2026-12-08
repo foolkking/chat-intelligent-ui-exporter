@@ -1,9 +1,9 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os"),cp=require("node:child_process");
-test("Reader keeps its ID, ChatGPT-only injection and a private native import surface for other webpages",()=>{
+test("Reader keeps its ID, ChatGPT-only injection and a private non-squeezing library fallback for other webpages",()=>{
   const task=fs.mkdtempSync(path.join(os.tmpdir(),"reader-surface-contract-")),out=path.join(task,"extension");
   const built=cp.spawnSync(process.execPath,[path.join(__dirname,"../scripts/package-reader.cjs"),"https://reader.example.test",out],{encoding:"utf8"});
   assert.equal(built.status,0,built.stderr);const m=JSON.parse(fs.readFileSync(path.join(out,"manifest.json")));
-  assert.ok(m.permissions.includes("sidePanel"));assert.deepEqual(m.side_panel,{default_path:"center.html"});
+  assert.equal(m.permissions.includes("sidePanel"),false);assert.equal(m.side_panel,undefined);
   assert.deepEqual(m.web_accessible_resources,[{resources:["frame.html"],matches:["https://chatgpt.com/*"],use_dynamic_url:true}]);
   assert.deepEqual(m.content_scripts[0].matches,["https://chatgpt.com/*"]);
   const scripts=m.content_scripts[0].js;
@@ -12,7 +12,7 @@ test("Reader keeps its ID, ChatGPT-only injection and a private native import su
   assert.ok(scripts.indexOf("surface-state.js")>=0&&scripts.indexOf("surface-state.js")<scripts.indexOf("overlay.js"));
   assert.ok(scripts.indexOf("outline-tree.js")>scripts.indexOf("page-index.js")&&scripts.indexOf("outline-tree.js")<scripts.indexOf("overlay.js"));
   assert.ok(scripts.indexOf("launcher.js")>=0&&scripts.indexOf("launcher.js")<scripts.indexOf("overlay.js")&&scripts.indexOf("launcher.js")<scripts.indexOf("source-control.js"));
-  assert.equal(m.version,"0.3.19");
+  assert.equal(m.version,"0.3.20");
   assert.deepEqual(m.content_scripts[1],{matches:["https://chatgpt.com/*"],world:"MAIN",js:["native-scroll-main.js"]});
   assert.ok(scripts.indexOf("native-scroll.js")>0&&scripts.includes("site-diagnostics.js"));
   for(const name of ["center.html","center.css","center.js","center-selection.js","batch-model.js","zip-source.js","archive-source.js","workspace.js","batch-worker.js","i18n.js","fast-text.js"])

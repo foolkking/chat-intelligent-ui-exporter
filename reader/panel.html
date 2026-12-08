@@ -14,8 +14,10 @@
       <label class="select-wrap scope"><select id="filter"></select><span data-glyph="chevron"></span></label></div>
     <button id="destination-needed" class="notice" hidden></button>
     <section id="jobs" aria-label="Tasks"></section>
+    <div id="catalog-scroll" tabindex="-1">
     <p id="status" role="status"></p><div id="recover" class="recovery-actions"></div>
     <ul id="rows"></ul><button id="more" class="more-page" hidden></button>
+    </div>
   </section>
   <p id="error" role="alert"></p>
 </main>
@@ -26,10 +28,11 @@
   <div class="settings-actions"><button id="auth-action" class="text-action"></button><a id="manage-devices" target="_blank" rel="noopener noreferrer"></a><button id="disconnect" class="text-action"></button></div>
   </section>
   <section class="settings-group" aria-labelledby="import-heading"><h3 id="import-heading"></h3>
-  <form id="dest" hidden><label for="target" id="target-label"></label><div class="line"><select id="target"></select><button id="choose" class="primary" disabled></button></div>
+  <form id="dest" hidden><label for="target" id="target-label"></label><div class="line"><select id="target"></select></div>
     <label class="check"><input type="checkbox" id="share-label"><span id="share-label-copy"></span></label>
-    <label class="check"><input type="checkbox" id="text-only"><span id="text-only-copy"></span></label></form>
+    <label class="check"><input type="checkbox" id="text-only"><span id="text-only-copy"></span></label>
   <label class="check" id="source-lookup-setting" hidden><input type="checkbox" id="source-lookup"><span id="source-lookup-copy"></span></label>
+  <div class="preference-actions"><span id="preferences-status" role="status"></span><button id="choose" class="primary" disabled></button></div></form>
   <button id="mapping-settings" class="text-action"></button>
   <div id="mapping-editor" hidden aria-live="polite"></div></section>
   <details id="ai-options" hidden><summary id="ai-heading"></summary>

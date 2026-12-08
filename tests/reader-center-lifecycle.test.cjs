@@ -13,6 +13,9 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
   const dir=path.join(__dirname,"../reader"),dom=new JSDOM(fs.readFileSync(path.join(dir,"center.html"),"utf8"),{
     url:"https://extension.example.test/center.html"+search,runScripts:"outside-only"
   }),w=dom.window,calls=[],requests=[],messages=[],removed=[],created=[];
+  // Native dialog is implemented by Chrome 116+, but not by JSDOM.
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event("close"));};
   if(frame)Object.defineProperty(w,"ReaderFrameContext",{value:Object.freeze(frame)});
   const mediaListeners=[],media={matches:wide,addEventListener:(_name,fn)=>mediaListeners.push(fn)};
   w.matchMedia=()=>media;
@@ -43,8 +46,8 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
   w.ReaderClient={trust:Promise.resolve(),rememberSources:async(d,ids)=>{assert.equal(d.id,state.device.id);state.rememberedSources=Array.from(ids);},
     confirmProject:(d,name)=>backend.confirmProject(d,name),request:async(_d,p,opts={})=>{
     calls.push(p);requests.push({device:_d,path:p,method:opts.method||"GET",body:opts.body});
-    return {json:async()=>p==="capabilities"?{protocol:1,import_profile:"reader-chat-v1",capture:true,resumable_capture:true,source_lookup:backend.sourceLookup,cleared_source_rebind:backend.rebind===true,web_import_project:backend.webCreate}:
-      p==="projects"?clone(backend.projects):p==="sources/status"?backend.status(_d,JSON.parse(opts.body)):p.startsWith("requests/")?{id:null}:{}};
+    return {json:async()=>p==="capabilities"?{protocol:1,import_profile:"reader-chat-v1",capture:true,resumable_capture:true,source_lookup:backend.sourceLookup,cleared_source_rebind:backend.rebind===true,web_import_project:backend.webCreate,project_management:backend.projectManagement===true}:
+      p==="projects"?clone(backend.projects):p==="project-management"?{allowed:backend.projectAllowed===true,items:clone(backend.projects)}:p==="sources/status"?backend.status(_d,JSON.parse(opts.body)):p.startsWith("requests/")?{id:null}:{}};
   }};
   w.chrome={storage:{local:storage,onChanged:{addListener:f=>changes.push(f)}},tabs:{create:async args=>{created.push(clone(args));}},
     runtime:{getURL:name=>"chrome-extension://"+"a".repeat(32)+"/"+name,sendMessage:async m=>{
@@ -58,7 +61,7 @@ async function fixture({plan=old,jobs=[],shared,search="",tabs=[],rows=[{id:"one
     }}};
   // Evaluate the selection model and controller in the same window: their Set
   // constructors must match. JSDOM also supplies that realm's URLSearchParams.
-  for(const file of ["routes.js","batch-model.js","center-selection.js","center-projects.js","center.js"])w.eval(fs.readFileSync(path.join(dir,file),"utf8"));
+  for(const file of ["routes.js","batch-model.js","center-selection.js","center-projects.js","project-manager.js","center.js"])w.eval(fs.readFileSync(path.join(dir,file),"utf8"));
   await until(()=>!w.document.querySelector("#resume-box").hidden||!plan);
   return {w,state,calls,requests,messages,removed,created,storage,shared,backend,close:()=>w.close(),
     resize(wide){media.matches=wide;for(const fn of mediaListeners)fn(media);},async choose(selected=[0]){
@@ -411,11 +414,61 @@ const mappingFixture={plan:null,webCreate:true,rows:[{id:"first",title:"Conversa
   {id:"second",title:"Conversation Two",group:"project:opaque"}],archive:{groups:{"project:known":"Synthetic A"}}};
 const mappingRow=(f,i)=>f.w.document.querySelector("#mapping-"+i).closest(".mapping-row");
 const submitName=(f,i)=>mappingRow(f,i).querySelector("form").onsubmit(new f.w.Event("submit",{cancelable:true}));
+test("destination panel keeps single-source mapping simple and closes without clearing choices or drafts",async()=>{
+  const f=await fixture({...mappingFixture,projects:projectRows()});try{
+    await f.choose([0]);const d=f.w.document,trigger=d.querySelector("#destination-summary"),panel=d.querySelector("#destination-options");
+    assert.equal(panel.hidden,true);assert.equal(trigger.getAttribute("aria-expanded"),"false");
+    assert.equal(d.querySelector("#mapping-tools").hidden,true,"one source needs no mapping mode selector");
+    assert.equal(mappingRow(f,0).querySelector(".mapping-count").textContent,"1 conversation");
+    trigger.click();assert.equal(panel.hidden,false);assert.equal(d.activeElement.id,"mapping-0");
+    selectValue(f.w,"mapping-0",projectA);selectValue(f.w,"mapping-0","create");
+    const field=d.querySelector("#mapping-0-name");field.value="Unsubmitted name";field.dispatchEvent(new f.w.Event("input"));
+    field.dispatchEvent(new f.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+    assert.equal(panel.hidden,true);assert.equal(d.activeElement,trigger);
+    trigger.click();assert.equal(d.querySelector("#mapping-0-name").value,"Unsubmitted name");
+    d.querySelector("#chat-query").dispatchEvent(new f.w.Event("pointerdown",{bubbles:true}));
+    assert.equal(panel.hidden,true);assert.equal(d.querySelector("#source-rows input").checked,true);
+    trigger.click();f.w.dispatchEvent(new f.w.CustomEvent("reader-surface-state",{detail:{active:false}}));
+    assert.equal(panel.hidden,true);assert.equal(trigger.getAttribute("aria-expanded"),"false");
+    assert.equal(d.querySelector("#mapping-0-name").value,"Unsubmitted name");
+    assert.equal(f.state.batchPlan,null);assert.equal(f.state.batchMappings,undefined);assert(!f.calls.includes("build"));
+    mappingRow(f,0).querySelector(".mapping-actions button[type=button]").click();
+    assert.equal(d.querySelector("#mapping-0").value,projectA);
+  }finally{f.close();}
+});
+test("multiple source mappings retain independent choices when switching presentation mode",async()=>{
+  const f=await fixture({...mappingFixture,projects:projectRows()});try{
+    await f.choose([0,1]);const d=f.w.document;
+    assert.equal(d.querySelector("#mapping-tools").hidden,false);
+    selectValue(f.w,"mapping-0",projectA);selectValue(f.w,"mapping-1",projectB);
+    selectValue(f.w,"target-mode","one");selectValue(f.w,"mapping-0","");
+    assert.equal(mappingRow(f,0).querySelector(".mapping-count").textContent,"2 conversations");
+    selectValue(f.w,"target-mode","groups");
+    assert.equal(d.querySelector("#mapping-0").value,projectA);assert.equal(d.querySelector("#mapping-1").value,projectB);
+    d.querySelector("#destination-summary").click();d.querySelector("#destination-close").click();
+    assert.equal(d.activeElement.id,"destination-summary");assert.equal(d.querySelectorAll("#source-rows input:checked").length,2);
+    assert.equal(f.state.batchPlan,null);assert.equal(f.state.batchMappings,undefined);
+  }finally{f.close();}
+});
+test("compact destinations keep all choices in their picker and late source names only update labels",async()=>{
+  const f=await fixture(mappingFixture);try{
+    await f.choose([0,1]);const d=f.w.document;
+    assert.equal(d.querySelector("#mapping-tools").parentElement.className,"destination-head");
+    assert.equal(d.querySelectorAll(".mapping-target>button").length,0);
+    const line=mappingRow(f,0),select=line.querySelector("select"),create=[...select.options].find(o=>o.value==="create");
+    assert.equal(create.textContent,"Create same-name project…");assert.equal(select.value,"unset");
+    assert.equal(line.querySelector("label").htmlFor,select.id);assert.equal(line.querySelector(".mapping-arrow").getAttribute("aria-hidden"),"true");
+    line.updateSource("Updated source name","","");assert.equal(create.textContent,"Create project…");
+    assert.equal(line.querySelector("label").textContent,"Updated source name");assert.equal(select.value,"unset");
+    assert.equal(d.querySelectorAll("#source-rows input:checked").length,2);assert.equal(f.state.batchPlan,null);
+    assert.equal(d.querySelector("#confirm-import").disabled,true);assert(!f.calls.includes("build"));
+  }finally{f.close();}
+});
 test("an already mapped project can create from the same picker without submitting the action sentinel",async()=>{
   const f=await fixture({...mappingFixture,projects:[projectRows()[0]]});try{
     await f.choose([0]);const d=f.w.document;
     selectValue(f.w,"mapping-0",projectA);
-    assert.equal(mappingRow(f,0).querySelector(".mapping-target>button").hidden,true);
+    assert.equal(mappingRow(f,0).querySelector(".mapping-target>button"),null,"no duplicate action below the destination picker");
     selectValue(f.w,"mapping-0","create");
     assert(d.querySelector("#mapping-0-name"));assert.equal(d.querySelector("#confirm-import").disabled,true);
     assert(!f.calls.includes("build"));
@@ -441,7 +494,7 @@ test("unnamed groups stay distinguishable in the directory and mapping without e
     assert.match(mappingRow(f,0).textContent,/Example 0/);
     assert.match(mappingRow(f,1).textContent,/Example 1/);
     assert.ok([...d.querySelector("#mapping-0").options].some(o=>o.value===projectA));
-    mappingRow(f,0).querySelector("button").click();
+    selectValue(f.w,"mapping-0","create");
     assert.equal(d.querySelector("#mapping-0-name").value,"","a display fallback cannot seed a project name");
   }finally{f.close();}
 });
@@ -490,9 +543,9 @@ test("same-name reuse and explicitly named creation freeze only the verified Rea
     await f.choose([0,1]);const doc=f.w.document;
     assert.equal(doc.querySelector("#mapping-0").value,"unset");
     assert.match([...doc.querySelector("#mapping-0").options].find(o=>o.value===projectA).textContent,/same name/i);
-    mappingRow(f,0).querySelector("button").click();
+    selectValue(f.w,"mapping-0",projectA);
     assert.equal(doc.querySelector("#mapping-0").value,projectA);
-    mappingRow(f,1).querySelector("button").click();
+    selectValue(f.w,"mapping-1","create");
     const field=doc.querySelector("#mapping-1-name");assert.equal(field.value,"");assert.equal(doc.activeElement,field);
     assert.match(mappingRow(f,1).textContent,/Conversation Two/);
     assert.equal(doc.querySelector("#confirm-import").disabled,false,"an unresolved sibling must not block the ready row");assert.match(doc.querySelector("#confirm-import").textContent,/Import 1/);
@@ -515,7 +568,7 @@ test("same-name reuse and explicitly named creation freeze only the verified Rea
 });
 test("unknown create result preserves the draft; a fresh exact-name choice uses the existing project without creating twice",async()=>{
   const f=await fixture(mappingFixture);try{
-    await f.choose();mappingRow(f,0).querySelector("button").click();assert.equal(f.w.document.querySelector("#mapping-0-name").value,"Synthetic A");
+    await f.choose();selectValue(f.w,"mapping-0","create");assert.equal(f.w.document.querySelector("#mapping-0-name").value,"Synthetic A");
     let count=0;f.backend.confirmProject=async()=>{count++;f.backend.projects=projectRows();throw Error("lost reply");};
     await submitName(f,0);assert.match(mappingRow(f,0).textContent,/refresh/i);assert.equal(f.w.document.querySelector("#confirm-import").disabled,true);
     await f.w.document.querySelector("#reload-projects").onclick();await submitName(f,0);
@@ -524,7 +577,7 @@ test("unknown create result preserves the draft; a fresh exact-name choice uses 
 });
 test("older Reader can create in its sidebar and the next refresh resolves only the originating named row",async()=>{
   const f=await fixture({...mappingFixture,webCreate:false});try{
-    await f.choose([0,1]);mappingRow(f,0).querySelector("button").click();await submitName(f,0);
+    await f.choose([0,1]);selectValue(f.w,"mapping-0","create");await submitName(f,0);
     assert.deepEqual(f.created,[{url:device.origin+"/"}]);assert.match(mappingRow(f,0).textContent,/sidebar/i);
     assert.equal(f.w.document.querySelector("#confirm-import").disabled,true);
     f.backend.projects=projectRows();await f.w.document.querySelector("#reload-projects").onclick();
@@ -549,7 +602,7 @@ test("a delayed confirmation cannot select a project after switching Reader acco
   for(const change of ["account","source","selection"]){
     const f=await fixture({...mappingFixture,projects:[projectRows()[1]]}),entered=deferred(),reply=deferred();let pending;
     try{
-      await f.choose([0,1]);mappingRow(f,0).querySelector("button").click();
+      await f.choose([0,1]);selectValue(f.w,"mapping-0","create");
       f.backend.confirmProject=async()=>{entered.resolve();return reply.promise;};pending=submitName(f,0);await entered.promise;
       const doc=f.w.document;
       if(change==="account"){
@@ -1095,3 +1148,18 @@ test('one click submits only explicitly mapped and proven existing groups; unres
  assert.deepEqual(f.state.batchPlan.items.map(i=>[i.id,i.project,i.existing||null]),[['new',projectA,null],['bound',null,iid]]);assert.equal(f.requests.filter(x=>x.path==='sources/status').length,3);assert.equal(f.state.batchMappings[0].targets['project:new'],projectA);assert(!Object.hasOwn(f.state.batchMappings[0].targets,'project:waiting'));
  assert.equal(filter.value,'waiting');assert.equal(doc.querySelector('#source-rows input').checked,true);assert(doc.querySelector('#tasks-step').hidden);assert.equal(doc.querySelector('#target-mappings [data-group="project:waiting"] select').value,'unset');
  }finally{f.close();}});
+
+test("inline project management returns to destinations without losing selection or opening a tab",async()=>{
+  const f=await fixture({plan:null,projects:projectRows()});try{
+    f.backend.projectManagement=true;await f.choose();const d=f.w.document;
+    const checked=()=>[...d.querySelectorAll("#source-rows input:checked")].length;
+    const before=checked();assert(before>0);
+    d.querySelector("#destination-summary").click();await d.querySelector("#new-project").onclick();
+    assert.equal(d.querySelector("#project-manager").hidden,false);assert.equal(d.querySelector("#mapping-body").hidden,true);
+    assert.match(d.querySelector("#project-manager").textContent,/Authorize project management/);assert.equal(f.created.length,0);
+    d.dispatchEvent(new f.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+    assert.equal(d.querySelector("#mapping-body").hidden,false);assert.equal(d.querySelector("#destination-options").hidden,false);
+    assert.equal(checked(),before);assert.equal(f.state.batchPlan,null);assert.equal(f.calls.includes("build"),false);
+    assert.equal(d.activeElement.id,"new-project");
+  }finally{f.close();}
+});

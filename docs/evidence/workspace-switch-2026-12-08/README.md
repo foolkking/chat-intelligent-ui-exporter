@@ -30,3 +30,17 @@ Real packaged HTML/CSS/JS with synthetic extension/Reader adapters at loopback; 
 - Screenshot: [warm library with a new Reader item](library-warm.png). Machine observations: [browser measurements](browser-measurements.jsonl).
 
 The synthetic outline contains no real long-conversation index. These checks do **not** establish real ChatGPT long-conversation speed, real account authorization, Chrome extension reload, or production import acceptance; those remain user validation. No fabricated timing improvement percentage.
+
+## Exact CI and desktop delivery
+
+`630d6d195f176e4933adbc2846017d2e42f8ebfb`, run **48076574632 / attempt 1** succeeded.
+The concurrent main runner reported 618 passed / 0 failed / 63 existing skips.
+Its force-exit behavior ended the navigation file before seven final cases; the existing
+independent navigation gate executed **46/46**, including all seven, with zero skips,
+and the exact-results verifier passed. Offscreen/uploaded-card and both two-tab gates passed.
+This distinction is retained rather than claiming 625 tests in the main CI process.
+
+Instance ZIP normalized to the exact neutral CI checksum, without expanded permissions.
+Desktop folder and ZIP: **0.3.21, 69 independently read-back files**, preserving 0.3.20
+rollback and all Chrome storage. User Chrome reload remains pending.
+[Machine delivery receipt, hashes and rollback](delivery.json).

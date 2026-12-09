@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const reader="https://reader.example.test",callback="https://"+"a".repeat(32)+".chromiumapp.org/reader-project";
 const project="00000000-0000-4000-8000-0000000000ab",state="00000000-0000-4000-8000-0000000000cd";
 test("only the registered Reader opens for project confirmation; state, project identity and exact callback must match",async()=>{
-  const store={setAccessLevel:async()=>{},get:async()=>({}),remove:async()=>{},clear:async()=>{}};
+  const store={setAccessLevel:async()=>{},get:async()=>({device,readerInstanceOrigin:reader}),remove:async()=>{},clear:async()=>{}};
   const launch=[],device={origin:reader,id:project,user:state,refresh:"synthetic-refresh-never-in-url"};
   let result;
   const w=vm.createContext({READER_ORIGIN:reader,TextEncoder,URL,URLSearchParams,navigator:{locks:{request:(_k,fn)=>fn()}},
@@ -22,7 +22,7 @@ test("optional project authorization checks exact callback, owner and live serve
   const device={origin:reader,id:project,user:state,refresh:"synthetic-private"};
   let now=device,allowed=true,result,reads=0;
   const redirect=callback+"-access",fields=`#state=${state}&device=${project}`,launch=[];
-  const store={setAccessLevel:async()=>{},get:async()=>({device:now,access:{origin:reader,device:project,token:"synthetic",until:Date.now()+60000}}),remove:async()=>{},clear:async()=>{}};
+  const store={setAccessLevel:async()=>{},get:async()=>({device:now,readerInstanceOrigin:reader,access:{origin:reader,device:project,token:"synthetic",until:Date.now()+60000}}),remove:async()=>{},clear:async()=>{}};
   const w=vm.createContext({READER_ORIGIN:reader,TextEncoder,URL,URLSearchParams,navigator:{locks:{request:(_k,fn)=>fn()}},
     fetch:async(url,opts)=>{reads++;assert.equal(url,reader+"/api/extension/v1/project-management");assert.equal(opts.method,undefined);return {ok:true,json:async()=>({allowed})};},
     crypto:{randomUUID:()=>state},chrome:{storage:{local:store,session:store},identity:{getRedirectURL:()=>redirect,launchWebAuthFlow:async o=>{launch.push(o);return result;}}}});

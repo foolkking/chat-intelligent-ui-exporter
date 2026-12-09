@@ -14,7 +14,7 @@ function verify(zip,receipt,origin,testOnly=false){
   const host=u.hostname,local=["localhost","127.0.0.1","[::1]"].includes(host);
   const reserved=local||/(\.|^)(?:test|invalid|example|localhost)$/.test(host)
     ||/(^|\.)(?:example\.com|example\.net|example\.org)$/.test(host)||/^127\./.test(host);
-  requireMatch(origin===u.origin&&!host.includes("*")&&!["chatgpt.com","chat.openai.com"].includes(host)
+  requireMatch(origin===u.origin&&!host.includes("*")&&!["chatgpt.com","chat.openai.com","images.openai.com"].includes(host.replace(/\.$/,""))
     &&(u.protocol==="https:"||testOnly&&u.protocol==="http:"&&local)
     &&(testOnly||!reserved),"Not an approved distribution origin");
   const pin=/^([a-f0-9]{64})  chat-reader-(\d+(?:\.\d+){1,3})\.zip\r?\n?$/.exec(receipt);

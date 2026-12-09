@@ -4,7 +4,7 @@ const [originArg, outArg, option] = process.argv.slice(2);
 if (!originArg || !outArg || (option && option !== "--zip") || process.argv.length>5) throw Error("Usage: node scripts/package-reader.cjs HTTPS_ORIGIN NEW_OUTPUT_DIRECTORY [--zip]");
 const u = new URL(originArg);
 if (originArg !== u.origin || u.hostname.includes("*") || !(u.protocol === "https:" || u.protocol === "http:" && ["127.0.0.1","localhost"].includes(u.hostname))) throw Error("An exact HTTPS Reader origin (or local test loopback) is required.");
-if (["chatgpt.com","chat.openai.com"].includes(u.hostname)) throw Error("Reader and capture origins must be different.");
+if (["chatgpt.com","chat.openai.com","images.openai.com"].includes(u.hostname.replace(/\.$/,""))) throw Error("Reader and capture origins must be different.");
 const root = path.resolve(__dirname,".."), out = path.resolve(outArg);
 fs.mkdirSync(out); // Refuse to overwrite an installed build.
 // Git for Windows may check text out as CRLF. Canonicalize only packaged text, not images
@@ -33,7 +33,7 @@ const key=fs.readFileSync(path.join(root,"reader/public-key.txt"),"ascii").trim(
 const id=crypto.createHash("sha256").update(Buffer.from(key,"base64")).digest("hex").slice(0,32).replace(/[0-9a-f]/g,c=>String.fromCharCode(97+parseInt(c,16)));
 fs.writeFileSync(path.join(out,"config.js"),`globalThis.READER_ORIGIN=${JSON.stringify(u.origin)};\n`);
 fs.writeFileSync(path.join(out,"manifest.json"),JSON.stringify({
-  manifest_version:3, minimum_chrome_version:"116", name:"Chat Reader", version:"0.3.23", key,
+  manifest_version:3, minimum_chrome_version:"116", name:"Chat Reader", version:"0.3.24", key,
   description:"Browse your Reader library and save the current conversation.",
   action:{default_title:"Chat Reader",default_icon:{"16":"icons/icon16.png","32":"icons/icon32.png"}},icons:{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
   permissions:["identity","storage","offscreen","downloads","alarms"],

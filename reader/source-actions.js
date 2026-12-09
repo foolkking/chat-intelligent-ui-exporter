@@ -77,7 +77,7 @@ async function act(m,s,path,host,completedExcerpt=false){
     if(!j||j.mode==="append"||j.replacedBy||j.receiptIssue||!await stillHere(s,path,device.id,false))return {error:"changed"};
     if(!(j.packageReady&&j.phase==="upload-paused"||j.phase==="attention"&&["retry","manual-resume"].includes(j.recoveryAction)))return {state:sourceDisplay(j,m.attempt)};
     await host();
-    const result=await chrome.runtime.sendMessage({kind:"reader-resume",device:device.id,key:j.key});
+    const result=await chrome.runtime.sendMessage({kind:"reader-resume",origin:READER_ORIGIN,device:device.id,key:j.key});
     return result?.ok?{ok:true}:{error:"unavailable"};
   }
   if(m.kind==="source-state"){
@@ -184,7 +184,7 @@ async function act(m,s,path,host,completedExcerpt=false){
   // Re-read under the start lock so the same source in two tabs cannot issue parallel tickets.
   return navigator.locks.request("reader-start:"+key,async()=>{
     const now=Date.now(),snapshot=await chrome.storage.local.get(["device","destination","jobs"]);
-    if(snapshot.device?.id!==device.id||snapshot.device.user!==device.user||
+    if(snapshot.device?.id!==device.id||snapshot.device.user!==device.user||snapshot.device.origin!==READER_ORIGIN||
       !excerpt&&dest&&(snapshot.destination?.device!==device.id||snapshot.destination.project!==dest.project))return {error:"changed"};
     const related=(snapshot.jobs||[]).filter(x=>x.device===device.id&&x.sourceKey===key&&(x.mode==="append")===excerpt);
     const job=related.find(x=>!x.replacedBy&&pendingSave(x))||related.at(-1);
@@ -216,7 +216,7 @@ async function act(m,s,path,host,completedExcerpt=false){
     if(project&&!(await api("projects")).some(p=>p.id===project&&!p.default)){
       if(!original)await navigator.locks.request("reader-device",async()=>{
         const live=await chrome.storage.local.get(["device","destination"]);
-        if(live.device?.id===device.id&&live.device.user===device.user&&live.destination?.device===device.id&&
+        if(live.device?.id===device.id&&live.device.user===device.user&&live.device.origin===READER_ORIGIN&&live.destination?.device===device.id&&
           live.destination.project===project)await chrome.storage.local.remove("destination");
       });
       return {state:"destination"};
@@ -229,7 +229,7 @@ async function act(m,s,path,host,completedExcerpt=false){
       const claimed=await navigator.locks.request("reader-jobs",async()=>{
         const {device:owner,jobs:list=[]}=await chrome.storage.local.get(["device","jobs"]);
         const parent=list.find(x=>x.key===job.key&&x.device===device.id);
-        if(owner?.id!==device.id||owner.user!==device.user||!ReaderProgress.canRecapture(parent)||
+        if(owner?.id!==device.id||owner.user!==device.user||owner.origin!==READER_ORIGIN||!ReaderProgress.canRecapture(parent)||
           list.filter(x=>x.device===device.id&&x.sourceKey===key&&x.mode!=="append").at(-1)?.key!==parent.key)return false;
         parent.replacedBy=attempt;parent.recaptureUsed=true;
         list.push({key:attempt,device:device.id,sourceKey:key,mode:"save",phase:"source-starting",active:false,
@@ -238,7 +238,7 @@ async function act(m,s,path,host,completedExcerpt=false){
       });
       if(!claimed)return {state:"saving"};
     }
-    await chrome.storage.session.set({["ticket:"+ticket]:{tab:s.tab.id,doc:s.documentId,path,device:device.id,
+    await chrome.storage.session.set({["ticket:"+ticket]:{tab:s.tab.id,doc:s.documentId,path,device:device.id,origin:READER_ORIGIN,
       project,mode:excerpt?"append":"save",sourceKey:key,attempt,expires:Date.now()+30000,user:device.user,textOnly,existing:existingId,
       ...(!excerpt&&sourceDetails?{rebind:sourceDetails.rebind,generation:sourceDetails.cleared_generation,
         recoverTarget:sourceDetails.matches===1&&sourceDetails.targets?.length===1?sourceDetails.targets[0]:null}:{}),

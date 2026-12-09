@@ -52,6 +52,8 @@ test("private package is origin-bound, has no generic tab/cookie permissions, an
   const build=(url)=>cp.spawnSync(process.execPath,[path.resolve(__dirname,"../scripts/package-reader.cjs"),url,out],{encoding:"utf8"});
   assert.notEqual(build("http://remote.example.test").status,0);
   assert.notEqual(build("https://*.example.test").status,0);
+  for(const origin of ["https://chatgpt.com.","https://images.openai.com","https://images.openai.com.:8443"])
+    assert.notEqual(build(origin).status,0);
   assert.equal(build("https://reader.example.test").status,0);const m=JSON.parse(fs.readFileSync(path.join(out,"manifest.json")));
   assert.deepEqual(m.host_permissions,["https://reader.example.test/*","https://chatgpt.com/*","https://images.openai.com/*"]);assert.equal(m.incognito,"not_allowed");
   assert.ok(!m.permissions.some(x=>["cookies","tabs","debugger","webRequest","scripting","<all_urls>"].includes(x))&&!m.externally_connectable);
@@ -204,12 +206,12 @@ test("changing the configured Reader origin forgets only the old device data, wi
     sourceChecks:{...device,keys:["a".repeat(64)]},unrelated:"keep"};
   const session={access:{},pending:{}};let requests=0,restricted=0;
   const store=obj=>({setAccessLevel:async o=>{assert.equal(o.accessLevel,"TRUSTED_CONTEXTS");restricted++;},
-    async get(k){return {[k]:obj[k]};},async remove(keys){for(const k of keys)delete obj[k];},
+    async get(keys){return Object.fromEntries([].concat(keys).map(k=>[k,obj[k]]));},async set(patch){Object.assign(obj,patch);},async remove(keys){for(const k of keys)delete obj[k];},
     async clear(){for(const k of Object.keys(obj))delete obj[k];}});
   const env=vm.createContext({READER_ORIGIN:"https://current.example.test",chrome:{storage:{local:store(local),session:store(session)}},
     TextEncoder,navigator:{locks:{request:async(k,fn)=>fn()}},fetch:()=>{requests++;throw Error("unexpected network");}});
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../reader/client.js"),"utf8"),env);
-  await env.ReaderClient.trust;assert.equal(restricted,2);assert.deepEqual(local,{unrelated:"keep"});
+  await env.ReaderClient.trust;assert.equal(restricted,2);assert.deepEqual(local,{unrelated:"keep",readerInstanceOrigin:"https://current.example.test"});
   assert.deepEqual(session,{});assert.equal(requests,0);
 });
 test("source task display is attempt/account scoped and an extended append ticket depends on Reader capability",async()=>{

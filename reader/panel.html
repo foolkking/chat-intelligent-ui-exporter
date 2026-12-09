@@ -6,7 +6,7 @@
 <body>
 <header class="mast"><h1><span data-glyph="book"></span>Chat Reader</h1><div><button id="import-center" class="text-action"></button><button id="settings-label" class="icon" hidden></button></div></header>
 <main>
-  <section id="pair" hidden><p id="instance"></p><button id="connect" class="primary"></button><div id="pair-info" hidden><output id="short-code"></output><p id="pair-help"></p><a id="pair-reader" target="_blank" rel="noopener noreferrer"></a> <button id="pair-cancel"></button></div></section>
+  <section id="pair" hidden><button id="connect" class="primary"></button><div id="pair-info" hidden><output id="short-code"></output><p id="pair-help"></p><a id="pair-reader" target="_blank" rel="noopener noreferrer"></a> <button id="pair-cancel"></button></div></section>
   <section id="boot" hidden><p id="boot-status" role="status"></p><button id="boot-retry" type="button" class="text-action" hidden></button></section>
   <section id="library" hidden>
     <form id="search" role="search"><input id="q" type="search" maxlength="200" autocomplete="off"><button id="find" class="icon" type="submit"></button></form>
@@ -25,7 +25,7 @@
   <header><h2 id="settings-heading"></h2><button class="icon dismiss"></button></header>
   <section class="settings-group" aria-labelledby="auth-heading">
   <h3 id="auth-heading"></h3><p id="identity"></p><p id="settings-instance"></p><p id="auth-status" role="status"></p>
-  <div class="settings-actions"><button id="auth-action" class="text-action"></button><a id="manage-devices" target="_blank" rel="noopener noreferrer"></a><button id="disconnect" class="text-action"></button></div>
+  <div class="settings-actions"><button id="auth-action" class="text-action"></button><a id="manage-devices" target="_blank" rel="noopener noreferrer"></a><button id="disconnect" class="text-action"></button><a id="distribution-update" hidden target="_blank" rel="noopener noreferrer"></a></div>
   </section>
   <section class="settings-group" aria-labelledby="import-heading"><h3 id="import-heading"></h3>
   <form id="dest" hidden><label for="target" id="target-label"></label><div class="line"><select id="target"></select></div>

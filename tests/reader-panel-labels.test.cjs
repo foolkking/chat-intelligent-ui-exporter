@@ -5,31 +5,92 @@ const dir=path.join(__dirname,"../reader"),pid="00000000-0000-4000-8000-00000000
 async function settle(check){for(let i=0;i<80;i++){if(check())return;await new Promise(r=>setTimeout(r,5));}assert.ok(check());}
 async function fixture(account={},capabilities={}){
   const dom=new JSDOM(fs.readFileSync(path.join(dir,"panel.html"),"utf8"),{url:"https://extension.example.test/panel.html",runScripts:"outside-only",pretendToBeVisual:true}),w=dom.window;
-  const device={id:"device",user:"synthetic-user",name:"Test",origin:"https://reader.example.test",...account};
+  const device=account===null?null:{id:"device",user:"synthetic-user",name:"Test",origin:"https://reader.example.test",...account};
   const saved={device,destination:{device:"device",project:null}};
   const items=[{id:"00000000-0000-4000-8000-000000000002",title:"Example",project_id:pid,project_name:pid}];
   const storage={async get(keys){return Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,saved[k]]));},async set(p){Object.assign(saved,p);},async remove(k){delete saved[k];}};
-  w.READER_ORIGIN=device.origin; w.setInterval=()=>0;
+  w.READER_ORIGIN="https://reader.example.test"; w.setInterval=()=>0;
   const matches=w.Element.prototype.matches;
   w.Element.prototype.matches=function(s){return s===":popover-open"?false:matches.call(this,s);};
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.navigator.locks={request:async(_name,fn)=>fn()};
   const requests=[];
-  w.ReaderClient={trust:Promise.resolve(),request:async(d,p)=>{
+  w.ReaderClient={trust:Promise.resolve(),pair:async()=>null,request:async(d,p)=>{
     requests.push(p);
     return {json:async()=>p==="capabilities"?{capture:true,catalog_names:true,context_settings:true,...capabilities}:
       p==="projects"?[{id:pid,name:pid}]:p==="context/options"?{attachments:"include",continuation:"auto"}:{items,has_more:false}};
   }};
   let onChanged;
-  w.chrome={runtime:{getURL:f=>"chrome-extension://test/"+f,sendMessage:async()=>({ok:true})},
+  w.chrome={runtime:{getURL:f=>"chrome-extension://test/"+f,getManifest:()=>({version:"0.3.24"}),sendMessage:async()=>({ok:true})},
     storage:{local:storage,onChanged:{addListener(listener){onChanged=listener;}}}};
   w.eval(["routes.js","glyphs.js","progress.js","panel-export.js","panel-jobs.js","panel.js"]
     .map(n=>fs.readFileSync(path.join(dir,n),"utf8")).join("\n"));
-  try{await settle(()=>w.document.querySelector("#rows").children.length===1);}
+  try{await settle(()=>device?w.document.querySelector("#rows").children.length===1:!w.document.querySelector("#settings-label").hidden);}
   catch(e){const message=w.document.querySelector("#boot-status").textContent+" "+w.document.querySelector("#status").textContent;w.close();throw Error(message,{cause:e});}
   return {w,items,saved,requests,changed:(...args)=>onChanged(...args),close:()=>w.close()};
 }
+test("distribution is a paired settings-only GET; newer numeric versions link only to this Reader's manual installer",async()=>{
+  const f=await fixture(),{w}=f,d=w.document,link=d.getElementById("distribution-update"),settings=d.getElementById("settings");
+  try{
+    assert.ok(!f.requests.includes("distribution"));assert.ok(link.hidden&&!link.hasAttribute("href"));
+    const original=w.ReaderClient.request;let value,calls=0;
+    w.ReaderClient.request=async(id,path,opts)=>{
+      if(path!=="distribution")return original(id,path,opts);
+      calls++;assert.equal(id,f.saved.device.id);assert.equal(opts?.method||"GET","GET");
+      if(value instanceof Error)throw value;
+      return {json:async()=>value};
+    };
+    for(const [reply,show] of [
+      [{version:"0.10.1",stale:false,url:"https://elsewhere.test/install"},true],
+      [{version:"0.3.24.1",stale:true},true],
+      ...["0.3.9","0.3.24","0.3.24.0","0.03.25","0.3.25-beta","65536.0","1.0.0.0.1",null].map(version=>[{version,stale:false},false]),
+      [{version:"0.4",stale:"false"},false],[Object.assign(Error(),{status:404}),false],[TypeError("offline"),false],
+    ]){
+      value=reply;const before=calls;d.getElementById("settings-label").click();await settle(()=>calls===before+1);
+      await new Promise(r=>setImmediate(r));
+      assert.equal(link.hidden,!show);assert.equal(link.getAttribute("href"),show?w.READER_ORIGIN+"/extension/devices#install":null);
+      if(show)assert.equal(link.textContent,"View extension update "+reply.version);
+      assert.equal(settings.open,true);assert.equal(settings.querySelector(".dialog-error"),null);settings.close();
+    }
+  }finally{f.close();}
+});
+test("no update check for an unpaired profile; a delayed older settings read cannot restore a link",async()=>{
+  const unpaired=await fixture(null);try{
+    const d=unpaired.w.document;
+    assert.equal(d.querySelector("#instance"),null,"ordinary instance text must be removed, not hidden");
+    assert.equal(d.querySelector("#pair").textContent.includes("reader.example.test"),false);
+    assert.equal(d.querySelector("#settings-instance").textContent,"reader.example.test");
+    assert.equal(d.querySelector("#pair-reader").href,"https://reader.example.test/extension/devices");
+    assert.equal(d.querySelector("#connect").textContent,"Connect to Reader");
+    unpaired.w.document.getElementById("settings-label").click();await new Promise(r=>setImmediate(r));
+    assert.ok(!unpaired.requests.includes("distribution"));assert.ok(unpaired.w.document.getElementById("distribution-update").hidden);
+  }finally{unpaired.close();}
+  const f=await fixture(),{w}=f,d=w.document,lookup=Promise.withResolvers();try{
+    const original=w.ReaderClient.request;let reads=0;
+    w.ReaderClient.request=(id,path,opts)=>path!=="distribution"?original(id,path,opts):
+      ++reads===1?lookup.promise:{json:async()=>({version:"0.3.24",stale:false})};
+    const open=()=>d.getElementById("settings-label").click();open();await settle(()=>reads===1);
+    d.getElementById("settings").close();open();await settle(()=>reads===2);
+    lookup.resolve({json:async()=>({version:"9.0",stale:false})});await new Promise(r=>setImmediate(r));
+    assert.ok(d.getElementById("distribution-update").hidden);
+  }finally{f.close();}
+});
+test("a settings reply from a previous instance cannot show its version even when device and user IDs match",async()=>{
+  const f=await fixture(),{w,saved}=f,d=w.document,lookup=Promise.withResolvers();try{
+    const original=w.ReaderClient.request;let started=false;
+    w.ReaderClient.request=(id,path,opts)=>{
+      if(path!=="distribution")return original(id,path,opts);
+      started=true;return lookup.promise;
+    };
+    d.getElementById("settings-label").click();await settle(()=>started);
+    const prior=saved.device;saved.device={...prior,origin:"https://other.example.test"};
+    f.changed({device:{oldValue:prior,newValue:saved.device}},"local");
+    lookup.resolve({json:async()=>({version:"9.0",stale:false})});await new Promise(r=>setImmediate(r));
+    assert.ok(d.getElementById("distribution-update").hidden);
+    assert.equal(d.getElementById("distribution-update").hasAttribute("href"),false);
+  }finally{f.close();}
+});
 test("popup: closing an unsaved preferences draft restores the effective value on reopening",async()=>{
   const f=await fixture();try{
     const d=f.w.document;d.querySelector("#settings-label").onclick();

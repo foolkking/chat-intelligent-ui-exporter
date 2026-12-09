@@ -166,7 +166,7 @@
   function projectLabel(g){
     return ReaderRoutes.projectName(source?.groups?.[g],g.slice(8))||ReaderRoutes.projectName(aliasNames[g],g.slice(8));
   }
-  function aliasKey(s){return s?.scope?"reader-project-alias:"+s.kind+":"+s.scope:null;}
+  function aliasKey(s){return s?.scope?"reader-project-alias:"+READER_ORIGIN+":"+s.kind+":"+s.scope:null;}
   function patchLabels(){
     if(!source||!selectionModel)return;
     for(const [g,n] of projectNodes){
@@ -741,7 +741,7 @@
     if(!ReaderBatch.owned(current,snapshot.device,READER_ORIGIN))throw Error("owner-changed");
     return {snapshot,current};
   }
-  function observeTasks(keys){return chrome.runtime.sendMessage({kind:"observe-tasks",...(keys?{keys}:{})}).catch(()=>{});}
+  function observeTasks(keys){return chrome.runtime.sendMessage({kind:"observe-tasks",origin:READER_ORIGIN,...(keys?{keys}:{})}).catch(()=>{});}
   async function writeJob(plan,item,patch){
     await navigator.locks.request("reader-jobs",async()=>{
       const {device:d,jobs=[]}=await storage.get(["device","jobs"]);if(!ReaderBatch.owned(plan,d,READER_ORIGIN))throw Error("owner-changed");
@@ -751,8 +751,8 @@
     });
   }
   async function command(key,op="check",extra={},actor=plan){
-    const wake=await chrome.runtime.sendMessage({kind:"wake"});if(!wake?.ok)throw Error("background-unavailable");
-    const r=await chrome.runtime.sendMessage({kind:"panel-host",device:actor.device,op,key,...extra});
+    const wake=await chrome.runtime.sendMessage({kind:"wake",origin:READER_ORIGIN});if(!wake?.ok)throw Error("background-unavailable");
+    const r=await chrome.runtime.sendMessage({kind:"panel-host",origin:actor.origin,device:actor.device,op,key,...extra});
     if(!r?.ok)throw Error(Object.hasOwn(errors,r?.error)?r.error:"operation-unconfirmed");
   }
   async function replaceFailed(item,plan,source){
@@ -930,7 +930,7 @@
       let claimed;
       try{
         plan=await savePlan({paused:false,...(!recoverOnly&&plan.userPaused?{userPaused:false}:{})},requested);authorizedQueue=plan.id;
-        const wake=await chrome.runtime.sendMessage({kind:"wake"});
+        const wake=await chrome.runtime.sendMessage({kind:"wake",origin:READER_ORIGIN});
         if(!wake?.ok)throw Error("background-unavailable");
         if(offline){
           const cap=await (await ReaderClient.request(plan.device,"capabilities")).json();
@@ -1276,11 +1276,11 @@
   }));
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=="local")return;
-    if(changes.device&&(changes.device.oldValue?.id!==changes.device.newValue?.id||changes.device.oldValue?.user!==changes.device.newValue?.user)){
+    if(changes.device&&(changes.device.oldValue?.id!==changes.device.newValue?.id||changes.device.oldValue?.user!==changes.device.newValue?.user||changes.device.oldValue?.origin!==changes.device.newValue?.origin)){
       if(managingProjects)closeProjectManager();
       sourceRun++;cancelRefresh();projectDrafts.clear();sourceBindings.clear();mappingScope="";targetsReady=false;
       $("target-mappings").replaceChildren();
-      stop=true;ownerChanged=true;if(changes.device.oldValue&&changes.device.newValue&&changes.device.oldValue.user!==changes.device.newValue.user){chosen.clear();mappings={};}
+      stop=true;ownerChanged=true;if(changes.device.oldValue&&(changes.device.oldValue.user!==changes.device.newValue?.user||changes.device.oldValue.origin!==changes.device.newValue?.origin)){chosen.clear();mappings={};}
       void work(resumeBox);if(tasksOpen)work(renderTasks);work(()=>targets());if(selectionModel)selection();}
     if(changes.batchMappings&&source?.scope&&device&&!submitting){
       const mine=xs=>xs?.find(m=>m.origin===READER_ORIGIN&&m.user===device.user&&m.source===source.scope)?.targets||{};

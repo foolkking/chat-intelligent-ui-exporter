@@ -7,12 +7,12 @@ function area(state){return {async get(keys){return Object.fromEntries((Array.is
 async function ticket(change){
   const listeners=[],item={key,id:"chat",project:null,cancelled:false},plan={id:"plan",device:device.id,user:device.user,origin:device.origin,source:{scope:"scope"},items:[item]};
   change?.(plan,item);
-  const t={batch:"plan",attempt:key,sourceId:"chat",scope:"scope",tab:1,project:null,device:device.id,path:"/c/chat",expires:Date.now()+30000};
-  const env=vm.createContext({URL,Date,importScripts(){},navigator:{locks:{request:(_name,fn)=>fn()}},READER_ORIGIN:device.origin,liveBatch:async()=>true,ReaderClient:{trust:Promise.resolve()},
+  const t={batch:"plan",attempt:key,sourceId:"chat",scope:"scope",tab:1,project:null,device:device.id,user:device.user,origin:device.origin,path:"/c/chat",expires:Date.now()+30000};
+  const env=vm.createContext({URL,Date,importScripts(){},navigator:{locks:{request:(_name,fn)=>fn()}},READER_ORIGIN:device.origin,liveBatch:async()=>true,ReaderClient:{trust:Promise.resolve(),boundDevice:async()=>device},
     chrome:{runtime:{id,getURL:p=>`chrome-extension://${id}/${p}`,onMessage:{addListener:f=>listeners.push(f)},onInstalled:event,onStartup:event},
       storage:{local:area({device,batchPlan:plan}),session:area({"ticket:t":t}),onChanged:event},alarms:{onAlarm:event},downloads:{onChanged:event}}});
   vm.runInContext(source("batch-model.js"),env);vm.runInContext(source("background.js"),env);
-  return new Promise(resolve=>listeners[0]({kind:"host-rpc",op:"ticket",ticket:"t",tab:1,doc:"doc"},{url:`chrome-extension://${id}/host.html`},resolve));
+  return new Promise(resolve=>listeners[0]({kind:"host-rpc",origin:device.origin,op:"ticket",ticket:"t",tab:1,doc:"doc"},{url:`chrome-extension://${id}/host.html`},resolve));
 }
 test("a one-use batch ticket belongs to the current fixed, uncancelled plan item",async()=>{
   assert.equal((await ticket()).value?.attempt,key);

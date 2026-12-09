@@ -133,7 +133,7 @@ async function environment({accepted=false,patch={},response,server={status:"pro
     vm.runInContext(fs.readFileSync(path.join(__dirname,"../reader",name),"utf8"),env,{filename:name});
   await vm.runInContext("initialized",env);
   const command=(op,which=key,extra={})=>new Promise((resolve,reject)=>{
-    const message={kind:"panel-host",op,device,key:which,...extra};
+    const message={kind:"panel-host",origin:env.READER_ORIGIN,op,device,key:which,...extra};
     for(const fn of listeners)if(fn(message,{id:"synthetic",url:"chrome-extension://synthetic/panel.html"},
       r=>r.error?reject(Error(r.error)):resolve(r)))break;
   });

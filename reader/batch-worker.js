@@ -27,13 +27,15 @@ async function catalogueNames(scope,found,keys){
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(m?.kind==="batch-source-error"&&source(s)){
-    (async()=>{const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","jobs","device"]),{device}=snapshot;
+    (async()=>{await ReaderClient.trust;const snapshot=await chrome.storage.local.get(["batchPlan","batchBacklog","jobs","device"]),{device}=snapshot;
       const batchPlan=ReaderBatch.plans(snapshot).find(p=>p.items.some(i=>i.key===m.attempt&&ReaderBatch.executable(i)));
-      if(batchPlan?.device!==device?.id||batchPlan?.source?.kind!=="web")return;
+      if(!ReaderBatch.owned(batchPlan,device,READER_ORIGIN)||batchPlan.source.kind!=="web")return;
       const c=(await chrome.storage.session.get("catalog:"+batchPlan.source.catalog))["catalog:"+batchPlan.source.catalog];
       if(!c||c.tab!==s.tab.id||c.nonce!==m.nonce)return;
       await navigator.locks.request("reader-jobs",async()=>{
-        const {jobs:now=[]}=await chrome.storage.local.get("jobs"),j=now.find(j=>j.key===m.attempt&&j.batch===batchPlan.id&&j.device===device.id);
+        const {device:live,jobs:now=[]}=await chrome.storage.local.get(["device","jobs"]);
+        if(!ReaderBatch.owned(batchPlan,live,READER_ORIGIN))return;
+        const j=now.find(j=>j.key===m.attempt&&j.batch===batchPlan.id&&j.device===device.id);
         // The capture host owns a more precise terminal fact; this notification is also possible
         // before its ticket opens. Never erase its measurements or overwrite a sealed package.
         if(j&&!j.iid&&!j.packageReady&&["source-starting","reading"].includes(j.phase)){
@@ -137,7 +139,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       if(!await liveBatch(c))throw Error("source-changed");
       await current();
       const ticket=crypto.randomUUID(),t={tab:c.tab,path:c.path,scope:c.scope,nonce:c.nonce,batch:plan.id,sourceId:item.id,
-        device:device.id,user:device.user,project:item.project,existing:item.existing,textOnly:!plan.attachments,sourceKey:key,
+        device:device.id,user:device.user,origin:READER_ORIGIN,project:item.project,existing:item.existing,textOnly:!plan.attachments,sourceKey:key,
         ...(item.replacementOf?{replacementOf:item.replacementOf,expected:jobs.find(j=>j.key===item.replacementOf)?.intent}:{}),
         mode:"save",attempt:item.key,expires:Date.now()+30000};
       if(t.replacementOf&&(!t.expected||t.expected.scope!==t.scope||t.expected.user!==t.user))throw Error("source-changed");

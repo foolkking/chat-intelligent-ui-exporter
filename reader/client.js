@@ -4,17 +4,26 @@ globalThis.ReaderClient=(()=>{
   const scopedKeys=["device","destination","jobs","exportJob","seenWarnings","sourceLookupDevice","sourceChecks","batchPlan","batchBacklog","batchMappings","importTargets"];
   const trust=Promise.all([storage,chrome.storage.session].map(s=>s.setAccessLevel({accessLevel:"TRUSTED_CONTEXTS"})))
     .then(()=>navigator.locks.request("reader-device",async()=>{
-      const {device}=await storage.get("device");
+      const {device,readerInstanceOrigin}=await storage.get(["device","readerInstanceOrigin"]);
       // All private builds share an extension ID. Updating one to point at
       // another instance must neither display its old ledger nor send a grant.
-      if(device && device.origin!==READER_ORIGIN){
-        await storage.remove(scopedKeys);await chrome.storage.session.clear();
-      }else if(!device){
-        await storage.remove(scopedKeys);
-        const {pairing}=await chrome.storage.session.get("pairing");
-        if(pairing&&pairing.origin!==READER_ORIGIN)await chrome.storage.session.remove("pairing");
+      const changed=(device&&device.origin!==READER_ORIGIN)||(readerInstanceOrigin!==undefined&&readerInstanceOrigin!==READER_ORIGIN);
+      if(changed||readerInstanceOrigin===undefined){
+        // Legacy profiles can still hold unbound frame grants, tickets and catalogues.
+        // Keep only explicitly attributable credentials on a same-site upgrade.
+        const session=chrome.storage.session,{access,pairing}=changed?{}:await session.get(["access","pairing"]);
+        await session.clear();
+        if(device&&access?.origin===READER_ORIGIN&&access.device===device.id&&access.until>Date.now())await session.set({access});
+        if(pairing?.origin===READER_ORIGIN&&pairing.until>Date.now())await session.set({pairing});
       }
+      if(changed||!device)await storage.remove(scopedKeys);
+      if(readerInstanceOrigin!==READER_ORIGIN)await storage.set({readerInstanceOrigin:READER_ORIGIN});
     }));
+  async function boundDevice(){
+    const {device,readerInstanceOrigin}=await storage.get(["device","readerInstanceOrigin"]);
+    if(readerInstanceOrigin!==READER_ORIGIN||device&&device.origin!==READER_ORIGIN)throw Error("Reader instance changed.");
+    return device;
+  }
   const enc=new TextEncoder(), b64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   const random=()=>b64(crypto.getRandomValues(new Uint8Array(32)));
   async function call(url, opts={}){
@@ -30,7 +39,7 @@ globalThis.ReaderClient=(()=>{
   async function connect(){
     await trust;
     return navigator.locks.request("reader-device",async()=>{
-      if((await storage.get("device")).device)throw Error("Disconnect the current account first.");
+      if(await boundDevice())throw Error("Disconnect the current account first.");
       const verifier=random(),state=random(), challenge=b64(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(verifier))));
       const client=chrome.runtime.id, redirect=chrome.identity.getRedirectURL("reader");
       const result=await chrome.identity.launchWebAuthFlow({interactive:true,url:`${READER_ORIGIN}/extension/connect/${client}/${challenge}/${state}`});
@@ -44,9 +53,9 @@ globalThis.ReaderClient=(()=>{
     await trust;
     return navigator.locks.request("reader-device",async()=>{
       const session=chrome.storage.session, client=chrome.runtime.id;
+      const device=await boundDevice();
       let p=(await session.get("pairing")).pairing;
       if(p&&(p.origin!==READER_ORIGIN||Date.now()>=p.until)){await session.remove("pairing");p=null;}
-      const {device}=await storage.get("device");
       if(device&&action!=="reconnect"&&!p)return {connected:true};
       if((action==="start"||action==="reconnect")&&!p){
         const label=/Edg\//.test(navigator.userAgent)?"Edge":/Chrome\//.test(navigator.userAgent)?"Chrome":"Chromium";
@@ -74,7 +83,7 @@ globalThis.ReaderClient=(()=>{
     });
   }
   async function lockedAccess(deviceId,rejected){
-      const {device}=await storage.get("device");if(device?.origin!==READER_ORIGIN||device.id!==deviceId)throw Error("Reconnect this Reader account.");
+      const device=await boundDevice();if(!device||device.id!==deviceId)throw Error("Reconnect this Reader account.");
       const {access}=await chrome.storage.session.get("access");
       if(access?.origin===READER_ORIGIN&&access.device===device.id&&access.until>Date.now()&&access.token!==rejected)return access.token;
       const body=await (await call("token",json("POST",{client:chrome.runtime.id,refresh:device.refresh}))).json();
@@ -95,12 +104,13 @@ globalThis.ReaderClient=(()=>{
   async function disconnect(){
     await trust;
     return navigator.locks.request("reader-device",async()=>{
-      const {device}=await storage.get("device");
+      const device=await boundDevice();
       if(device?.origin===READER_ORIGIN){try{await call("device",{method:"DELETE",headers:{Authorization:"Bearer "+await lockedAccess(device.id)}});}catch(e){if(![401,403,404].includes(e.status))throw e;}}
       await storage.remove(scopedKeys);await chrome.storage.session.clear();
     });
   }
   async function confirmProject(device,name){
+    await trust;if(!sameOwner(await boundDevice(),device))throw Error("owner-changed");
     const state=crypto.randomUUID(),url=new URL("/extension/import-project",READER_ORIGIN);
     url.hash=new URLSearchParams({state,owner:device.user,device:device.id,name}).toString();
     const response=await chrome.identity.launchWebAuthFlow({interactive:true,url:url.href});
@@ -108,10 +118,11 @@ globalThis.ReaderClient=(()=>{
     if(callback.origin+callback.pathname!==chrome.identity.getRedirectURL("reader-project")||
       params.get("state")!==state||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(params.get("project")||""))
       throw Error("Project confirmation was not received.");
+    if(!sameOwner(await boundDevice(),device))throw Error("owner-changed");
     return params.get("project");
   }
   async function authorizeProjects(device){
-    await trust;
+    await trust;if(!sameOwner(await boundDevice(),device))throw Error("owner-changed");
     const state=crypto.randomUUID(),path=`/extension/project-access/${encodeURIComponent(device.id)}/${encodeURIComponent(device.user)}/${state}`;
     const response=await chrome.identity.launchWebAuthFlow({interactive:true,url:new URL(path,READER_ORIGIN).href});
     const callback=new URL(response),params=new URLSearchParams(callback.hash.slice(1));
@@ -148,5 +159,5 @@ globalThis.ReaderClient=(()=>{
       await storage.set({sourceChecks:{id:device.id,user:device.user,origin:device.origin,keys:[...all]}});
     });
   }
-  return {connect,pair,disconnect,request,json,trust,access,confirmProject,authorizeProjects,rememberSources,rememberedSource};
+  return {connect,pair,disconnect,request,json,trust,boundDevice,access,confirmProject,authorizeProjects,rememberSources,rememberedSource};
 })();

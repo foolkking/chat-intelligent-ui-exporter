@@ -253,11 +253,11 @@ test("wake supports both granted frames and native/top center but never a source
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../reader/background.js"),"utf8"),f.c);
   const library=await f.grant("library"),imported=await f.grant();
   for(const sender of [library.sender,imported.sender,{id,url:base+"center.html"},{id,frameId:0,url:base+"center.html?tab=1"}]){
-    f.calls.length=0;assert.deepEqual(json(await f.send({kind:"wake"},sender)),{ok:true});assert.ok(f.calls.includes("host-context"));
+    f.calls.length=0;assert.deepEqual(json(await f.send({kind:"wake",origin:f.c.READER_ORIGIN},sender)),{ok:true});assert.ok(f.calls.includes("host-context"));
   }
   for(const sender of [f.top,{...imported.sender,documentId:"unknown"},{id,frameId:2,tab:{id:1},url:base+"center.html"},{id:"foreign",url:base+"center.html"}]){
-    f.calls.length=0;assert.deepEqual(json(await f.send({kind:"wake"},sender)),{});assert.equal(f.calls.includes("host-context"),false);
+    f.calls.length=0;assert.deepEqual(json(await f.send({kind:"wake",origin:f.c.READER_ORIGIN},sender)),{});assert.equal(f.calls.includes("host-context"),false);
   }
   f.pages.get(1).doc="replacement";f.calls.length=0;
-  assert.deepEqual(json(await f.send({kind:"wake"},imported.sender)),{});assert.equal(f.calls.includes("host-context"),false);
+  assert.deepEqual(json(await f.send({kind:"wake",origin:f.c.READER_ORIGIN},imported.sender)),{});assert.equal(f.calls.includes("host-context"),false);
 });

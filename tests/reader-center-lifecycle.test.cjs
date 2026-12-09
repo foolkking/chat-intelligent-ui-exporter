@@ -846,19 +846,22 @@ test("a background rename out of a compact project search keeps the active accor
 test("a missing name has a scoped, reversible alias; the alias is not a destination or a server rename",async()=>{
   const f=await fixture({plan:null,rows:[{id:"a",title:"A",group:"project:p"},{id:"b",title:"B",group:"unclassified"},{id:"c",title:"C",group:"unknown"}]});
   try{
+    f.state["reader-project-alias:archive:same-source"]={"project:p":"Unbound legacy name"};
+    f.state["reader-project-alias:https://other.example.test:archive:same-source"]={"project:p":"Other instance name"};
     await f.choose([0]);const d=f.w.document;await showSelection(d);
     const button=groupButton(d,"project:p"),alias=button.parentElement.querySelector(".edit-alias"),dialog=d.querySelector("#project-alias");
+    assert.doesNotMatch(button.textContent,/Unbound legacy name|Other instance name/);
     dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
     alias.click();const field=d.querySelector("#alias-name");field.value="g-p-internal";d.querySelector("#alias-form").dispatchEvent(new f.w.Event("submit",{cancelable:true}));
     assert.equal(field.validity.customError,true);d.querySelector("#alias-cancel").click();alias.click();
     assert.equal(field.validity.customError,false);field.value="Reading notes";d.querySelector("#alias-form").dispatchEvent(new f.w.Event("submit",{cancelable:true}));
     await until(()=>button.textContent.includes("Reading notes"));assert.equal(d.querySelector("#source-rows input").checked,true);
-    assert.equal(f.state["reader-project-alias:archive:same-source"]["project:p"],"Reading notes");
+    assert.equal(f.state["reader-project-alias:"+device.origin+":archive:same-source"]["project:p"],"Reading notes");
     assert.notEqual(groupButton(d,"unclassified").querySelector(".project-name").textContent,groupButton(d,"unknown").querySelector(".project-name").textContent);
     await mappingsVisible(d);assert.equal(d.querySelector(".mapping-row label").textContent,"Reading notes");
     assert.equal(d.querySelector(".mapping-row select").value,"unset");assert.equal(f.state.batchPlan,null);
     await showSelection(d);alias.click();field.value="";d.querySelector("#alias-form").dispatchEvent(new f.w.Event("submit",{cancelable:true}));
-    await until(()=>!button.textContent.includes("Reading notes"));assert.equal(f.state["reader-project-alias:archive:same-source"]["project:p"],undefined);
+    await until(()=>!button.textContent.includes("Reading notes"));assert.equal(f.state["reader-project-alias:"+device.origin+":archive:same-source"]["project:p"],undefined);
   }finally{f.close();}
 });
 test("compact projects collapse separately from selection; expanding to a wide project list retains the exact conversation pane and choice",async()=>{

@@ -1,9 +1,10 @@
 /* global ReaderArchive, READER_ORIGIN */
-const rpc=async(op,fields={})=>{const r=await chrome.runtime.sendMessage({kind:"host-rpc",op,...fields});if(r?.error)throw Object.assign(Error(r.error),{status:r.status,code:r.code});return r?.value};
+const rpc=async(op,fields={})=>{const r=await chrome.runtime.sendMessage({kind:"host-rpc",op,...fields,origin:READER_ORIGIN});if(r?.error)throw Object.assign(Error(r.error),{status:r.status,code:r.code});return r?.value};
 const typed=(method,payload)=>({method,headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
 const uuid=s=>typeof s==="string"&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s);
 async function api(device,path,opts={},refreshed=false){
   const token=await rpc("access",{device});
+  if(typeof token!=="string"||!token)throw Error("Reader authorization unavailable.");
   let r;
   try{r=await fetch(READER_ORIGIN+"/api/extension/v1/"+path,{...opts,...(!opts.method?{signal:globalThis.AbortSignal?.timeout(10000)}:{}),credentials:"omit",redirect:"error",cache:"no-store",
     headers:{...opts.headers,Authorization:"Bearer "+token}});}
@@ -587,6 +588,9 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
     forgetDetachedDevice().catch(()=>{});return;
   }
   if(m.kind==="tick"&&s.id===chrome.runtime.id&&!s.tab){tick().catch(()=>{});return;}
+  if(["reader-observe","reader-resume","panel-host"].includes(m.kind)&&m.origin!==READER_ORIGIN){
+    reply({error:"Reader instance changed."});return;
+  }
   if(m.kind==="reader-observe"&&s.id===chrome.runtime.id&&!s.tab&&(!s.url||s.url===chrome.runtime.getURL("background.js"))){
     (async()=>{const jobs=await rpc("jobs");for(const j of jobs)
       if(j.device===m.device&&(m.key?j.key===m.key:ReaderProgress.watchReceipt(j)||j.packageReady&&!j.active))await observeJob(j,m.force===true);
@@ -664,7 +668,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
         const file=await f.getFile(),magic=new Uint8Array(await file.slice(0,4).arrayBuffer());
         if(magic.join(",")!=="80,75,3,4")throw Error("ZIP unavailable.");
         const url=URL.createObjectURL(file);
-        try{const id=await rpc("download",{url,filename,skill:m.op==="skill"});downloads.set(id,{key,url});}
+        try{const id=await rpc("download",{device,url,filename,skill:m.op==="skill"});downloads.set(id,{key,url});}
         catch(e){URL.revokeObjectURL(url);throw e;}
       }catch(e){await erase(key);throw e;}
     }else throw Error("Unknown operation");

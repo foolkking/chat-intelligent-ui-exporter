@@ -1,5 +1,7 @@
 # Chat Reader 浏览器客户端
 
+**0.3.24 分发候选：** [正式标签、公开校验与草稿恢复](../docs/reader-release.md)；[实例包安装与手动更新](#打包安装与更新)。实现合同不代表已发布或浏览器已更新。
+
 ## 0.3.22 工作区切换（2026-12-08）
 
 导航与资料库来回切换保留已有内容，部分/空目录不再每次自动重读。
@@ -197,19 +199,24 @@ AppBlock 不执行来源脚本。完整边界、改前复现和验收见
 node scripts/package-reader.cjs https://reader.example.test E:\chat-reader-temp\reader-private-build --zip
 ```
 
-分发时提供绑定实际实例的 `chat-reader-0.3.7.zip` 和 **这个安装包**的 SHA-256，而不是示例域名包。用户无需编译：核对可信交付摘要，解压到长期保留的目录，在 Chrome／Edge 扩展管理开启开发者模式，加载直接含 `manifest.json` 的目录。
+用户从自己 Reader 的 `/extension/devices#install` 取得**绑定本实例**的包及它的 SHA-256。不要把 GitHub 中性的参考 ZIP 当成自己的安装包。核对可信摘要，解压到长期保留的目录，在 Chrome／Edge 扩展管理开启开发者模式，加载直接含 `manifest.json` 的目录。
 
 稳定内测 ID 仍为 `gihbiofiiflkckcmomddkkjkoifkddfi`，绿色 cr 图标不会改变 ID。更新已有解压安装时，先完成或暂停来源读取，用已核验的新包替换原安装目录的程序文件，再在扩展管理点「重新加载」并刷新 ChatGPT 标签。不要删除扩展的存储或先卸载以清空授权、恢复包和计划；未受理的来源读取关闭后需要重新读取。解压安装不具有商店自动升级机制。
 
-**公开 Fork 的交付：** 不设置、上传或公布私人 Reader 地址。成功的推送 CI 用固定示例地址构建两次，只上传该参考 ZIP 的校验文件，制品名 `reader-reference-<SHA>-<运行 ID>-<尝试>`。运维从**同一仓库、同一提交、同一成功运行及尝试**取这个文件并校验下载的 Actions 制品，然后在对应检出的代码中绑定实际 HTTPS 地址打包：
+配对后打开插件设置，插件才向绑定 Reader 的设备接口 `GET /api/extension/v1/distribution` 查询版本，不直接连接 GitHub。仅当按数字分段比较高于已加载 manifest 版本时，显示一个附版本的本实例安装页链接。旧站 404、离线、版本相同或无法识别均不影响设置，不显示“已是最新”等常驻说明。此链接不安装、不自动重载扩展。
+
+**运维：** 从[精确标签的正式 Release](../docs/reader-release.md)核验中性 ZIP、原单行摘要和同次完整测试证明，再以受信任的实际 HTTPS origin 分发实例包。若从对应提交在本机构建：
 
 ```powershell
-# READER_DISTRIBUTION_ORIGIN 预先从可信部署配置设置；路径为本次新目录和已取得的精确 CI 参考校验文件。
+# $T 为本次新目录，$R 存放已核验的正式中性资产；不要提交或公开真实部署配置。
+$v = '0.3.24'
 node scripts/package-reader.cjs $env:READER_DISTRIBUTION_ORIGIN "$T\extension" --zip
-node scripts/verify-reader-distribution.cjs "$T\chat-reader-0.3.6.zip" "$R\chat-reader-0.3.6.zip.sha256"
+node scripts/verify-reader-distribution.cjs "$T\chat-reader-$v.zip" "$R\chat-reader-$v.zip.sha256"
 ```
 
 核验器检查实际 ZIP 是打包器生成的规范字节、配置、主机权限与 CSP 均绑定该实例，再只把这三处绑定还原到示例地址，要求还原后的**整个 ZIP**与 CI 摘要相同。可执行代码、权限、图标或许可文件不符均拒绝。不要用安装包旁自生成的摘要代替 CI 的参考摘要；两个不同地址的 ZIP 摘要本来就不同。只有明确配置 `READER_PUBLIC_ORIGIN` 的**私有仓库**才另在 Actions 中生成实例包。`--test-only` 仅作本地实验，不用于向用户交付。
+
+同一浏览器配置里的固定扩展 ID 一次绑定一个实例。**换实例前先在旧站完成需要保留的任务**；切换后不会迁移或重放旧授权、任务、目的地或短码，也不会替你撤销旧站服务器上的设备。新站须重新配对。来源项目的本地别名按实例分开；没有可核验实例归属的旧别名不自动套用。若需同时连接两个实例，请使用不同的浏览器配置。
 
 实例须在 API **与 worker** 登记 `READER_EXTENSION_IDS`，只装可信构建；公开 ID 不是安装包签名。不需要 `<all_urls>`、Cookie 或浏览历史权限，不上传 ChatGPT 登录凭据。
 

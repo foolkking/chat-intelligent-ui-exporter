@@ -1,0 +1,511 @@
+{
+  "base_commit": "333db0e7a7d20765b1001eb4bea98e8f93f7de90",
+  "branch": "codex/plugin-distribution-1209",
+  "uncommitted_candidate": true,
+  "qualification_start": "2026-12-09T16:46:14.289658+08:00",
+  "qualification_end": "2026-12-09T16:47:23.541105+08:00",
+  "qualification_directory": "acceptance-0.3.24-20261209-164614",
+  "neutral_asset": {
+    "name": "chat-reader-0.3.24.zip",
+    "sha256": "991f953092794ea119973a59754853917a3f8ed5408e8d99ed88f87bd6367b4f",
+    "bytes": 393510,
+    "files": 70
+  },
+  "extension_id": "gihbiofiiflkckcmomddkkjkoifkddfi",
+  "node_contract": {
+    "tests": 716,
+    "passed": 653,
+    "skipped_existing_private_samples": 63,
+    "failed": 0
+  },
+  "node_version": "v24.22.3",
+  "python_version": "3.11.7",
+  "source_sha256": {
+    ".github/workflows/reader-contract.yml": "6b5060f5f8387d165a41f1f11522b64984b8252bf55c35630a486228f05143b4",
+    "reader/background.js": "d223d1a47722658e0d2a84dc167494bfc99216e3b4885a3990b433ae05f0beda",
+    "reader/batch-worker.js": "0137a516daa07b309a80ddc74061a53b7610b687ed0a933a4e47774f661ddce6",
+    "reader/center.js": "d9945e7c58b97ac66d6b715138e2cec31aaeb1be4a9323efbb4ff84a80124a76",
+    "reader/client.js": "2728919416aef17957fb6f2a9342d8e0d4362006ee89e53e34c01952b3d5ff3f",
+    "reader/host.js": "bfa65beb9631f144f261b5cf20a215f75c0db41017698d4123c3f1cc1ab14a5b",
+    "reader/panel.css": "3c90994bd302f79cbd08f8273a41c50230ffc6f3210f16a106c898a33cec883f",
+    "reader/panel.html": "42e7a8a05f08037bc308f30c4603e4829d9606d518dec591924596573e0b205e",
+    "reader/panel.js": "79b86958ae3aeb3c3910ca6f877d65aa0c6cf6fbf42df8be90ab2e2e1a26f4a9",
+    "reader/source-actions.js": "211c5bdb9bf0aeffc08374a46e27b5bca27fd7b267f5cbe472cbe22a5b089b4d",
+    "scripts/package-reader.cjs": "9ff66865bddc2fe54b3f10f8c4da1cd4602febdaafcbfe3dc9b6b88ef7337594",
+    "scripts/reader-instance-check.cjs": "eb7c211995275a1616427274c33164cb2a44414178f20f8cf2f19ed57d504dd7",
+    "scripts/verify-reader-distribution.cjs": "bc433e736f97d571235ed5327b1058f432be0ff3ad8f58ebbc95d66e07a270ea",
+    "tests/reader-batch-ticket.test.cjs": "a090c7d03a48be261cc45ab4d886f59f00fb1141e5a3d9024ffd5bdea966ab93",
+    "tests/reader-center-lifecycle.test.cjs": "70f9a69818196ff22394c585ac63495a3e3860f2f99d646d72e5243c06d17bcd",
+    "tests/reader-contract.test.cjs": "82e8cc21db199c7fcfd29f994368037c76807d153270bb028e807aa09844a0a6",
+    "tests/reader-distribution.test.cjs": "95a8c60d34ef90252add5b2e49e41d8642c551834d6a1e5914bb983897bc565f",
+    "tests/reader-grant-recovery.test.cjs": "167235f9aad7562209fb2768281a87b8bddce4f34b65ea002569ab3fab8905bb",
+    "tests/reader-host-progress.test.cjs": "0c1d41e4823cf158e5836a53b35c35315433db12e1e7e47456c425c9b2cc7662",
+    "tests/reader-host-surface-acl.test.cjs": "35ad20447bc5d4cabb53fa10a5a583213b98c2961df79000f008bdef6d152ba9",
+    "tests/reader-host.test.cjs": "dc5ea0218364f5ebf0026ffed5dce545ddf502a90733046b87c0135f3c4b9145",
+    "tests/reader-multitab.test.cjs": "f82d79f27e062d91499e7f92b4587c25917a3847099bc8c4cc30752156084591",
+    "tests/reader-panel-labels.test.cjs": "eab76e79230725f9cb44637f26adb3020f408291bda7dd58a86ca5204b4ffb5e",
+    "tests/reader-project-callback.test.cjs": "f9e2b37cf9fd6b11895f61fc262c706fe115a658ad9aa4aac87a4674e2675f72",
+    "tests/reader-surface-package.test.cjs": "72fe9dd28a43b63577025c4a4cdfd17cd2fe7b6ffc2f8a9d40ddd1bc298e3053",
+    "tests/reader-surface-views.test.cjs": "d53889985394b54fbf76284a98ee2e1370e1976f067ca1f24482f9f6f1e03917",
+    "tests/reader_release_test.py": "971f06781c0e1f047e538bbef5370e05c428123c8686ec8b37a5f18923b63609"
+  },
+  "gates": [
+    {
+      "name": "node",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:46:14.290661+08:00",
+      "end": "2026-12-09T16:46:42.998066+08:00",
+      "command": [
+        "node",
+        "<npm-cli.js>",
+        "test"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/node.log",
+      "log_sha256": "4002650f9b51b720e2e8213c2f45a8187db15373622080aeab788d45ccf3cdb1"
+    },
+    {
+      "name": "promotion",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:46:42.998576+08:00",
+      "end": "2026-12-09T16:46:43.333836+08:00",
+      "command": [
+        "python",
+        "tests/reader_release_test.py",
+        "-v"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/promotion.log",
+      "log_sha256": "ce19c666b76f8b9a67d4c9e711b54b676a3da321f4ecfb04c3683f9a0a18cb56"
+    },
+    {
+      "name": "navigation",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:46:43.333836+08:00",
+      "end": "2026-12-09T16:46:49.313353+08:00",
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=30000",
+        "--test-reporter=tap",
+        "tests/reader-navigation-jump.test.cjs"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/navigation.log",
+      "log_sha256": "7ca55efdfabb9af10dd80d8d2bd897b6bb98701e4e8e3ec54b61ef4856f6fd39"
+    },
+    {
+      "name": "nav-verify",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:46:49.314336+08:00",
+      "end": "2026-12-09T16:46:49.373342+08:00",
+      "command": [
+        "node",
+        "scripts/verify-reader-navigation-tests.cjs",
+        "$T/acceptance-0.3.24-20261209-164614\\navigation.log"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/nav-verify.log",
+      "log_sha256": "7083c50bb11280a21a4fcd2e966e8548dd69bb7254b43629f10d6c47f992f79b"
+    },
+    {
+      "name": "offscreen",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:46:49.374370+08:00",
+      "end": "2026-12-09T16:46:53.213207+08:00",
+      "command": [
+        "node",
+        "scripts/reader-offscreen-cards-check.cjs"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/offscreen.log",
+      "log_sha256": "e0e4d3037179b9a8f7fca006c8011191133ba600a723ce2401306bddbe52cbcf"
+    },
+    {
+      "name": "multitab",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:46:53.213207+08:00",
+      "end": "2026-12-09T16:47:00.194814+08:00",
+      "command": [
+        "node",
+        "scripts/reader-multitab-check.cjs"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/multitab.log",
+      "log_sha256": "12099c54aa4ff785348aaa55d5f0461d0c375a6f33cb11ddadeac1051ea87c4f"
+    },
+    {
+      "name": "multitab-native",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:47:00.195294+08:00",
+      "end": "2026-12-09T16:47:16.945966+08:00",
+      "command": [
+        "node",
+        "scripts/reader-multitab-check.cjs",
+        "--native"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/multitab-native.log",
+      "log_sha256": "c54d6b3108873e082825fb7bbf408c59e3a583361105635ee68ffe0d373fda65"
+    },
+    {
+      "name": "two-instances-edge",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:47:16.946968+08:00",
+      "end": "2026-12-09T16:47:19.755475+08:00",
+      "command": [
+        "node",
+        "scripts/reader-instance-check.cjs"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/two-instances-edge.log",
+      "log_sha256": "09fbaa7bba45da1fe8aae72cd8e416afec3812b7efd795dad15b310c8db80438"
+    },
+    {
+      "name": "two-instances-chrome",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:47:19.756488+08:00",
+      "end": "2026-12-09T16:47:22.304755+08:00",
+      "command": [
+        "node",
+        "scripts/reader-instance-check.cjs"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/two-instances-chrome.log",
+      "log_sha256": "2cf9792138c3f3b612f08f9648e7de137e002ce5c4d92d42d069fa1f476a1da7"
+    },
+    {
+      "name": "neutral",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:47:22.325736+08:00",
+      "end": "2026-12-09T16:47:23.242126+08:00",
+      "command": [
+        "<Git Bash>",
+        "-e",
+        "-o",
+        "pipefail",
+        "$T/acceptance-0.3.24-20261209-164614/neutral.sh"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/neutral.log",
+      "log_sha256": "2493aef706f52c7604316175b30b2f4444a6b5971c5bfbf92358d588af952546"
+    },
+    {
+      "name": "release_tag",
+      "exit": 0,
+      "expected": 0,
+      "start": "2026-12-09T16:47:23.243127+08:00",
+      "end": "2026-12-09T16:47:23.416183+08:00",
+      "command": [
+        "<Git Bash>",
+        "-e",
+        "-o",
+        "pipefail",
+        "$T/acceptance-0.3.24-20261209-164614/release_tag.sh"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/release_tag.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "reject-mistag",
+      "exit": 1,
+      "expected": 1,
+      "start": "2026-12-09T16:47:23.417201+08:00",
+      "end": "2026-12-09T16:47:23.541105+08:00",
+      "command": [
+        "<Git Bash>",
+        "-e",
+        "-o",
+        "pipefail",
+        "$T/acceptance-0.3.24-20261209-164614/release_tag.sh"
+      ],
+      "log": "acceptance-0.3.24-20261209-164614/reject-mistag.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "browser_receipts": {
+    "offscreen": {
+      "at": "2026-12-09T08:46:49.425Z",
+      "checks": [
+        {
+          "name": "normal sandbox iframe isolation is enabled, not bypassed",
+          "pass": true
+        },
+        {
+          "name": "real offscreen capture creates a PNG with normal isolation",
+          "pass": true
+        },
+        {
+          "name": "searchable text and numeric rendering stages survive",
+          "pass": true
+        },
+        {
+          "name": "both rendering frames are released",
+          "pass": true
+        },
+        {
+          "name": "single: uploaded archive retains the raster bytes and message ownership",
+          "pass": true
+        },
+        {
+          "name": "append: uploaded archive retains the raster bytes and message ownership",
+          "pass": true
+        },
+        {
+          "name": "batch: uploaded archive retains the raster bytes and message ownership",
+          "pass": true
+        },
+        {
+          "name": "text-only: uploaded archive retains the raster bytes and message ownership",
+          "pass": true
+        },
+        {
+          "name": "all twelve card segments complete without lost frames or assets",
+          "pass": true
+        },
+        {
+          "name": "script-free AppBlock also works offscreen",
+          "pass": true
+        },
+        {
+          "name": "static AppBlock preserves body classes, selectors and background",
+          "pass": true
+        },
+        {
+          "name": "static layout has no script/network privilege and reports stripped content",
+          "pass": true
+        },
+        {
+          "name": "cancellation remains bounded and releases all frames",
+          "pass": true
+        }
+      ],
+      "errors": [],
+      "hostDebugger": false,
+      "boundary": "Synthetic unpacked extension and real offscreen raster/OPFS; local upload-wire test receipts, not personal ChatGPT acceptance or production committed",
+      "browser": "Chrome/158.0.8127.37",
+      "featureArgs": [
+        "--disable-features=Translate,AcceptCHFrame,MediaRouter,OptimizationHints,WebUIReloadButton,WebUIOmniboxPopup,WebUIOmniboxAimPopup",
+        "--enable-features=PdfOopif,IsolateSandboxedIframes"
+      ],
+      "raster": {
+        "bytes": 19582,
+        "ms": 506.8000000715256
+      },
+      "uploads": [
+        {
+          "mode": "single",
+          "images": 1,
+          "bytes": 21113,
+          "phase": "received"
+        },
+        {
+          "mode": "append",
+          "images": 1,
+          "bytes": 21114,
+          "phase": "append-ready"
+        },
+        {
+          "mode": "batch",
+          "images": 1,
+          "bytes": 21113,
+          "phase": "received"
+        },
+        {
+          "mode": "text-only",
+          "images": 0,
+          "bytes": 1062,
+          "phase": "received"
+        }
+      ]
+    },
+    "multitab": {
+      "at": "2026-12-09T08:46:53.284Z",
+      "baseline": false,
+      "checks": [
+        "A is hidden and B is visible in one window",
+        "B reaches the upload independently",
+        "only one transfer starts while B holds the slot",
+        "each source has exactly one commit and its own verified package and receipt"
+      ],
+      "errors": [],
+      "boundary": "Unpacked extension, two browser tabs and real local ZIP uploads. Synthetic source and Reader receipts.",
+      "native": false,
+      "browser": "Edg/158.0.4370.61",
+      "tabState": [
+        {
+          "window": 1805352326,
+          "active": false,
+          "path": "/c/synthetic-A"
+        },
+        {
+          "window": 1805352326,
+          "active": true,
+          "path": "/c/synthetic-B"
+        }
+      ],
+      "visibility": [
+        "hidden",
+        "visible"
+      ],
+      "receipts": [
+        {
+          "source": "synthetic-B",
+          "bytes": 1009,
+          "chunksVerified": true,
+          "commitPosts": 1
+        },
+        {
+          "source": "synthetic-A",
+          "bytes": 1009,
+          "chunksVerified": true,
+          "commitPosts": 1
+        }
+      ],
+      "maxSimultaneousUploads": 1
+    },
+    "multitab-native": {
+      "at": "2026-12-09T08:47:00.254Z",
+      "baseline": false,
+      "checks": [
+        "A is hidden and B is visible in one window",
+        "B reaches the upload independently",
+        "the missing native widget does not block the other source",
+        "each source has exactly one commit and its own verified package and receipt"
+      ],
+      "errors": [],
+      "boundary": "Unpacked extension, two browser tabs and real local ZIP uploads. Synthetic source and Reader receipts.",
+      "native": true,
+      "browser": "Edg/158.0.4370.61",
+      "tabState": [
+        {
+          "window": 1088905935,
+          "active": false,
+          "path": "/c/synthetic-A"
+        },
+        {
+          "window": 1088905935,
+          "active": true,
+          "path": "/c/synthetic-B"
+        }
+      ],
+      "visibility": [
+        "hidden",
+        "visible"
+      ],
+      "receipts": [
+        {
+          "source": "synthetic-B",
+          "bytes": 1009,
+          "chunksVerified": true,
+          "commitPosts": 1
+        },
+        {
+          "source": "synthetic-A",
+          "bytes": 9182,
+          "pngBytes": 7629,
+          "chunksVerified": true,
+          "commitPosts": 1
+        }
+      ],
+      "maxSimultaneousUploads": 1
+    },
+    "two-instances-edge": {
+      "at": "2026-12-09T08:47:17.002Z",
+      "checks": [
+        "fresh test profile explicitly enables Developer mode for manual reload",
+        "unpaired ordinary view omits host text but settings and authorization retain binding",
+        "first packaged client pairs and reads its own catalog",
+        "no update query on library startup true",
+        "newer version links only to the bound site's installer",
+        "rebinding clears old grants and tasks before first business request",
+        "rebinding and a rejected old request send nothing to either site",
+        "same IDs require new pairing at second Reader",
+        "no update query on library startup false",
+        "old Reader stays usable without an update link",
+        "no cross-site credentials, old task or background request"
+      ],
+      "packages": [
+        {
+          "site": "A",
+          "files": 70,
+          "sha256": "27d8ffc59148802e5f4a29f8538ab2e5bb1335a3f357e12620b44560e86b72ee"
+        },
+        {
+          "site": "B",
+          "files": 70,
+          "sha256": "3e174ccca3a8218fd0e3a78b7a619d85abf06b7584904e5ee81279015ee5f0e7"
+        }
+      ],
+      "boundary": "Manual test reload, synthetic profile and loopback APIs only.",
+      "browser": "Edg/158.0.4370.61",
+      "stage": "verify-rebind"
+    },
+    "two-instances-chrome": {
+      "at": "2026-12-09T08:47:19.810Z",
+      "checks": [
+        "fresh test profile explicitly enables Developer mode for manual reload",
+        "unpaired ordinary view omits host text but settings and authorization retain binding",
+        "first packaged client pairs and reads its own catalog",
+        "no update query on library startup true",
+        "newer version links only to the bound site's installer",
+        "rebinding clears old grants and tasks before first business request",
+        "rebinding and a rejected old request send nothing to either site",
+        "same IDs require new pairing at second Reader",
+        "no update query on library startup false",
+        "old Reader stays usable without an update link",
+        "no cross-site credentials, old task or background request"
+      ],
+      "packages": [
+        {
+          "site": "A",
+          "files": 70,
+          "sha256": "e767adfabf5d867e94de742029468f1f03f987090fa79544c4b7171c841a8327"
+        },
+        {
+          "site": "B",
+          "files": 70,
+          "sha256": "c1d8588bda2b496107c489e0f6bccec25a747b875b7895dff09ce32475473b0d"
+        }
+      ],
+      "boundary": "Manual test reload, synthetic profile and loopback APIs only.",
+      "browser": "Chrome/158.0.8127.37",
+      "stage": "verify-rebind"
+    }
+  },
+  "retained_prior_failures": [
+    {
+      "retained_log": "qualification-20261209-163534/node.log",
+      "sha256": "34a638608814c449fb529344d257736f75b41daf9ca7b6788c1054e689f8440d"
+    },
+    {
+      "retained_log": "qualification-20261209-163534/neutral.log",
+      "sha256": "9bfd523114802721c63ebb9317095508a904f454842f40c16ab99f502b3e5fb0"
+    },
+    {
+      "retained_log": "qualification-20261209-163534/two-instances-chrome.log",
+      "sha256": "59ac2864ef151112c7d1fb4445dddb594657f58ea7a234a6d2aadf90cd5e24b9"
+    },
+    {
+      "retained_log": "instance-chrome-diagnostic.log",
+      "sha256": "c101c54358186639671420b250d65c3210b106fd8eaa202a90d71db1b70ad65d"
+    },
+    {
+      "retained_log": "instance-chrome-disable-reason.log",
+      "sha256": "f165badaec7d2ddd273ad5b7b908f285df50bea7776f16b826066b56c0b7af79"
+    },
+    {
+      "retained_log": "npm-ci-offline.log",
+      "sha256": "6006a44cffd07eefbb29297ad6824ed6bcd6c66a26f582d91e98ca168fc8ef9f"
+    }
+  ],
+  "not_verified": [
+    "live GitHub tag Actions run/attempt",
+    "real GitHub release promotion",
+    "production or personal account acceptance",
+    "browser silent upgrade"
+  ],
+  "published": false,
+  "committed": false,
+  "reader_service_changed": false
+}

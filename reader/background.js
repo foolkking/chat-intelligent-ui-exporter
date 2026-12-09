@@ -8,7 +8,7 @@ async function host(){
 }
 async function observeReceipts(device,key,force=false){
   await host();
-  const result=await chrome.runtime.sendMessage({kind:"reader-observe",device,key,force});
+  const result=await chrome.runtime.sendMessage({kind:"reader-observe",origin:READER_ORIGIN,device,key,force});
   if(!result?.ok)throw Error("Receipt unavailable");
 }
 function source(sender){
@@ -37,7 +37,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   }
   if(s.url===chrome.runtime.getURL(HOST)&&m?.kind==="host-rpc"){
     (async()=>{
+      if(m.origin!==READER_ORIGIN)throw Error("Reader instance changed.");
       await ReaderClient.trust;
+      if(m.op==="access")return ReaderClient.access(m.device,m.rejected);
+      const bound=await ReaderClient.boundDevice();
       if(m.op==="ticket"){
         const k="ticket:"+m.ticket;
         const issued=(await chrome.storage.session.get(k))[k];
@@ -47,7 +50,8 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
           if(!t||t.sourceKey!==issued.sourceKey)throw Error("Capture expired.");
           await chrome.storage.session.remove(k);
           const snapshot=await chrome.storage.local.get(["device","batchPlan","batchBacklog"]),{device}=snapshot;
-          if(t.expires<Date.now()||t.tab!==m.tab||!m.doc||t.device!==device?.id)throw Error("Capture expired.");
+          if(t.expires<Date.now()||t.tab!==m.tab||!m.doc||device?.origin!==READER_ORIGIN||t.origin!==READER_ORIGIN||
+            t.device!==device.id||t.user!==device.user)throw Error("Capture expired.");
           if(t.batch){
             const plan=ReaderBatch.plans(snapshot).find(p=>p.id===t.batch);
             const item=plan?.items.find(i=>i.key===t.attempt);
@@ -73,18 +77,18 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
           return t;
         });
       }
-      if(m.op==="access")return ReaderClient.access(m.device,m.rejected);
-      if(m.op==="device")return (await chrome.storage.local.get("device")).device?.id||null;
-      if(m.op==="batch"){const {batchPlan,batchBacklog=[]}=await chrome.storage.local.get(["batchPlan","batchBacklog"]);
+      if(m.op==="device")return bound?.id||null;
+      if(m.op==="batch"){if(!bound)return null;const {batchPlan,batchBacklog=[]}=await chrome.storage.local.get(["batchPlan","batchBacklog"]);
         return {id:batchPlan?.id,retained:batchBacklog.map(p=>p.id)};}
       if(m.op==="source-current")return currentSource(m.tab,m.doc,m.path,false);
-      if(m.op==="jobs")return (await chrome.storage.local.get("jobs")).jobs||[];
+      if(m.op==="jobs")return bound?(await chrome.storage.local.get("jobs")).jobs||[]:[];
       if(m.op==="saveJobs")return navigator.locks.request("reader-device",async()=>{
-        const id=(await chrome.storage.local.get("device")).device?.id;
-        if(!id||m.device!==id)return false;
+        const {device}=await chrome.storage.local.get("device"),id=device?.id;
+        if(!id||m.device!==id||device.origin!==READER_ORIGIN)return false;
         await chrome.storage.local.set({jobs:m.jobs.filter(j=>j.device===id)});return true;
       });
       if(m.op==="download"){
+        if(!bound||m.device!==bound.id)throw Error("Reader account changed.");
         if(typeof m.url!=="string"||!m.url.startsWith("blob:"+chrome.runtime.getURL("")))throw Error("Invalid artifact");
         let name=String(m.filename||"conversation.context.zip").normalize("NFC")
           .replace(/[<>:"/\\|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,"-").replace(/^[. ]+|[. ]+$/g,"");
@@ -108,10 +112,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
       e.status===404?"unavailable":e.readerReason||"offline"}));return true;
   }
   if(m?.kind==="wake"||m?.kind==="observe-tasks"){
-    (async()=>{if(!privatePage(s,"panel.html")&&!await authorizedFrame(s)&&!await centerPage(s))return {};
+    (async()=>{if(m.origin!==READER_ORIGIN)return {};await ReaderClient.trust;if(!privatePage(s,"panel.html")&&!await authorizedFrame(s)&&!await centerPage(s))return {};
       if(m.kind==="observe-tasks"){
         const {jobs=[],device}=await chrome.storage.local.get(["jobs","device"]);
-        if(device){
+        if(device?.origin===READER_ORIGIN){
           const stopped=jobs.filter(j=>j.device===device.id&&(ReaderProgress.watchReceipt(j)||j.packageReady&&!j.active));
           if(Array.isArray(m.keys)){const keys=new Set(m.keys);for(const j of stopped)if(keys.has(j.key))await observeReceipts(device.id,j.key,true);}
           else if(stopped.length)await observeReceipts(device.id,undefined,true);
@@ -121,8 +125,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   }
 });
 async function wakePending(startup=false){
-  const {jobs=[],device}=await chrome.storage.local.get(["jobs","device"]);
-  if(!device)return;
+  await ReaderClient.trust;
+  const {jobs:ledger=[],device}=await chrome.storage.local.get(["jobs","device"]);
+  if(device?.origin!==READER_ORIGIN)return;
+  const jobs=ledger.filter(j=>j.device===device.id);
   if(startup&&jobs.some(ReaderProgress.watchReceipt))await observeReceipts(device.id,undefined,true);
   if(jobs.some(j=>j.active||ReaderProgress.watchReceipt(j)||j.phase==="other-transfer"||j.phase==="source-starting"||ReaderProgress.scheduledCheck(j)&&j.nextCheckAt<=Date.now())){
     await host();await chrome.runtime.sendMessage({kind:"tick"}).catch(()=>{});

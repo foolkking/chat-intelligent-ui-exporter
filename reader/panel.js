@@ -32,7 +32,7 @@ setText("source-lookup-copy","也自动查找其他对话的已存版本（向 R
 setText("choose","保存设置","Save preferences");setText("destination-needed","选择新对话的保存位置","Choose where new conversations are saved");
 $("settings-instance").textContent=new URL(READER_ORIGIN).host;
 setText("boot-retry","重新读取资料","Retry loading library");
-setText("more","加载更多","Load more");$("instance").textContent=READER_ORIGIN;
+setText("more","加载更多","Load more");
 $("q").placeholder=L("搜索对话标题或项目名…","Search titles or projects…");$("q").setAttribute("aria-label",$("q").placeholder);
 $("view").setAttribute("aria-label",L("对话视图","Conversation view"));$("filter").setAttribute("aria-label",L("项目筛选","Project filter"));
 $("jobs").setAttribute("aria-label",L("任务状态","Task status"));$("row-menu").setAttribute("aria-label",L("对话操作","Conversation actions"));
@@ -70,8 +70,8 @@ async function session(owner=device){
 }
 async function req(path,opts,owner=device){await session(owner);return ReaderClient.request(owner.id,path,opts);}
 const json=async(path,opts,owner=device)=>{const value=await (await req(path,opts,owner)).json();await session(owner);return value;};
-const cmd=async fields=>{const owner=device;await session(owner);const w=await chrome.runtime.sendMessage({kind:"wake"});if(!w?.ok)throw Error("Reader transfer unavailable");
-  await session(owner);const r=await chrome.runtime.sendMessage({kind:"panel-host",device:owner.id,...fields});if(!r?.ok)throw Error(r?.error||"Reader task unavailable");};
+const cmd=async fields=>{const owner=device;await session(owner);const w=await chrome.runtime.sendMessage({kind:"wake",origin:owner.origin});if(!w?.ok)throw Error("Reader transfer unavailable");
+  await session(owner);const r=await chrome.runtime.sendMessage({kind:"panel-host",origin:owner.origin,device:owner.id,...fields});if(!r?.ok)throw Error(r?.error||"Reader task unavailable");};
 function dateLabel(value){
   if(!value)return null;
   const d=new Date(/T/.test(value)&&!/(Z|[+-]\d\d:\d\d)$/i.test(value)?value+"Z":value);if(isNaN(+d))return null;
@@ -228,15 +228,41 @@ async function readPreferences(){const owner=device,n=++preferencesRun;if(!owner
   const valid=d?.device===owner.id&&[...$("target").options].some(o=>o.value===(d.project||""));
   preferences={project:valid?d.project||"":"",textOnly:valid&&!!d.textOnly,showName:valid&&!!d.showName,lookup:sourceLookupDevice===owner.id};restorePreferences();
 }
-function settings(b){settingsOwner=b;restorePreferences();void readPreferences().catch(showError);$("mapping-editor").hidden=true;$("mapping-settings").setAttribute("aria-expanded","false");if(!$("settings").open)$("settings").showModal();focus(!device?$("auth-action"):!$("dest").hidden&&!$("target").disabled?$("target"):$("history-link"));readOptions().catch(showError);}
+// Chrome compares up to four numeric components; missing trailing components are zero.
+function newerVersion(candidate,installed){
+  function parts(v){
+    if(typeof v!=="string"||!/^\d{1,5}(?:\.\d{1,5}){0,3}$/.test(v))return null;
+    const a=v.split(".");return a.every(s=>String(Number(s))===s&&Number(s)<=65535)?a.map(Number):null;
+  }
+  const a=parts(candidate),b=parts(installed);if(!a||!b)return false;
+  for(let i=0;i<4;i++)if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0);
+  return false;
+}
+let distributionRead=0;
+function hideDistribution(){
+  const link=$("distribution-update");link.hidden=true;link.removeAttribute("href");link.textContent="";
+  return ++distributionRead;
+}
+async function checkDistribution(){
+  const n=hideDistribution(),owner=device;if(owner?.origin!==READER_ORIGIN)return;
+  try{
+    const info=await json("distribution",undefined,owner);
+    if(n!==distributionRead||!$("settings").open||!surfaceActive||typeof info?.stale!=="boolean"||
+      !newerVersion(info.version,chrome.runtime.getManifest().version))return;
+    const link=$("distribution-update");
+    link.textContent=L("查看插件更新 "+info.version,"View extension update "+info.version);
+    link.href=READER_ORIGIN+"/extension/devices#install";link.hidden=false;
+  }catch{/* Optional on older or offline Readers. Never block settings or start an install. */}
+}
+function settings(b){settingsOwner=b;restorePreferences();void readPreferences().catch(showError);$("mapping-editor").hidden=true;$("mapping-settings").setAttribute("aria-expanded","false");if(!$("settings").open){$("settings").showModal();void checkDistribution();}focus(!device?$("auth-action"):!$("dest").hidden&&!$("target").disabled?$("target"):$("history-link"));readOptions().catch(showError);}
 $("settings-label").onclick=()=>settings($("settings-label"));$("destination-needed").onclick=()=>settings($("destination-needed"));
 function restoreDialogOwner(dialog,opener){
   // Native close may already have restored the opener. A queued `close` must
   // not move focus back from the user's next control, including another dialog.
   if(!dialog.open&&(document.activeElement===document.body||dialog.contains(document.activeElement)))focus(opener);
 }
-$("settings").onclose=()=>{restoreDialogOwner($("settings"),settingsOwner?.hidden?$("settings-label"):settingsOwner);if(refreshNeeded)queueRefresh();};
-const observeTasks=()=>chrome.runtime.sendMessage({kind:"observe-tasks"}).catch(()=>{});
+$("settings").onclose=()=>{if(!$("settings").open)hideDistribution();restoreDialogOwner($("settings"),settingsOwner?.hidden?$("settings-label"):settingsOwner);if(refreshNeeded)queueRefresh();};
+const observeTasks=()=>chrome.runtime.sendMessage({kind:"observe-tasks",origin:READER_ORIGIN}).catch(()=>{});
 function renderIdentity(){
   // Display names (even email-shaped ones) are not verified email addresses.
   const email=typeof device?.email==="string"?device.email.trim():"";
@@ -252,7 +278,7 @@ async function init(retry=false){
   const retryButton=$("boot-retry"),generation=++bootEpoch;
   try{
   await ReaderClient.trust;const stored=await storage.get("device");if(generation!==bootEpoch)return;
-  device=stored.device;const owner=device;
+  device=stored.device?.origin===READER_ORIGIN?stored.device:null;const owner=device;
   $("pair").hidden=!!device;$("settings-label").hidden=false;
   renderIdentity();$("auth-status").textContent="";
   $("auth-action").textContent=device?L("重新连接","Reconnect"):L("连接 Reader","Connect to Reader");
@@ -346,7 +372,7 @@ function schedule(){if(composing)return;clearTimeout(timer);epoch++;catalogContr
 $("q").oninput=schedule;$("search").onsubmit=e=>{e.preventDefault();if(!composing)load(true);};
 $("filter").onchange=$("view").onchange=()=>load(true);$("more").onclick=()=>run($("more"),()=>load(false));
 chrome.storage.onChanged.addListener((c,area)=>{if(area!=="local")return;if(c.device&&(c.device.newValue?.id!==device?.id||c.device.newValue?.user!==device?.user||c.device.newValue?.origin!==device?.origin)){catalogController?.abort();epoch++;projects=[];caps={};options=null;
-  preferences=null;preferencesRun++;surfaceGeneration++;
+  preferences=null;preferencesRun++;surfaceGeneration++;hideDistribution();
   $("ai-options").hidden=$("source-lookup-setting").hidden=true;$("ai-status").textContent="";$("mapping-editor").replaceChildren();$("jobs").replaceChildren();$("past").replaceChildren();void init().catch(showError);return;}
   if(c.device){device=c.device.newValue;renderIdentity();}
   if(c.jobs||c.exportJob||c.seenWarnings)renderJobs().catch(showError);

@@ -70,8 +70,8 @@ async function environment({accepted=false,initialPatch={},beforeRequest,onLock}
   });
   return {env,calls,requests,events,directories,...state,jobs:()=>jobs,
     tick:()=>vm.runInContext("tick()",env),
-    resume:()=>send({kind:"panel-host",device,op:"check",key}),
-    discard:()=>send({kind:"panel-host",device,op:"discard",key}),
+    resume:()=>send({kind:"panel-host",origin:env.READER_ORIGIN,device,op:"check",key}),
+    discard:()=>send({kind:"panel-host",origin:env.READER_ORIGIN,device,op:"discard",key}),
     cleanup:()=>vm.runInContext("forgetDetachedDevice()",env),
     async disconnect(){
       current=null;jobs=[];

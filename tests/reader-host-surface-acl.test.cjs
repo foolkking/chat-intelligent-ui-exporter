@@ -18,8 +18,8 @@ async function fixture(){
   const center=vm.createContext({URL,authorizedFrame:async()=>null,chrome:{runtime:{id,onMessage:{addListener(){}}}}});
   vm.runInContext(read("batch-worker.js"),center);
   return {calls,center:s=>center.centerPage(s),revoke:()=>{parent=false;},
-    send:(sender,owner=device)=>new Promise(resolve=>{
-      for(const listener of listeners)if(listener({kind:"panel-host",op:"check",key:"unknown",device:owner},sender,resolve)===true)return;
+    send:(sender,owner=device,origin=env.READER_ORIGIN)=>new Promise(resolve=>{
+      for(const listener of listeners)if(listener({kind:"panel-host",origin,op:"check",key:"unknown",device:owner},sender,resolve)===true)return;
       resolve(undefined);
     })};
 }
@@ -62,4 +62,9 @@ test("embedded frames still require host-delegated grant validation and lose act
     assert.equal((await f.send({id,url:base+"frame.html#ticket",tab:{id:7},frameId:4,documentId:doc})).error,"Open Reader again.");
     assert.equal(f.calls.some(c=>c.op==="device"),false);
   }
+});
+test("same-ID privileged page from another binding cannot reach current host tasks",async()=>{
+  const f=await fixture();f.calls.length=0;
+  assert.equal((await f.send({id,url:base+"panel.html"},device,"https://elsewhere.example.test")).error,"Reader instance changed.");
+  assert.equal(f.calls.length,0);
 });

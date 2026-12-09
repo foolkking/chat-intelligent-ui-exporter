@@ -18,7 +18,7 @@ function fixture(){
     navigator:{locks:{request(name,fn){
       const work=(locks.get(name)||Promise.resolve()).then(fn);locks.set(name,work.catch(()=>{}));return work;
     }}},
-    ReaderClient:{trust:Promise.resolve(),rememberSources:async()=>{},rememberedSource:async()=>false,
+    ReaderClient:{trust:Promise.resolve(),boundDevice:async()=>local.device,rememberSources:async()=>{},rememberedSource:async()=>false,
       async request(_device,p){if(p.startsWith("imports/"))return Response.json({mode:"selective_append",status:"previewed"});
         assert.equal(p,"capabilities");await onCapabilities?.();
         return Response.json({protocol:1,import_profile:"reader-chat-v1",capture:true,resumable_capture:true,selective_append:true});}},
@@ -37,10 +37,16 @@ function fixture(){
     const t=tabs.get(tab);return send({kind,path:new URL(t.url).pathname,...fields},{id:extension,tab:{id:tab,active:t.active},
       documentId:t.doc,url:t.url,frameId:0,documentLifecycle:"active"});
   }
-  const host=m=>send({kind:"host-rpc",...m},{url:"chrome-extension://"+extension+"/host.html"});
+  const host=m=>send({kind:"host-rpc",origin,...m},{url:"chrome-extension://"+extension+"/host.html"});
   const claim=(ticket,tab,doc="doc-"+tab)=>host({op:"ticket",ticket,tab,doc});
   return {local,tabs,session,opened,activate,action,claim,host,onCapabilities:fn=>{onCapabilities=fn;}};
 }
+test("foreign offscreen origin cannot read or change this instance's ledger; a foreign ticket cannot start a job",async()=>{
+  const f=fixture(),foreign="https://other.example.test";
+  for(const op of ["jobs","saveJobs","device","access"])assert.ok((await f.host({op,origin:foreign,device:"device",jobs:[{}]})).error);
+  const started=await f.action(1);f.session["ticket:"+started.ticket].origin=foreign;
+  assert.ok((await f.claim(started.ticket,1)).error);assert.equal(f.local.jobs.length,0);
+});
 test("a slow foreground save continues after switching tabs and does not serialize another conversation's admission",async()=>{
   const f=fixture(),entered=Promise.withResolvers(),release=Promise.withResolvers();let n=0;
   f.onCapabilities(async()=>{if(++n===1){entered.resolve();await release.promise;}});
